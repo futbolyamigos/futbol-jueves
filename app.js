@@ -575,6 +575,9 @@ function cargarScript(src) {
   return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
 }
 
+// Permite instalar la página como app (PWA / APK)
+try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+
 (async function init() {
   const cfg = window.FUTBOL_CONFIG || {};
   try {
