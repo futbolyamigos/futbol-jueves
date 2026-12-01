@@ -85,6 +85,7 @@
         quitar: (p, j) => q(sb.rpc('quitar_jugador', { p_partido: p, p_jugador: j })),
         pago: (p, j, v) => q(sb.rpc('marcar_pago', { p_partido: p, p_jugador: j, p_pago: v })),
         sortear: (p) => q(sb.rpc('sortear', { p_partido: p })),
+        borrarEquipos: (p) => q(sb.rpc('borrar_equipos', { p_partido: p })),
         cambiar: (p, j) => q(sb.rpc('cambiar_de_equipo', { p_partido: p, p_jugador: j })),
         comida: (p, nombre, j, si) => q(sb.rpc('comida_admin', { p_partido: p, p_nombre: nombre || null, p_jugador: j || null, p_si: si })),
         liberar: (j) => q(sb.rpc('liberar_celular', { p_jugador: j })),
@@ -321,6 +322,7 @@
         quitar: (pid, j) => adm(() => { DB.ins = DB.ins.filter((x) => !(x.partido_id === pid && x.jugador_id === j)); reacomodar(pid); }),
         pago: (pid, j, v) => adm(() => { const i = insDe(pid, j); if (i) i.pago = v; }),
         sortear: (pid) => adm(() => sortearI(pid)),
+        borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
         cambiar: (pid, j) => adm(() => {
           const e = part(pid).equipos; if (!e) return;
           if (e.a.includes(j)) { e.a = e.a.filter((x) => x !== j); e.b.push(j); }

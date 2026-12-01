@@ -15,6 +15,8 @@ const proxJueves = (despuesDe) => {
   if (despuesDe && despuesDe >= desde) { const x = dObj(despuesDe); x.setDate(x.getDate() + 1); desde = isoD(x); }
   const d = dObj(desde); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7)); return isoD(d);
 };
+// 21:00 -> "21 hs"; 21:30 -> "21:30 hs"
+const hs = (h) => { const [a, b] = String(h || '21:00').split(':'); return (+a) + (b && b !== '00' ? ':' + b : '') + ' hs'; };
 const cadaUno = (precio, n) => (n ? Math.ceil(precio / n / 100) * 100 : 0);
 const urlPublica = () => location.href.split('#')[0];
 const urlSegura = (u) => (/^https:\/\//i.test(u || '') ? u : '');
@@ -101,7 +103,7 @@ function cabecera() {
   let estado = '';
   if (p && p.estado === 'cancelado') estado = ' · Suspendido';
   else if (p && !D.esActual) estado = ' · Ya se jugó';
-  const nav = `<header class="nav"><div class="nav-in"><p class="kick">${!limpio() ? esc(fechaLarga(p.fecha)) + ' · ' + esc(p.hora) + ' h' + estado : 'Próximo partido a confirmar'}</p><h1>${esc(c.nombre)}</h1></div></header>`;
+  const nav = `<header class="nav"><div class="nav-in"><p class="kick">${!limpio() ? esc(fechaLarga(p.fecha)) + ' · ' + esc(hs(p.hora)) + estado : 'Próximo partido a confirmar'}</p><h1>${esc(c.nombre)}</h1></div></header>`;
   if (limpio()) return nav;
   const R = 44, L = 2 * Math.PI * R, frac = Math.min(n / cupo, 1);
   return nav + `<div class="wrap top"><section class="card widget lift" aria-label="${n} de ${cupo} anotados">
@@ -122,7 +124,7 @@ function lugar(admin) {
       <div class="vover"><p>Dónde jugamos</p><h2>${esc(nom)}</h2></div></div>
     <div class="vinfo">
       ${p ? `<div class="vrow"><span>Día</span><span>${esc(fechaLarga(p.fecha))}</span></div>` : ''}
-      <div class="vrow"><span>Hora</span><span>${esc(p ? p.hora : c.hora)} h</span></div>
+      <div class="vrow"><span>Hora</span><span>${esc(hs(p ? p.hora : c.hora))}</span></div>
       ${src.direccion ? `<div class="vrow"><span>Dirección</span><span>${esc(src.direccion)}</span></div>` : ''}
       ${mapa ? `<a class="btn" href="${esc(mapa)}" target="_blank" rel="noopener">Cómo llegar</a>` : ''}
       ${p && D.esActual ? `<div class="share cal"><button class="btn ghost" data-act="ics">Agregar al calendario</button><a class="btn ghost" href="${esc(googleCal())}" target="_blank" rel="noopener">Google Calendar</a></div>` : ''}</div></section>`;
@@ -166,7 +168,7 @@ function equipos(admin) {
   const mitad = (k, t) => `<div class="half ${k}"><p class="tname">${t} · ${p.equipos[k].length}</p><div class="chips">${p.equipos[k].map((id) => admin
       ? `<button class="pl ${k}" data-act="cambiar" data-id="${id}" aria-label="Pasar a ${esc(nombre(id))} al otro equipo">${esc(nombre(id))}</button>`
       : `<span class="pl ${k}${yo && yo.id === id ? ' me' : ''}">${esc(nombre(id))}</span>`).join('')}</div></div>`;
-  return `<section class="card" id="equipos"><div class="bar"><h2>Equipos</h2>${admin ? '<button class="btn sm ghost" data-act="sortear">Sortear de nuevo</button>' : ''}</div>
+  return `<section class="card" id="equipos"><div class="bar"><h2>Equipos</h2>${admin ? `<span class="acts"><button class="btn sm ghost" data-act="sortear">Sortear de nuevo</button><button class="btn sm warn" data-act="borrarEquipos">${S.confirmar === 'equipos' ? '¿Seguro?' : 'Borrar equipos'}</button></span>` : ''}</div>
     ${admin ? '<p class="hint" style="margin:0 0 10px">Tocá un jugador para pasarlo al otro equipo.</p>' : ''}
     <div class="pitch">${mitad('a', 'Pecheras')}${mitad('b', 'Sin pechera')}</div></section>`;
 }
@@ -399,11 +401,11 @@ function vAdmin() {
 
 function mensajeInvitacion() {
   const p = D.partido, { tit } = grupos();
-  return `⚽ ${D.config.nombre}\n${fechaLarga(p.fecha)} · ${p.hora} h${p.lugar ? '\n📍 ' + p.lugar : ''}\nVamos ${tit.length} de ${p.cupo}. Cancha: ${pesos(division().cu)} c/u${D.config.alias_pago ? ' al alias ' + D.config.alias_pago : ''}.\nDecí si vas acá:\n${urlPublica()}`;
+  return `⚽ ${D.config.nombre}\n${fechaLarga(p.fecha)} · ${hs(p.hora)}${p.lugar ? '\n📍 ' + p.lugar : ''}\nVamos ${tit.length} de ${p.cupo}. Cancha: ${pesos(division().cu)} c/u${D.config.alias_pago ? ' al alias ' + D.config.alias_pago : ''}.\nDecí si vas acá:\n${urlPublica()}`;
 }
 function mensajeEquipos() {
   const p = D.partido, { tit } = grupos(), e = p.equipos, C = D.comida || [];
-  return `⚽ Equipos para el ${fechaLarga(p.fecha).toLowerCase()} ${p.hora} h${p.lugar ? ' en ' + p.lugar : ''}\n\n🟧 Pecheras: ${e.a.map(nombre).join(', ')}\n⬜ Sin pechera: ${e.b.map(nombre).join(', ')}\n\nCancha ${pesos(p.precio)}: ${pesos(division().cu)} cada uno${D.config.alias_pago ? '\nAlias: ' + D.config.alias_pago : ''}${C.length ? `\n\n🍖🍺 Tercer tiempo: ${C.length} se quedan` : ''}\n\n${urlPublica()}`;
+  return `⚽ Equipos para el ${fechaLarga(p.fecha).toLowerCase()} ${hs(p.hora)}${p.lugar ? ' en ' + p.lugar : ''}\n\n🟧 Pecheras: ${e.a.map(nombre).join(', ')}\n⬜ Sin pechera: ${e.b.map(nombre).join(', ')}\n\nCancha ${pesos(p.precio)}: ${pesos(division().cu)} cada uno${D.config.alias_pago ? '\nAlias: ' + D.config.alias_pago : ''}${C.length ? `\n\n🍖🍺 Tercer tiempo: ${C.length} se quedan` : ''}\n\n${urlPublica()}`;
 }
 const wa = (txt) => 'https://wa.me/?text=' + encodeURIComponent(txt);
 
@@ -581,7 +583,7 @@ document.addEventListener('click', (e) => {
   const sb = e.target.closest('button[name=r]'); if (sb) S.ultimaRespuesta = sb.value;
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, id = Number(b.dataset.id), pid = D && D.partido && D.partido.id;
-  if (a !== 'quitar' && a !== 'bajarme' && S.confirmar) S.confirmar = null;
+  if (a !== 'quitar' && a !== 'bajarme' && a !== 'borrarEquipos' && S.confirmar) S.confirmar = null;
   const yo = getYo();
   switch (a) {
     case 'tab': S.tab = b.dataset.t; render(); scrollTo(0, 0); break;
@@ -600,6 +602,10 @@ document.addEventListener('click', (e) => {
     case 'salir': hacer(async () => { await API.salir(); S.sesion = null; }, 'Sesión cerrada'); break;
     case 'reiniciar': olvidarYo(); hacer(() => API.reiniciar(), 'Datos de ejemplo reiniciados'); break;
     case 'sortear': hacer(() => API.admin.sortear(pid), 'Equipos sorteados de nuevo'); break;
+    case 'borrarEquipos':
+      if (S.confirmar !== 'equipos') { S.confirmar = 'equipos'; render(); }
+      else { S.confirmar = null; hacer(() => API.admin.borrarEquipos(pid), 'Equipos borrados. Tocá Armar ahora cuando quieras sortear.'); }
+      break;
     case 'cambiar': hacer(() => API.admin.cambiar(pid, id), nombre(id) + ' cambió de equipo'); break;
     case 'pago': { const i = D.inscripciones.find((x) => x.jugador_id === id); hacer(() => API.admin.pago(pid, id, !i.pago)); break; }
     case 'bajar': hacer(() => API.admin.bajar(pid, id), nombre(id) + ' se bajó', () => API.admin.volver(pid, id)); break;
@@ -674,7 +680,7 @@ document.addEventListener('submit', (e) => {
     hacer(async () => { await API.admin.editar(D.partido.id, datos); limpiar(); }, 'Partido actualizado');
   } else if (f.id === 'fDiaHora') {
     const datos = { fecha: v('fecha'), hora: v('hora') };
-    hacer(async () => { await API.admin.editar(D.partido.id, datos); limpiar(); }, () => abierto() ? 'Cambiado a ' + fechaLarga(datos.fecha).toLowerCase() + ', ' + datos.hora + ' h. Avisá con Mandar link.' : 'Guardado. Esa fecha ya pasó, el partido quedó cerrado.');
+    hacer(async () => { await API.admin.editar(D.partido.id, datos); limpiar(); }, () => abierto() ? 'Cambiado a ' + fechaLarga(datos.fecha).toLowerCase() + ', ' + hs(datos.hora) + '. Avisá con Mandar link.' : 'Guardado. Esa fecha ya pasó, el partido quedó cerrado.');
   } else if (f.id === 'fConfig') {
     const datos = { nombre: v('nombre'), lugar: v('lugar'), direccion: v('direccion'), maps_url: urlSegura(v('maps_url')), foto_url: v('foto_url'), hora: v('hora'), cupo: Math.round(+v('cupo')), precio: Math.round(+v('precio')), alias_pago: v('alias_pago') };
     hacer(async () => {
