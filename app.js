@@ -74,7 +74,8 @@ function cabecera() {
 }
 
 function lugar(admin) {
-  const p = limpio() ? null : D.partido, c = D.config, src = p || c;
+  const p = limpio() ? null : D.partido, c = D.config;
+  const src = { lugar: (p && p.lugar) || c.lugar, direccion: (p && p.direccion) || c.direccion, maps_url: (p && p.maps_url) || c.maps_url, foto_url: (p && p.foto_url) || c.foto_url };
   const foto = imgSegura(src.foto_url), nom = src.lugar || 'Lugar a confirmar';
   const mapa = urlSegura(src.maps_url) || (src.direccion ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(src.direccion) : '');
   return `<section class="card venue lift" id="lugar">
@@ -366,7 +367,7 @@ function tPartido() {
 function tAjustes() {
   const c = D.config;
   const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  return `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan cada vez que abrís un partido nuevo.</p>
+  return `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
     <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
     <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120"></label>
@@ -446,19 +447,38 @@ const textoEstado = { anotado: 'Listo, estás anotado. Ahora transferí lo de la
 document.addEventListener('input', (e) => { if (e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
 document.addEventListener('change', (e) => { if (e.target.type === 'checkbox' && e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
 
-// Foto: se achica en el celular antes de subirla
-function achicar(file) {
-  return new Promise((ok, mal) => {
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
-      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
-      cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo procesar la foto'))), 'image/jpeg', 0.82);
-    };
-    img.onerror = () => mal(new Error('Ese archivo no parece una foto'));
-    img.src = url;
-  });
+// Foto: se endereza (rotación del celular), se recorta centrada a 16:9 y se achica antes de subirla
+async function achicar(file) {
+  let fuente, w, h, liberar = () => {};
+  try {
+    fuente = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    w = fuente.width; h = fuente.height; liberar = () => fuente.close && fuente.close();
+  } catch (e) {
+    fuente = await new Promise((ok, mal) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+      img.onerror = () => mal(new Error('Ese archivo no parece una foto'));
+      img.src = url;
+    });
+    w = fuente.naturalWidth; h = fuente.naturalHeight;
+  }
+  const R = 16 / 9;
+  let cw = w, ch = Math.round(w / R);
+  if (ch > h) { ch = h; cw = Math.round(h * R); }
+  const sx = Math.round((w - cw) / 2), sy = Math.round((h - ch) / 2);
+  const W = Math.min(1600, cw), H = Math.round(W / R);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  cv.getContext('2d').drawImage(fuente, sx, sy, cw, ch, 0, 0, W, H);
+  liberar();
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo procesar la foto'))), 'image/jpeg', 0.85));
+}
+// Guarda la foto al toque: la de Ajustes también se aplica al partido abierto
+async function guardarFoto(id, url) {
+  const pid = D.partido && D.esActual ? D.partido.id : null;
+  await hacer(async () => {
+    if (id === 'cFoto') { await API.admin.config({ foto_url: url }); if (pid) await API.admin.editar(pid, { foto_url: url }); }
+    else if (pid) await API.admin.editar(pid, { foto_url: url });
+  }, url ? 'Foto guardada' : 'Foto quitada');
 }
 document.addEventListener('change', async (e) => {
   const inp = e.target; if (!inp.dataset || !inp.dataset.foto || !inp.files || !inp.files[0]) return;
@@ -466,9 +486,9 @@ document.addEventListener('change', async (e) => {
   prev.innerHTML = '<span>Subiendo…</span>';
   try {
     const url = await API.subirFoto(await achicar(inp.files[0]));
-    hidden.value = url; hidden.dataset.dirty = '1';
+    hidden.value = url;
     prev.innerHTML = `<img src="${esc(imgSegura(url))}" alt="Foto del lugar">`;
-    toast('Foto lista. Tocá Guardar para usarla.');
+    await guardarFoto(id, url);
   } catch (err) { prev.innerHTML = '<span>Sin foto</span>'; toast(err.message || 'No se pudo subir la foto'); }
 });
 
@@ -515,7 +535,7 @@ document.addEventListener('click', (e) => {
     }
     case 'divAuto': hacer(() => API.admin.division(pid, null, null), 'Se divide entre el cupo'); break;
     case 'sacarComida': hacer(() => API.admin.comida(pid, null, id, false), nombre(id) + ' salió del tercer tiempo'); break;
-    case 'sinFoto': { const h = document.getElementById(b.dataset.for); h.value = ''; h.dataset.dirty = '1'; document.getElementById(b.dataset.for + 'Prev').innerHTML = '<span>Sin foto</span>'; break; }
+    case 'sinFoto': { const h = document.getElementById(b.dataset.for); h.value = ''; document.getElementById(b.dataset.for + 'Prev').innerHTML = '<span>Sin foto</span>'; guardarFoto(b.dataset.for, ''); break; }
     case 'cancelar': { const c = D.partido.estado !== 'cancelado'; hacer(() => API.admin.cancelar(pid, c), c ? 'Partido suspendido' : 'Partido reactivado'); break; }
   }
 });
@@ -551,7 +571,11 @@ document.addEventListener('submit', (e) => {
     hacer(async () => { await API.admin.editar(D.partido.id, datos); limpiar(); }, () => abierto() ? 'Cambiado a ' + fechaLarga(datos.fecha).toLowerCase() + ', ' + datos.hora + ' h. Avisá con Mandar link.' : 'Guardado. Esa fecha ya pasó, el partido quedó cerrado.');
   } else if (f.id === 'fConfig') {
     const datos = { nombre: v('nombre'), lugar: v('lugar'), direccion: v('direccion'), maps_url: urlSegura(v('maps_url')), foto_url: v('foto_url'), hora: v('hora'), cupo: Math.round(+v('cupo')), precio: Math.round(+v('precio')), alias_pago: v('alias_pago') };
-    hacer(async () => { await API.admin.config(datos); limpiar(); }, 'Ajustes guardados');
+    hacer(async () => {
+      await API.admin.config(datos);
+      if (D.partido && D.esActual) await API.admin.editar(D.partido.id, { lugar: datos.lugar, direccion: datos.direccion, maps_url: datos.maps_url, foto_url: datos.foto_url });
+      limpiar();
+    }, D.esActual ? 'Guardado. También se actualizó el partido abierto.' : 'Ajustes guardados');
   } else if (f.id === 'fMonto') {
     const m = v('monto'), p = D.partido;
     const monto = m === '' ? null : Math.max(0, Math.round(+m));
