@@ -21,18 +21,57 @@ const urlSegura = (u) => (/^https:\/\//i.test(u || '') ? u : '');
 const imgSegura = (u) => (/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(u || '') ? u : '');
 
 let API = null, D = null, ocupado = false;
-const S = { sesion: null, tab: 'partido', error: null, confirmar: null, amigoForm: false };
+const S = { sesion: null, tab: 'partido', error: null, confirmar: null, amigoForm: false, editCel: null };
 
 /* ---------- Identidad del celular ---------- */
 const YO = 'futbol-yo-v2';
 const getYo = () => { try { return JSON.parse(localStorage.getItem(YO)) || {}; } catch (e) { return {}; } };
+// Las claves de cada nombre quedan guardadas en el celular aunque toquen "No soy..."
+const CLAVES = 'futbol-claves';
+const getClaves = () => { try { return JSON.parse(localStorage.getItem(CLAVES)) || {}; } catch (e) { return {}; } };
+const claveDe = (nombre) => getClaves()[String(nombre || '').trim().toLowerCase()] || null;
 const setYo = (nombre, clave) => {
   const prev = getYo();
   const mismo = prev.nombre && prev.nombre.toLowerCase() === nombre.toLowerCase();
-  const v = { nombre, clave: clave || (mismo ? prev.clave : null) };
-  try { localStorage.setItem(YO, JSON.stringify(v)); } catch (e) {}
+  const v = { nombre, clave: clave || (mismo ? prev.clave : null) || claveDe(nombre) };
+  try {
+    localStorage.setItem(YO, JSON.stringify(v));
+    if (v.clave) { const c = getClaves(); c[nombre.trim().toLowerCase()] = v.clave; localStorage.setItem(CLAVES, JSON.stringify(c)); }
+  } catch (e) {}
 };
 const olvidarYo = () => { try { localStorage.removeItem(YO); } catch (e) {} };
+
+/* ---------- Qué celular se anotó (lo ve solo el organizador) ---------- */
+const DISP = 'futbol-dispositivo';
+function miDispositivo() {
+  try {
+    let d = localStorage.getItem(DISP);
+    if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); localStorage.setItem(DISP, d); }
+    return d;
+  } catch (e) { return 'sin-guardar-' + Math.random().toString(36).slice(2, 8); }
+}
+let equipoCache = null;
+async function miEquipo() {
+  if (equipoCache) return equipoCache;
+  const ua = navigator.userAgent || '';
+  let disp = 'Celular';
+  if (/iPhone/.test(ua)) disp = 'iPhone';
+  else if (/iPad/.test(ua)) disp = 'iPad';
+  else if (/Android/.test(ua)) { disp = 'Android'; const m = ua.match(/Android [\d.]+; ([^;)]+)/); if (m && m[1].trim() !== 'K') disp += ' ' + m[1].trim(); }
+  else if (/Windows/.test(ua)) disp = 'Compu Windows';
+  else if (/Macintosh/.test(ua)) disp = 'Mac';
+  try {
+    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+      const h = await navigator.userAgentData.getHighEntropyValues(['model']);
+      if (h && h.model) disp = (/Android/.test(ua) ? 'Android ' : '') + h.model;
+    }
+  } catch (e) {}
+  const nav = /Edg/.test(ua) ? 'Edge' : /CriOS|Chrome/.test(ua) ? 'Chrome' : /FxiOS|Firefox/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : '';
+  equipoCache = (disp + (nav ? ' · ' + nav : '')).slice(0, 80);
+  return equipoCache;
+}
+const registrar = async (nombreJ, accion) => { try { await API.registrar(nombreJ, accion, miDispositivo(), await miEquipo()); } catch (e) {} };
+const codigoCel = (d) => String(d || '').replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase();
 
 const esAdminVista = () => location.hash === '#admin';
 const nombre = (id) => (D.jugadores.find((j) => j.id === id) || {}).nombre || 'Sin nombre';
@@ -145,7 +184,8 @@ function lista(admin) {
       <button class="btn sm ghost" data-act="bajar" data-id="${id}">Se bajó</button>
       <button class="btn sm warn" data-act="quitar" data-id="${id}" aria-label="Quitar de la lista">${q ? '¿Seguro?' : 'Quitar'}</button></span>`;
   };
-  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${amigoDe(i)} ${i.pago && i.estado === 'anotado' ? '<span class="tag">Pagó</span>' : ''}</span>${acciones(i)}</li>`;
+  const cel = admin ? celulares() : null;
+  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${amigoDe(i)} ${i.pago && i.estado === 'anotado' ? '<span class="tag">Pagó</span>' : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
   const slots = Array.from({ length: Math.max(p.cupo, tit.length) }, (_, k) => tit[k]
     ? fila(tit[k], k + 1)
     : `<li class="libre"><span class="n">${k + 1}</span><span class="nm">Lugar libre</span></li>`).join('');
@@ -162,6 +202,28 @@ function lista(admin) {
   return h + '</section>';
 }
 
+// Para cada jugador: el último celular que lo anotó, y si ese celular anotó a otros por su cuenta
+function celulares() {
+  const R = D.registros || [], porJugador = {}, propiosPorCel = {};
+  R.forEach((r) => {
+    porJugador[r.jugador_id] = r;
+    if (r.accion !== 'amigo') (propiosPorCel[r.dispositivo] = propiosPorCel[r.dispositivo] || new Set()).add(r.jugador_id);
+  });
+  return { porJugador, propiosPorCel };
+}
+function lineaCelular(jid, cel) {
+  const r = cel.porJugador[jid];
+  if (!r) return '<small class="cel">Sin dato del celular</small>';
+  const etq = ((D.celulares || []).find((c) => c.dispositivo === r.dispositivo) || {}).etiqueta || '';
+  const otros = [...(cel.propiosPorCel[r.dispositivo] || [])].filter((x) => x !== jid);
+  const clave = 'cel-' + jid;
+  const edit = S.editCel === clave
+    ? `<form class="celform row" data-disp="${esc(r.dispositivo)}"><input name="etiqueta" id="celInp" data-keep maxlength="60" value="${esc(etq)}" placeholder="Ej: Juan · 351 555 1234" aria-label="Nombre del celular"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editCel" data-k="">Cancelar</button></form>`
+    : `<button class="link sm" data-act="editCel" data-k="${clave}">${etq ? 'Editar' : 'Ponerle nombre'}</button>`;
+  return `<small class="cel">📱 ${etq ? `<b>${esc(etq)}</b> · ` : ''}${esc(r.equipo || 'Celular')} · cel ${esc(codigoCel(r.dispositivo))}${r.accion === 'amigo' ? ' (lo agregó como amigo)' : ''}</small>${edit}` +
+    (otros.length && r.accion !== 'amigo' ? `<small class="cel alerta">Mismo celular que ${otros.map((x) => esc(nombre(x))).join(', ')}</small>` : '');
+}
+
 const datalist = () => `<datalist id="jl">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
 
 function tercerTiempo(admin) {
@@ -173,7 +235,7 @@ function tercerTiempo(admin) {
 `;
   if (C.length) {
     h += admin && ab
-      ? `<ul class="lista">${C.map((c) => `<li><span class="nm">${esc(nombre(c.jugador_id))}${amigoDe(c)}</span><span class="acts"><button class="btn sm warn" data-act="sacarComida" data-id="${c.jugador_id}">Sacar</button></span></li>`).join('')}</ul>`
+      ? `<ul class="lista">${C.map((c) => `<li><span class="nm">${esc(nombre(c.jugador_id))}${amigoDe(c)}${lineaCelular(c.jugador_id, celulares())}</span><span class="acts"><button class="btn sm warn" data-act="sacarComida" data-id="${c.jugador_id}">Sacar</button></span></li>`).join('')}</ul>`
       : `<div class="chips izq">${C.map((c) => `<span class="pill${yo && yo.id === c.jugador_id ? ' me' : ''}">${esc(nombre(c.jugador_id))}${c.invitado_por ? ` <small>(amigo de ${esc(nombre(c.invitado_por))})</small>` : ''}</span>`).join('')}</div>`;
   } else {
     h += '<p class="empty">Todavía no se anotó nadie. Sé el primero en prender el fuego.</p>';
@@ -183,7 +245,9 @@ function tercerTiempo(admin) {
     ? (voy
       ? `<button class="btn full ghost" style="margin-top:14px" data-act="noComo">No me quedo</button>`
       : `<button class="btn full" style="margin-top:14px" data-act="como">Me quedo a comer y tomar <span class="e" aria-hidden="true">🍖🍺</span></button>`)
-    : '<p class="hint">Respondé arriba con tu nombre y después anotate.</p>';
+    : `<form id="fComida" style="margin-top:14px"><input id="coYo" data-keep name="nombre" list="jl" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
+        <button class="btn full" style="margin-top:10px" type="submit">Me quedo a comer y tomar <span class="e" aria-hidden="true">🍖🍺</span></button></form>
+        <p class="hint">¿No jugás pero venís a comer? Anotate acá igual.</p>`;
   return h + '</section>';
 }
 
@@ -226,7 +290,7 @@ function respuesta() {
     return `<section class="card" id="resp"><h2>¿Vas el ${esc(fechaLarga(p.fecha).split(' ')[0].toLowerCase())}?</h2>
       <form id="fResp"><input id="nom" data-keep name="nombre" list="jl" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
       <div class="dos"><button class="btn" type="submit" name="r" value="voy">Voy</button><button class="btn ghost" type="submit" name="r" value="no_voy">No voy</button></div></form>
-      ${datalist()}<p class="hint">Usá siempre el mismo nombre, así se suman tus partidos.</p></section>`;
+      ${datalist()}<p class="hint">Poné tu nombre real: desde cada celular se anota una sola persona.</p></section>`;
   }
   const e = ins ? ins.estado : null;
   const textos = {
@@ -243,11 +307,13 @@ function respuesta() {
     botones = `<div class="dos"><button class="btn" data-act="responder" data-r="voy">Voy</button>${e === 'no_va' || e === 'bajado' ? '' : '<button class="btn ghost" data-act="responder" data-r="no_voy">No voy</button>'}</div>`;
   }
   const juega = e === 'anotado' || e === 'suplente';
+  const yaSumoAmigo = !!yo && (D.inscripciones.some((i) => i.invitado_por === yo.id) || (D.comida || []).some((c) => c.invitado_por === yo.id));
+  const btnAmigo = (clase) => yaSumoAmigo ? '' : `<button class="btn ${clase}" data-act="amigoForm">Agregar amigo</button>`;
   const formAmigo = `<form id="fAmigo" class="amigoform"><h3 class="sub" style="margin-top:4px">Agregar amigo</h3>
       <input id="amNom" data-keep name="amigo" placeholder="Nombre de tu amigo" maxlength="30" autocomplete="off" aria-label="Nombre de tu amigo" required>
       <div class="checks"><label><input type="checkbox" name="juega" id="amJuega" data-keep checked> Juega</label><label><input type="checkbox" name="come" id="amCome" data-keep> Se queda a comer y tomar</label></div>
       <div class="dos"><button class="btn" type="submit">Agregar</button><button class="btn ghost" type="button" data-act="amigoForm">Cancelar</button></div>
-      <p class="hint">Aparece como amigo tuyo. Solo vos o el organizador lo pueden bajar.</p></form>`;
+      <p class="hint">Podés sumar un amigo. Aparece como amigo tuyo y solo vos o el organizador lo pueden bajar.</p></form>`;
   const d = division(), alias = D.config.alias_pago, misIns = ins && ins.estado === 'anotado';
   const transferir = misIns && alias
     ? (ins.pago
@@ -258,9 +324,12 @@ function respuesta() {
     : (e === 'suplente' && alias ? `<p class="hint" style="margin:-4px 0 10px">Si entrás, te toca transferir ${pesos(d.cu)} a ${esc(alias)}.</p>` : '');
   return `<section class="card" id="resp"><h2>¿Vas, ${esc(yoN)}?</h2>
     <p class="yo ${e === 'anotado' ? 'ok' : ''}">${e ? textos[e] : 'Todavía no respondiste.'}</p>${transferir}
-    ${S.amigoForm ? formAmigo : (juega
-      ? `<div class="dos"><button class="btn" data-act="amigoForm">Agregar amigo</button><button class="btn warn" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Es baja' : '¿Seguro?') : 'Me bajo'}</button></div>`
-      : botones + `<button class="btn ghost full" style="margin-top:10px" data-act="amigoForm">Agregar amigo</button>`)}
+    ${S.amigoForm && !yaSumoAmigo ? formAmigo : (juega
+      ? (yaSumoAmigo
+        ? `<button class="btn warn full" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Es baja' : '¿Seguro?') : 'Me bajo'}</button>`
+        : `<div class="dos">${btnAmigo('')}<button class="btn warn" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Es baja' : '¿Seguro?') : 'Me bajo'}</button></div>`)
+      : botones + (yaSumoAmigo ? '' : `<div style="margin-top:10px">${btnAmigo('ghost full')}</div>`))}
+    ${yaSumoAmigo ? '<p class="hint">Ya sumaste un amigo. Si traés a alguien más, pedíselo al organizador.</p>' : ''}
     <button class="link" data-act="noSoy">No soy ${esc(yoN)}</button></section>`;
 }
 
@@ -438,7 +507,7 @@ async function hacer(fn, msg, deshacer) {
 async function responderYo(n, r) {
   const yo = getYo();
   const mismo = yo.nombre && yo.nombre.toLowerCase() === n.toLowerCase();
-  const res = await API.responder(n, r, mismo ? yo.clave : null);
+  const res = await API.responder(n, r, (mismo && yo.clave) || claveDe(n), miDispositivo(), await miEquipo());
   setYo(n, res && res.clave);
   return res;
 }
@@ -509,7 +578,7 @@ document.addEventListener('click', (e) => {
       break;
     case 'noSoy': olvidarYo(); S.amigoForm = false; render(); break;
     case 'amigoForm': S.amigoForm = !S.amigoForm; render(); if (S.amigoForm) { const el = document.getElementById('amNom'); if (el) el.focus(); } break;
-    case 'como': hacer(async () => { const r = await API.comer(yo.nombre, true, yo.clave); setYo(yo.nombre, r && r.clave); }, 'Te sumaste al tercer tiempo'); break;
+    case 'como': hacer(async () => { const r = await API.comer(yo.nombre, true, yo.clave); setYo(yo.nombre, r && r.clave); await registrar(yo.nombre, 'come'); }, 'Te sumaste al tercer tiempo'); break;
     case 'noCome': case 'noComo': hacer(() => API.comer(yo.nombre, false, yo.clave), 'Listo, no te quedás'); break;
     case 'amigo': hacer(() => API.amigo(yo.nombre, yo.clave, id, b.dataset.a), 'Listo'); break;
     case 'salir': hacer(async () => { await API.salir(); S.sesion = null; }, 'Sesión cerrada'); break;
@@ -533,6 +602,7 @@ document.addEventListener('click', (e) => {
       } catch (err) { toast('No se pudo crear el evento. Probá con Google Calendar.'); }
       break;
     }
+    case 'editCel': S.editCel = b.dataset.k || null; render(); if (S.editCel) { const el = document.getElementById('celInp'); if (el) el.focus(); } break;
     case 'divAuto': hacer(() => API.admin.division(pid, null, null), 'Se divide entre el cupo'); break;
     case 'sacarComida': hacer(() => API.admin.comida(pid, null, id, false), nombre(id) + ' salió del tercer tiempo'); break;
     case 'sinFoto': { const h = document.getElementById(b.dataset.for); h.value = ''; document.getElementById(b.dataset.for + 'Prev').innerHTML = '<span>Sin foto</span>'; guardarFoto(b.dataset.for, ''); break; }
@@ -545,14 +615,22 @@ document.addEventListener('submit', (e) => {
   const f = e.target, v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
   const limpiar = () => f.querySelectorAll('[data-keep]').forEach((el) => delete el.dataset.dirty);
   const yo = getYo();
+  if (f.classList.contains('celform')) {
+    const etq = (f.elements.etiqueta.value || '').trim().slice(0, 60);
+    hacer(async () => { await API.admin.nombreCelular(f.dataset.disp, etq); S.editCel = null; limpiar(); }, etq ? 'Celular guardado como ' + etq : 'Nombre del celular borrado');
+    return;
+  }
   if (f.id === 'fResp') {
     const n = v('nombre'), r = (e.submitter && e.submitter.value) || S.ultimaRespuesta || 'voy';
     if (!n) { toast('Escribí tu nombre'); return; }
     let res; hacer(async () => { res = await responderYo(n, r); limpiar(); }, () => textoEstado[res && res.estado] || 'Listo');
+  } else if (f.id === 'fComida') {
+    const n = v('nombre'); if (!n) { toast('Escribí tu nombre'); return; }
+    hacer(async () => { const r = await API.comer(n, true, claveDe(n)); setYo(n, r && r.clave); await registrar(n, 'come'); limpiar(); }, n + ' se suma al tercer tiempo');
   } else if (f.id === 'fAmigo') {
     const n = v('amigo'), juega = f.elements.juega.checked, come = f.elements.come.checked;
     if (!n) return;
-    hacer(async () => { const r = await API.sumarAmigo(yo.nombre, yo.clave, n, juega, come); setYo(yo.nombre, r && r.clave); limpiar(); S.amigoForm = false; }, n + ' quedó sumado como tu amigo');
+    hacer(async () => { const r = await API.sumarAmigo(yo.nombre, yo.clave, n, juega, come, miDispositivo(), await miEquipo()); setYo(yo.nombre, r && r.clave); limpiar(); S.amigoForm = false; }, n + ' quedó sumado como tu amigo');
   } else if (f.id === 'fLogin') {
     hacer(async () => { S.sesion = await API.entrar(v('email'), f.elements.pass.value); });
   } else if (f.id === 'fAgregar') {
@@ -591,7 +669,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && AP
 // Mientras alguien escribe o tiene cambios sin guardar, la actualización automática espera
 const editando = () => {
   const el = document.activeElement;
-  return (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) || !!document.querySelector('[data-dirty]') || S.amigoForm || !!S.confirmar;
+  return (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) || !!document.querySelector('[data-dirty]') || S.amigoForm || !!S.confirmar || !!S.editCel;
 };
 setInterval(() => { if (API && !document.hidden && !ocupado && !editando()) recargar(); }, 20000);
 
