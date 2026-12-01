@@ -1,0 +1,593 @@
+{
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pesos = (n) => '$' + Math.round(+n || 0).toLocaleString('es-AR');
+const pad = (n) => String(n).padStart(2, '0');
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const dObj = (f) => new Date(f + 'T12:00:00');
+const isoD = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const fechaLarga = (f) => { const d = dObj(f); return cap(DIAS[d.getDay()]) + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()]; };
+const fechaCorta = (f) => { const d = dObj(f); return d.getDate() + '/' + (d.getMonth() + 1); };
+const proxJueves = (despuesDe) => {
+  let desde = window.hoyAR();
+  if (despuesDe && despuesDe >= desde) { const x = dObj(despuesDe); x.setDate(x.getDate() + 1); desde = isoD(x); }
+  const d = dObj(desde); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7)); return isoD(d);
+};
+const cadaUno = (precio, n) => (n ? Math.ceil(precio / n / 100) * 100 : 0);
+const urlPublica = () => location.href.split('#')[0];
+const urlSegura = (u) => (/^https:\/\//i.test(u || '') ? u : '');
+const imgSegura = (u) => (/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(u || '') ? u : '');
+
+let API = null, D = null, ocupado = false;
+const S = { sesion: null, tab: 'partido', error: null, confirmar: null, amigoForm: false };
+
+/* ---------- Identidad del celular ---------- */
+const YO = 'futbol-yo-v2';
+const getYo = () => { try { return JSON.parse(localStorage.getItem(YO)) || {}; } catch (e) { return {}; } };
+const setYo = (nombre, clave) => {
+  const prev = getYo();
+  const mismo = prev.nombre && prev.nombre.toLowerCase() === nombre.toLowerCase();
+  const v = { nombre, clave: clave || (mismo ? prev.clave : null) };
+  try { localStorage.setItem(YO, JSON.stringify(v)); } catch (e) {}
+};
+const olvidarYo = () => { try { localStorage.removeItem(YO); } catch (e) {} };
+
+const esAdminVista = () => location.hash === '#admin';
+const nombre = (id) => (D.jugadores.find((j) => j.id === id) || {}).nombre || 'Sin nombre';
+const grupos = () => {
+  const I = D.inscripciones || [];
+  const f = (e) => I.filter((i) => i.estado === e);
+  return { tit: f('anotado'), sup: f('suplente'), baj: f('bajado'), nov: f('no_va') };
+};
+const miJugador = () => { const n = (getYo().nombre || '').toLowerCase(); return n ? D.jugadores.find((j) => j.nombre.toLowerCase() === n) : null; };
+const equipoDe = (id) => { const e = D.partido && D.partido.equipos; if (!e) return ''; return e.a.includes(id) ? 'Pecheras' : e.b.includes(id) ? 'Sin pechera' : ''; };
+const abierto = () => D.partido && D.esActual && D.partido.estado === 'abierto';
+const limpio = () => !D.partido || (!D.esActual && !D.reciente);
+// Cómo se divide la cancha: entre el cupo (o entre N a mano si falta alguno), o monto fijo.
+// Siempre redondeado hacia arriba a la centena: 6785 -> 6800.
+const division = () => {
+  const p = D.partido, n = grupos().tit.length;
+  const entre = p.dividir_entre || p.cupo;
+  const fijo = p.monto_cada !== null && p.monto_cada !== undefined;
+  return { n, entre, fijo, auto: !p.dividir_entre && !fijo, cu: fijo ? +p.monto_cada : cadaUno(p.precio, entre) };
+};
+const amigoDe = (r) => (r.invitado_por ? ` <small class="amigo">amigo de ${esc(nombre(r.invitado_por))}</small>` : '');
+
+/* ---------- Piezas comunes ---------- */
+function cabecera() {
+  const c = D.config, p = D.partido, { tit } = grupos();
+  const n = tit.length, cupo = p ? p.cupo : c.cupo;
+  let estado = '';
+  if (p && p.estado === 'cancelado') estado = ' · Suspendido';
+  else if (p && !D.esActual) estado = ' · Ya se jugó';
+  const nav = `<header class="nav"><div class="nav-in"><p class="kick">${!limpio() ? esc(fechaLarga(p.fecha)) + ' · ' + esc(p.hora) + ' h' + estado : 'Próximo partido a confirmar'}</p><h1>${esc(c.nombre)}</h1></div></header>`;
+  if (limpio()) return nav;
+  const R = 44, L = 2 * Math.PI * R, frac = Math.min(n / cupo, 1);
+  return nav + `<div class="wrap top"><section class="card widget lift" aria-label="${n} de ${cupo} anotados">
+    <svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
+      <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
+    <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p>
+      <div class="plata"><span>Cancha <b>${pesos(p.precio)}</b></span><span><b>${pesos(division().cu)}</b> c/u</span></div></div>
+  </section></div>`;
+}
+
+function lugar(admin) {
+  const p = limpio() ? null : D.partido, c = D.config, src = p || c;
+  const foto = imgSegura(src.foto_url), nom = src.lugar || 'Lugar a confirmar';
+  const mapa = urlSegura(src.maps_url) || (src.direccion ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(src.direccion) : '');
+  return `<section class="card venue lift" id="lugar">
+    <div class="vimg">${foto ? `<img class="foto" src="${esc(foto)}" alt="Foto de ${esc(nom)}">` : `<div class="ph" aria-hidden="true">${admin ? '<span>Subí una foto en Ajustes</span>' : ''}</div>`}
+      <div class="vover"><p>Dónde jugamos</p><h2>${esc(nom)}</h2></div></div>
+    <div class="vinfo">
+      ${p ? `<div class="vrow"><span>Día</span><span>${esc(fechaLarga(p.fecha))}</span></div>` : ''}
+      <div class="vrow"><span>Hora</span><span>${esc(p ? p.hora : c.hora)} h</span></div>
+      ${src.direccion ? `<div class="vrow"><span>Dirección</span><span>${esc(src.direccion)}</span></div>` : ''}
+      ${mapa ? `<a class="btn" href="${esc(mapa)}" target="_blank" rel="noopener">Cómo llegar</a>` : ''}
+      ${p && D.esActual ? `<div class="share cal"><button class="btn ghost" data-act="ics">Agregar al calendario</button><a class="btn ghost" href="${esc(googleCal())}" target="_blank" rel="noopener">Google Calendar</a></div>` : ''}</div></section>`;
+}
+
+/* ---------- Calendario ---------- */
+// Córdoba es UTC-3 todo el año: se pasa la hora del partido a UTC sumando 3 horas
+function horasUTC(p, sumarHoras) {
+  const [y, m, d] = p.fecha.split('-').map(Number), [h, mi] = String(p.hora || '21:00').split(':').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d, h + 3 + sumarHoras, mi || 0));
+  return t.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+}
+const lugarTexto = (p) => [p.lugar, p.direccion].filter(Boolean).join(', ');
+const detalleCal = () => `Cancha: ${pesos(division().cu)} cada uno${D.config.alias_pago ? ' al alias ' + D.config.alias_pago : ''}.\n${urlPublica()}`;
+function googleCal() {
+  const p = D.partido;
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('⚽ ' + D.config.nombre) +
+    '&dates=' + horasUTC(p, 0) + '/' + horasUTC(p, 1) + '&details=' + encodeURIComponent(detalleCal().replace(/\\n/g, '\n')) +
+    '&location=' + encodeURIComponent(lugarTexto(p));
+}
+// Las líneas largas de un .ics se cortan y siguen con un espacio
+const plegar = (l) => { const out = []; let x = [...l]; while (x.length > 70) { out.push(x.slice(0, 70).join('')); x = x.slice(70); } out.push(x.join('')); return out.join('\r\n '); };
+function archivoICS() {
+  const p = D.partido, t = (s) => String(s).replace(/\\/g, '\\\\').replace(/[,;]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Futbol de los jueves//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    'UID:partido-' + p.id + '-' + p.fecha + '@futbol', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''),
+    'DTSTART:' + horasUTC(p, 0), 'DTEND:' + horasUTC(p, 1), 'SUMMARY:' + t('⚽ ' + D.config.nombre),
+    'LOCATION:' + t(lugarTexto(p)), 'DESCRIPTION:' + t(detalleCal()),
+    'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:' + t('Hoy hay fútbol'), 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].map(plegar).join('\r\n');
+}
+
+function equipos(admin) {
+  const p = D.partido; if (!p) return '';
+  const { tit } = grupos(), yo = miJugador();
+  if (!p.equipos || (!p.equipos.a.length && !p.equipos.b.length)) {
+    const faltan = p.cupo - tit.length;
+    return `<section class="card" id="equipos"><h2>Equipos</h2><div class="pitch vacia"><p>Se arman solos y al azar cuando se completa el cupo${faltan > 0 ? ` (faltan ${faltan})` : ''}.</p></div>
+      ${admin && tit.length >= 2 ? '<button class="btn ghost full" style="margin-top:10px" data-act="sortear">Armar ahora con los que hay</button>' : ''}</section>`;
+  }
+  const mitad = (k, t) => `<div class="half ${k}"><p class="tname">${t} · ${p.equipos[k].length}</p><div class="chips">${p.equipos[k].map((id) => admin
+      ? `<button class="pl ${k}" data-act="cambiar" data-id="${id}" aria-label="Pasar a ${esc(nombre(id))} al otro equipo">${esc(nombre(id))}</button>`
+      : `<span class="pl ${k}${yo && yo.id === id ? ' me' : ''}">${esc(nombre(id))}</span>`).join('')}</div></div>`;
+  return `<section class="card" id="equipos"><div class="bar"><h2>Equipos</h2>${admin ? '<button class="btn sm ghost" data-act="sortear">Sortear de nuevo</button>' : ''}</div>
+    ${admin ? '<p class="hint" style="margin:0 0 10px">Tocá un jugador para pasarlo al otro equipo.</p>' : ''}
+    <div class="pitch">${mitad('a', 'Pecheras')}${mitad('b', 'Sin pechera')}</div></section>`;
+}
+
+function lista(admin) {
+  const p = D.partido, { tit, sup, baj, nov } = grupos();
+  const edita = admin && abierto(), cobro = admin && !D.esActual && D.reciente;
+  const acciones = (i) => {
+    if (cobro && i.estado === 'anotado') return `<span class="acts"><button class="btn sm ${i.pago ? '' : 'ghost'}" data-act="pago" data-id="${i.jugador_id}" aria-pressed="${i.pago}">${i.pago ? 'Pagó' : 'Marcar pago'}</button></span>`;
+    if (!edita) return '';
+    const id = i.jugador_id;
+    if (i.estado === 'bajado' || i.estado === 'no_va') return `<span class="acts"><button class="btn sm ghost" data-act="volver" data-id="${id}">Anotar</button></span>`;
+    const q = S.confirmar === 'quitar' + id;
+    return `<span class="acts">${i.estado === 'anotado' ? `<button class="btn sm ${i.pago ? '' : 'ghost'}" data-act="pago" data-id="${id}" aria-pressed="${i.pago}">${i.pago ? 'Pagó' : 'Marcar pago'}</button>` : ''}
+      <button class="btn sm ghost" data-act="bajar" data-id="${id}">Se bajó</button>
+      <button class="btn sm warn" data-act="quitar" data-id="${id}" aria-label="Quitar de la lista">${q ? '¿Seguro?' : 'Quitar'}</button></span>`;
+  };
+  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${amigoDe(i)} ${i.pago && i.estado === 'anotado' ? '<span class="tag">Pagó</span>' : ''}</span>${acciones(i)}</li>`;
+  const slots = Array.from({ length: Math.max(p.cupo, tit.length) }, (_, k) => tit[k]
+    ? fila(tit[k], k + 1)
+    : `<li class="libre"><span class="n">${k + 1}</span><span class="nm">Lugar libre</span></li>`).join('');
+  let h = `<section class="card" id="lista"><h2>Van</h2><ol class="lista">${slots}</ol>`;
+  if (sup.length) h += `<h3 class="sub">Suplentes</h3><ol class="lista">${sup.map((i, k) => fila(i, k + 1)).join('')}</ol><p class="hint" style="margin-top:4px">Si alguien se baja, entra el primero de la lista.</p>`;
+  const resumen = (t, arr, tach) => arr.length ? `<p class="bajas"><b>${t}:</b> ${arr.map((i) => (tach ? '<s>' : '') + esc(nombre(i.jugador_id)) + (tach ? '</s>' : '')).join(', ')}</p>` : '';
+  if (edita) {
+    if (nov.length) h += `<h3 class="sub">No van</h3><ol class="lista">${nov.map((i, k) => fila(i, k + 1)).join('')}</ol>`;
+    if (baj.length) h += `<h3 class="sub">Se bajaron</h3><ol class="lista">${baj.map((i, k) => fila(i, k + 1)).join('')}</ol>`;
+    h += `<form id="fAgregar" class="row" style="margin-top:14px"><input id="agNom" data-keep name="nombre" list="jl" placeholder="Agregar jugador" maxlength="30" autocomplete="off" aria-label="Nombre del jugador a agregar"><button class="btn" type="submit">Agregar</button></form>${datalist()}`;
+  } else {
+    h += resumen('No van', nov, false) + resumen('Se bajaron', baj, true);
+  }
+  return h + '</section>';
+}
+
+const datalist = () => `<datalist id="jl">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
+
+function tercerTiempo(admin) {
+  const p = D.partido; if (!p) return '';
+  const C = D.comida || [], yo = miJugador(), voy = yo && C.some((c) => c.jugador_id === yo.id), ab = abierto();
+  let h = `<section class="card" id="comida"><p class="emo" aria-hidden="true">🥩 🌭 🍖 🍺 🥃</p>
+    <div class="ttop"><h2>Tercer tiempo</h2><span class="cuenta"><b>${C.length}</b> ${C.length === 1 ? 'se queda' : 'se quedan'}</span></div>
+    <p class="hint" style="margin:0 0 12px">Después del partido. Anotate si te quedás a comer y tomar.</p>
+`;
+  if (C.length) {
+    h += admin && ab
+      ? `<ul class="lista">${C.map((c) => `<li><span class="nm">${esc(nombre(c.jugador_id))}${amigoDe(c)}</span><span class="acts"><button class="btn sm warn" data-act="sacarComida" data-id="${c.jugador_id}">Sacar</button></span></li>`).join('')}</ul>`
+      : `<div class="chips izq">${C.map((c) => `<span class="pill${yo && yo.id === c.jugador_id ? ' me' : ''}">${esc(nombre(c.jugador_id))}${c.invitado_por ? ` <small>(amigo de ${esc(nombre(c.invitado_por))})</small>` : ''}</span>`).join('')}</div>`;
+  } else {
+    h += '<p class="empty">Todavía no se anotó nadie. Sé el primero en prender el fuego.</p>';
+  }
+  if (ab && admin) h += `<form id="fComidaAdm" class="row" style="margin-top:12px"><input id="coNom" data-keep name="nombre" list="jl" placeholder="Sumar a alguien" maxlength="30" autocomplete="off" aria-label="Nombre"><button class="btn" type="submit">Sumar</button></form>`;
+  else if (ab) h += getYo().nombre
+    ? (voy
+      ? `<button class="btn full ghost" style="margin-top:14px" data-act="noComo">No me quedo</button>`
+      : `<button class="btn full" style="margin-top:14px" data-act="como">Me quedo a comer y tomar <span class="e" aria-hidden="true">🍖🍺</span></button>`)
+    : '<p class="hint">Respondé arriba con tu nombre y después anotate.</p>';
+  return h + '</section>';
+}
+
+function pagar(admin) {
+  const p = D.partido, c = D.config, { tit } = grupos();
+  if (!p) return '';
+  const d = division(), pagaron = tit.filter((i) => i.pago).length;
+  const edita = admin && (abierto() || (!D.esActual && D.reciente));
+  let detalle = '';
+  if (d.fijo) detalle = 'Monto fijo por persona.';
+  else if (!d.auto) { const f = p.cupo - d.entre; detalle = f > 0 ? `Se divide entre ${d.entre}: ${f === 1 ? 'falta 1' : 'faltan ' + f}.` : `Se divide entre ${d.entre}.`; }
+  return `<section class="card" id="pagar"><h2>La cancha</h2>
+    <div class="cobro"><span>${pesos(p.precio)}${d.fijo ? '' : ` entre ${d.entre}`}</span><span class="big">${pesos(d.cu)} c/u</span></div>
+    ${detalle ? `<p class="hint">${detalle}</p>` : ''}
+    ${c.alias_pago ? `<div class="alias"><span>Alias</span><code>${esc(c.alias_pago)}</code><button class="btn sm ghost" data-act="copiar" data-txt="${esc(c.alias_pago)}">Copiar alias</button></div>` : ''}
+    ${edita ? `<div class="divrow"><span>Dividir entre</span><div class="stepper"><button data-act="entre" data-d="-1" aria-label="Uno menos">−</button><b>${d.entre}</b><button data-act="entre" data-d="1" aria-label="Uno más">+</button></div></div>
+      <form id="fMonto" class="row"><input type="number" name="monto" id="mMonto" data-keep min="0" step="100" inputmode="numeric" placeholder="Monto fijo c/u" value="${d.fijo ? p.monto_cada : ''}" aria-label="Monto fijo por persona"><button class="btn" type="submit">Usar</button></form>
+      ${d.auto ? '' : `<button class="link" data-act="divAuto">Volver a dividir entre el cupo (${p.cupo})</button>`}` : ''}
+    <p class="hint">Pagaron ${pagaron} de ${tit.length}${pagaron ? ` · ${pesos(pagaron * d.cu)} juntados de ${pesos(p.precio)}` : ''}.</p></section>`;
+}
+
+function estadisticas() {
+  const yo = miJugador();
+  const rows = [...D.stats].map((s) => ({ ...s, jugados: +s.jugados, bajas: +s.bajas, no_fue: +s.no_fue, posibles: +s.posibles }))
+    .filter((s) => s.jugados || s.bajas || s.no_fue)
+    .sort((a, b) => b.jugados - a.jugados || a.bajas - b.bajas || a.nombre.localeCompare(b.nombre, 'es'));
+  if (!rows.length) return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="empty">Todavía no se jugó ningún partido.</p></section>`;
+  return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="hint" style="margin:0 0 8px">${D.totalJugados} partido${D.totalJugados === 1 ? '' : 's'} jugado${D.totalJugados === 1 ? '' : 's'}. Presencia: partidos que jugó desde que se sumó.</p>
+    <table><thead><tr><th>Jugador</th><th class="r">Jugó</th><th class="r">No fue</th><th class="r">Bajas</th><th class="r"><span class="lg-only">Presencia</span><span class="sm-only" aria-label="Presencia">%</span></th><th class="r hide-sm">Última</th></tr></thead><tbody>
+    ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td>${esc(s.nombre)}</td><td class="r"><b>${s.jugados}</b></td><td class="r">${s.no_fue || '–'}</td><td class="r">${s.bajas || '–'}</td><td class="r">${s.posibles ? Math.round((s.jugados * 100) / s.posibles) + '%' : '–'}</td><td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
+    </tbody></table></section>`;
+}
+
+/* ---------- Vista de los jugadores ---------- */
+function respuesta() {
+  const p = D.partido;
+  if (!abierto()) return `<p class="empty">${p.estado === 'cancelado' ? 'Este partido se suspendió.' : 'Este partido ya se jugó. Si todavía no pagaste la cancha, transferí ' + pesos(division().cu) + (D.config.alias_pago ? ' a ' + esc(D.config.alias_pago) : '') + '. Cuando el organizador abra el próximo, te vas a poder anotar acá.'}</p>`;
+  const yoN = getYo().nombre, yo = miJugador(), ins = yo && D.inscripciones.find((i) => i.jugador_id === yo.id);
+  if (!yoN) {
+    return `<section class="card" id="resp"><h2>¿Vas el ${esc(fechaLarga(p.fecha).split(' ')[0].toLowerCase())}?</h2>
+      <form id="fResp"><input id="nom" data-keep name="nombre" list="jl" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
+      <div class="dos"><button class="btn" type="submit" name="r" value="voy">Voy</button><button class="btn ghost" type="submit" name="r" value="no_voy">No voy</button></div></form>
+      ${datalist()}<p class="hint">Usá siempre el mismo nombre, así se suman tus partidos.</p></section>`;
+  }
+  const e = ins ? ins.estado : null;
+  const textos = {
+    anotado: `Estás anotado.${equipoDe(yo.id) ? ` Jugás en <b>${equipoDe(yo.id)}</b>.` : ''}`,
+    suplente: `Estás de suplente N° ${grupos().sup.findIndex((i) => i.jugador_id === (yo && yo.id)) + 1}. Si alguien se baja, entrás.`,
+    no_va: 'Dijiste que no vas.',
+    bajado: 'Te bajaste de este partido.'
+  };
+  const confirmando = S.confirmar === 'bajarme';
+  let botones;
+  if (e === 'anotado' || e === 'suplente') {
+    botones = `<button class="btn warn full" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Cuenta como baja' : '¿Seguro?') : 'Me bajo'}</button>`;
+  } else {
+    botones = `<div class="dos"><button class="btn" data-act="responder" data-r="voy">Voy</button>${e === 'no_va' || e === 'bajado' ? '' : '<button class="btn ghost" data-act="responder" data-r="no_voy">No voy</button>'}</div>`;
+  }
+  const juega = e === 'anotado' || e === 'suplente';
+  const formAmigo = `<form id="fAmigo" class="amigoform"><h3 class="sub" style="margin-top:4px">Agregar amigo</h3>
+      <input id="amNom" data-keep name="amigo" placeholder="Nombre de tu amigo" maxlength="30" autocomplete="off" aria-label="Nombre de tu amigo" required>
+      <div class="checks"><label><input type="checkbox" name="juega" id="amJuega" data-keep checked> Juega</label><label><input type="checkbox" name="come" id="amCome" data-keep> Se queda a comer y tomar</label></div>
+      <div class="dos"><button class="btn" type="submit">Agregar</button><button class="btn ghost" type="button" data-act="amigoForm">Cancelar</button></div>
+      <p class="hint">Aparece como amigo tuyo. Solo vos o el organizador lo pueden bajar.</p></form>`;
+  const d = division(), alias = D.config.alias_pago, misIns = ins && ins.estado === 'anotado';
+  const transferir = misIns && alias
+    ? (ins.pago
+      ? `<p class="paybox ok">Pago recibido. Gracias.</p>`
+      : `<div class="paybox"><p class="pt">Transferí <b>${pesos(d.cu)}</b> al alias</p><p class="pa"><code>${esc(alias)}</code></p>
+          <div class="dos"><button class="btn" data-act="copiar" data-txt="${esc(alias)}">Copiar alias</button><button class="btn ghost" data-act="copiar" data-txt="${d.cu}">Copiar monto</button></div>
+          <p class="hint">Cancha ${pesos(D.partido.precio)} entre ${d.fijo ? 'todos' : d.entre}, redondeado. El organizador marca cuando le llega.</p></div>`)
+    : (e === 'suplente' && alias ? `<p class="hint" style="margin:-4px 0 10px">Si entrás, te toca transferir ${pesos(d.cu)} a ${esc(alias)}.</p>` : '');
+  return `<section class="card" id="resp"><h2>¿Vas, ${esc(yoN)}?</h2>
+    <p class="yo ${e === 'anotado' ? 'ok' : ''}">${e ? textos[e] : 'Todavía no respondiste.'}</p>${transferir}
+    ${S.amigoForm ? formAmigo : (juega
+      ? `<div class="dos"><button class="btn" data-act="amigoForm">Agregar amigo</button><button class="btn warn" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Es baja' : '¿Seguro?') : 'Me bajo'}</button></div>`
+      : botones + `<button class="btn ghost full" style="margin-top:10px" data-act="amigoForm">Agregar amigo</button>`)}
+    <button class="link" data-act="noSoy">No soy ${esc(yoN)}</button></section>`;
+}
+
+function amigos() {
+  if (!abierto()) return '';
+  const yoN = getYo().nombre, yo = miJugador();
+  if (!yoN) return '';
+  const ids = new Set();
+  if (yo) {
+    D.inscripciones.filter((i) => i.invitado_por === yo.id).forEach((i) => ids.add(i.jugador_id));
+    (D.comida || []).filter((c) => c.invitado_por === yo.id).forEach((c) => ids.add(c.jugador_id));
+  }
+  const est = { anotado: 'Juega', suplente: 'Suplente', bajado: 'Se bajó', no_va: 'No juega' };
+  const filas = [...ids].map((id) => {
+    const i = D.inscripciones.find((x) => x.jugador_id === id), come = (D.comida || []).some((c) => c.jugador_id === id);
+    const juega = i && (i.estado === 'anotado' || i.estado === 'suplente');
+    return `<li><span class="nm">${esc(nombre(id))} <small class="amigo">${i ? est[i.estado] : 'No juega'}${come ? ' · come' : ''}</small></span><span class="acts">
+      <button class="btn sm ${juega ? 'warn' : 'ghost'}" data-act="amigo" data-id="${id}" data-a="${juega ? 'no_voy' : 'voy'}">${juega ? 'Bajar' : 'Que juegue'}</button>
+      <button class="btn sm ghost" data-act="amigo" data-id="${id}" data-a="${come ? 'no_come' : 'come'}">${come ? 'No come' : 'Que coma'}</button></span></li>`;
+  }).join('');
+  if (!filas) return '';
+  return `<section class="card" id="amigos"><h2>Tus amigos</h2><ul class="lista">${filas}</ul>
+    <p class="hint">Solo vos o el organizador los pueden bajar.</p></section>`;
+}
+
+function vPublica() {
+  let h = cabecera();
+  if (limpio()) return h + `<div class="wrap"><p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${estadisticas()}</div>` + pie(false);
+  h += '<div class="wrap">' + lugar(false) + respuesta();
+  h += D.partido.equipos ? equipos(false) + lista(false) + pagar(false) : lista(false) + pagar(false) + equipos(false);
+  return h + amigos() + tercerTiempo(false) + estadisticas() + '</div>' + pie(false);
+}
+
+const pie = (admin) => `<footer>${admin ? '<a href="#jugadores">Ver la página de los jugadores</a>' : '<a href="#admin">Soy el organizador</a>'}</footer>`;
+
+/* ---------- Panel del organizador ---------- */
+function login() {
+  return `<div class="wrap"><section class="card"><h2>Panel del organizador</h2>
+    ${API.demo ? '<p class="yo">Modo demo: entrá con cualquier mail y contraseña.</p>' : ''}
+    <form id="fLogin"><label>Mail<input name="email" type="email" autocomplete="username" required></label><label>Contraseña<input name="pass" type="password" autocomplete="current-password" required></label><button class="btn full" type="submit">Entrar</button></form></section></div>${pie(true)}`;
+}
+
+function vAdmin() {
+  if (!S.sesion) return cabecera() + login();
+  if (!S.sesion.admin) return `<div class="wrap"><section class="card"><h2>Falta un paso</h2><p>Entraste como ${esc(S.sesion.email)}, pero todavía no figurás como organizador. Ejecutá en Supabase la última línea del archivo de la base de datos con tu mail.</p><button class="btn ghost" data-act="salir">Salir</button></section></div>`;
+  const ic = {
+    partido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="currentColor"/><path d="M12 3v4.5M15.6 10.1l4.9-1.3M14.2 14.3l3 4M9.8 14.3l-3 4M8.4 10.1L3.5 8.8"/></svg>',
+    stats: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="12" width="4" height="8.5" rx="1.2"/><rect x="10" y="7" width="4" height="13.5" rx="1.2"/><rect x="16.5" y="3.5" width="4" height="17" rx="1.2"/></svg>',
+    ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>'
+  };
+  const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
+  const cuerpo = { partido: tPartido, stats: () => estadisticas(), ajustes: tAjustes }[S.tab]();
+  return cabecera() + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
+}
+
+function mensajeInvitacion() {
+  const p = D.partido, { tit } = grupos();
+  return `⚽ ${D.config.nombre}\n${fechaLarga(p.fecha)} · ${p.hora} h${p.lugar ? '\n📍 ' + p.lugar : ''}\nVamos ${tit.length} de ${p.cupo}. Cancha: ${pesos(division().cu)} c/u${D.config.alias_pago ? ' al alias ' + D.config.alias_pago : ''}.\nDecí si vas acá:\n${urlPublica()}`;
+}
+function mensajeEquipos() {
+  const p = D.partido, { tit } = grupos(), e = p.equipos, C = D.comida || [];
+  return `⚽ Equipos para el ${fechaLarga(p.fecha).toLowerCase()} ${p.hora} h${p.lugar ? ' en ' + p.lugar : ''}\n\n🟧 Pecheras: ${e.a.map(nombre).join(', ')}\n⬜ Sin pechera: ${e.b.map(nombre).join(', ')}\n\nCancha ${pesos(p.precio)}: ${pesos(division().cu)} cada uno${D.config.alias_pago ? '\nAlias: ' + D.config.alias_pago : ''}${C.length ? `\n\n🍖🍺 Tercer tiempo: ${C.length} se quedan` : ''}\n\n${urlPublica()}`;
+}
+const wa = (txt) => 'https://wa.me/?text=' + encodeURIComponent(txt);
+
+function campoFoto(id, url) {
+  const src = imgSegura(url);
+  return `<div class="fotoup"><div class="prev" id="${id}Prev">${src ? `<img src="${esc(src)}" alt="Foto del lugar">` : '<span>Sin foto</span>'}</div>
+    <input type="hidden" name="foto_url" id="${id}" data-keep value="${esc(url || '')}">
+    <div class="acts"><label class="btn sm ghost">Elegir foto<input type="file" accept="image/*" data-foto="${id}" hidden></label>
+    <button type="button" class="btn sm ghost" data-act="sinFoto" data-for="${id}">Quitar</button></div></div>`;
+}
+
+function tPartido() {
+  const p = D.partido;
+  if (!D.esActual) return `<section class="card"><h2>Abrir el próximo partido</h2><p>${p ? 'El último fue el ' + esc(fechaLarga(p.fecha).toLowerCase()) + '.' : 'Todavía no creaste ninguno.'}</p>
+    <form id="fNuevo"><div class="grid2"><label>Día<input type="date" name="fecha" id="nFecha" data-keep value="${proxJueves(p && p.fecha)}" min="${window.hoyAR()}" required></label>
+    <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
+    <p class="hint">Viene con el jueves que sigue, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
+    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés seguir marcando quién pagó el último partido.</p>${lista(true)}${pagar(true)}${equipos(false)}` : '');
+  const cancel = p.estado === 'cancelado';
+  return `<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿No se juega el jueves? Cambialo acá y avisá por WhatsApp.</p>
+      <form id="fDiaHora"><div class="grid2"><label>Día<input type="date" name="fecha" data-keep id="dFecha" value="${esc(p.fecha)}" required></label>
+      <label>Hora<input type="time" name="hora" data-keep id="dHora" value="${esc(p.hora)}" required></label></div>
+      <button class="btn full" type="submit">Guardar día y hora</button></form></section>
+    <section class="card"><h2>Compartir</h2><div class="share">
+      <a class="btn" href="${esc(wa(mensajeInvitacion()))}" target="_blank" rel="noopener">Mandar link por WhatsApp</a>
+      ${p.equipos && p.equipos.a.length ? `<a class="btn" href="${esc(wa(mensajeEquipos()))}" target="_blank" rel="noopener">Mandar equipos por WhatsApp</a>` : ''}
+      <button class="btn ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar link</button></div></section>
+    ${cancel ? '<p class="empty">Este partido está suspendido. Los jugadores lo ven así en el link.</p>' : ''}
+    ${lista(true)}${pagar(true)}${equipos(true)}${tercerTiempo(true)}${lugar(true)}
+    <section class="card"><details id="dEditar"><summary>Editar partido</summary>
+      <form id="fEditar" style="margin-top:10px"><div class="grid2">
+        <label>Cupo<input type="number" name="cupo" data-keep id="eCupo" min="2" max="30" value="${p.cupo}" required></label>
+        <label>Precio de la cancha<input type="number" name="precio" data-keep id="ePrecio" min="0" step="500" inputmode="numeric" value="${p.precio}" required></label></div>
+        <label>Lugar<input name="lugar" data-keep id="eLugar" value="${esc(p.lugar)}" maxlength="60"></label>
+        <label>Dirección<input name="direccion" data-keep id="eDir" value="${esc(p.direccion)}" maxlength="120"></label>
+        <label>Link de Google Maps (opcional)<input name="maps_url" type="url" data-keep id="eMaps" value="${esc(p.maps_url)}" placeholder="https://maps.app.goo.gl/..."></label>
+        <p class="lbl">Foto del lugar</p>${campoFoto('eFoto', p.foto_url)}
+        <button class="btn full" type="submit">Guardar cambios</button></form></details>
+      <button class="btn ${cancel ? '' : 'warn'} full" style="margin-top:10px" data-act="cancelar">${cancel ? 'Reactivar el partido' : 'Suspender el partido'}</button></section>`;
+}
+
+function tAjustes() {
+  const c = D.config;
+  const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan cada vez que abrís un partido nuevo.</p>
+    <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
+    <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
+    <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120"></label>
+    <label>Link de Google Maps (opcional)<input name="maps_url" type="url" data-keep id="cMaps" value="${esc(c.maps_url)}" placeholder="https://maps.app.goo.gl/..."></label>
+    <p class="lbl">Foto del lugar</p>${campoFoto('cFoto', c.foto_url)}
+    <div class="grid2"><label>Hora<input type="time" name="hora" data-keep id="cHora" value="${esc(c.hora)}" required></label>
+    <label>Cupo<input type="number" name="cupo" data-keep id="cCupo" min="2" max="30" value="${c.cupo}" required></label>
+    <label>Precio de la cancha<input type="number" name="precio" data-keep id="cPrecio" min="0" step="500" inputmode="numeric" value="${c.precio}" required></label></div>
+    <label>Alias para transferir<input name="alias_pago" data-keep id="cAlias" value="${esc(c.alias_pago)}" maxlength="40" placeholder="tu.alias.mp"></label>
+    <button class="btn full" type="submit">Guardar</button></form></section>
+    <section class="card"><h2>Link para los jugadores</h2><div class="alias"><code>${esc(urlPublica())}</code><button class="btn sm ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar</button></div>
+    <p class="hint">Responden si van, suman amigos y se anotan al tercer tiempo. No pueden editar nada más.</p></section>
+    <section class="card"><h2>Cambio de celular</h2><p class="hint" style="margin:0 0 10px">Cada nombre queda atado al celular con el que respondió. Si alguien cambió de celular o borró el navegador, liberalo acá.</p>
+    <form id="fLiberar" class="row"><select name="jugador" aria-label="Jugador">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn" type="submit">Liberar</button></form></section>
+    <div class="share">${API.demo ? '<button class="btn ghost" data-act="reiniciar">Reiniciar datos de ejemplo</button>' : ''}<button class="btn ghost" data-act="salir">Cerrar sesión</button></div>`;
+}
+
+/* ---------- Render, carga y eventos ---------- */
+function render() {
+  const keep = {}, abiertos = [];
+  document.querySelectorAll('[data-keep]').forEach((el) => { if (el.id && el.dataset.dirty) keep[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+  document.querySelectorAll('details[open]').forEach((d) => abiertos.push(d.id));
+  const foco = document.activeElement && document.activeElement.id;
+  const app = $('#app');
+  if (!D) {
+    app.innerHTML = S.error ? `<div class="wrap"><p class="empty">${esc(S.error)}</p><button class="btn" data-act="reintentar">Reintentar</button></div>` : '<p style="text-align:center;padding:40px">Cargando…</p>';
+    return;
+  }
+  document.title = D.config.nombre;
+  app.innerHTML = (API.demo ? '<p class="demo">Modo demo: datos de ejemplo guardados solo en este navegador.</p>' : '') + (esAdminVista() ? vAdmin() : vPublica());
+  document.body.classList.toggle('contab', !!app.querySelector('.tabbar'));
+  Object.entries(keep).forEach(([id, v]) => {
+    const el = document.getElementById(id); if (!el) return;
+    if (el.type === 'checkbox') el.checked = v; else el.value = v;
+    el.dataset.dirty = '1';
+    const prev = document.getElementById(id + 'Prev'), src = imgSegura(v);
+    if (prev) prev.innerHTML = src ? `<img src="${esc(src)}" alt="Foto del lugar">` : '<span>Sin foto</span>';
+  });
+  abiertos.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
+  if (foco) { const el = document.getElementById(foco); if (el && el.focus) el.focus({ preventScroll: true }); }
+}
+
+async function recargar() {
+  try { D = await API.cargar(); S.error = null; }
+  catch (e) { if (!D) S.error = 'No se pudo cargar. Revisá tu conexión.'; }
+  render();
+}
+
+let tt;
+function toast(m, deshacer) {
+  const el = $('#toast');
+  el.innerHTML = `<span>${esc(m)}</span>${deshacer ? '<button type="button" id="undo">Deshacer</button>' : ''}`;
+  el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 5000);
+  if (deshacer) $('#undo').onclick = () => { el.classList.remove('on'); hacer(deshacer); };
+}
+
+async function hacer(fn, msg, deshacer) {
+  if (ocupado) return false; ocupado = true;
+  document.querySelectorAll('#app button').forEach((b) => (b.disabled = true));
+  let bien = false;
+  try { await fn(); await recargar(); if (msg) toast(typeof msg === 'function' ? msg() : msg, deshacer); bien = true; }
+  catch (e) { render(); toast(e.message || 'Algo salió mal'); }
+  finally { ocupado = false; document.querySelectorAll('#app button').forEach((b) => (b.disabled = false)); }
+  return bien;
+}
+
+// Respuesta propia: guarda la clave que devuelve la base
+async function responderYo(n, r) {
+  const yo = getYo();
+  const mismo = yo.nombre && yo.nombre.toLowerCase() === n.toLowerCase();
+  const res = await API.responder(n, r, mismo ? yo.clave : null);
+  setYo(n, res && res.clave);
+  return res;
+}
+const textoEstado = { anotado: 'Listo, estás anotado. Ahora transferí lo de la cancha', suplente: 'Quedaste de suplente', no_va: 'Anotamos que no vas', bajado: 'Te bajaste. Gracias por avisar' };
+
+document.addEventListener('input', (e) => { if (e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
+document.addEventListener('change', (e) => { if (e.target.type === 'checkbox' && e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
+
+// Foto: se achica en el celular antes de subirla
+function achicar(file) {
+  return new Promise((ok, mal) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo procesar la foto'))), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => mal(new Error('Ese archivo no parece una foto'));
+    img.src = url;
+  });
+}
+document.addEventListener('change', async (e) => {
+  const inp = e.target; if (!inp.dataset || !inp.dataset.foto || !inp.files || !inp.files[0]) return;
+  const id = inp.dataset.foto, hidden = document.getElementById(id), prev = document.getElementById(id + 'Prev');
+  prev.innerHTML = '<span>Subiendo…</span>';
+  try {
+    const url = await API.subirFoto(await achicar(inp.files[0]));
+    hidden.value = url; hidden.dataset.dirty = '1';
+    prev.innerHTML = `<img src="${esc(imgSegura(url))}" alt="Foto del lugar">`;
+    toast('Foto lista. Tocá Guardar para usarla.');
+  } catch (err) { prev.innerHTML = '<span>Sin foto</span>'; toast(err.message || 'No se pudo subir la foto'); }
+});
+
+document.addEventListener('click', (e) => {
+  const sb = e.target.closest('button[name=r]'); if (sb) S.ultimaRespuesta = sb.value;
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, id = Number(b.dataset.id), pid = D && D.partido && D.partido.id;
+  if (a !== 'quitar' && a !== 'bajarme' && S.confirmar) S.confirmar = null;
+  const yo = getYo();
+  switch (a) {
+    case 'tab': S.tab = b.dataset.t; render(); scrollTo(0, 0); break;
+    case 'reintentar': S.error = null; render(); recargar(); break;
+    case 'copiar': try { navigator.clipboard.writeText(b.dataset.txt).then(() => toast('Copiado'), () => toast(b.dataset.txt)); } catch (err) { toast(b.dataset.txt); } break;
+    case 'responder': { let r; hacer(async () => { r = await responderYo(yo.nombre, b.dataset.r); }, () => textoEstado[r && r.estado] || 'Listo'); break; }
+    case 'bajarme':
+      if (S.confirmar !== 'bajarme') { S.confirmar = 'bajarme'; render(); }
+      else { S.confirmar = null; let r; hacer(async () => { r = await responderYo(yo.nombre, 'no_voy'); }, () => textoEstado[r && r.estado] || 'Listo'); }
+      break;
+    case 'noSoy': olvidarYo(); S.amigoForm = false; render(); break;
+    case 'amigoForm': S.amigoForm = !S.amigoForm; render(); if (S.amigoForm) { const el = document.getElementById('amNom'); if (el) el.focus(); } break;
+    case 'como': hacer(async () => { const r = await API.comer(yo.nombre, true, yo.clave); setYo(yo.nombre, r && r.clave); }, 'Te sumaste al tercer tiempo'); break;
+    case 'noCome': case 'noComo': hacer(() => API.comer(yo.nombre, false, yo.clave), 'Listo, no te quedás'); break;
+    case 'amigo': hacer(() => API.amigo(yo.nombre, yo.clave, id, b.dataset.a), 'Listo'); break;
+    case 'salir': hacer(async () => { await API.salir(); S.sesion = null; }, 'Sesión cerrada'); break;
+    case 'reiniciar': olvidarYo(); hacer(() => API.reiniciar(), 'Datos de ejemplo reiniciados'); break;
+    case 'sortear': hacer(() => API.admin.sortear(pid), 'Equipos sorteados de nuevo'); break;
+    case 'cambiar': hacer(() => API.admin.cambiar(pid, id), nombre(id) + ' cambió de equipo'); break;
+    case 'pago': { const i = D.inscripciones.find((x) => x.jugador_id === id); hacer(() => API.admin.pago(pid, id, !i.pago)); break; }
+    case 'bajar': hacer(() => API.admin.bajar(pid, id), nombre(id) + ' se bajó', () => API.admin.volver(pid, id)); break;
+    case 'volver': hacer(() => API.admin.volver(pid, id), nombre(id) + ' volvió a la lista'); break;
+    case 'quitar':
+      if (S.confirmar !== 'quitar' + id) { S.confirmar = 'quitar' + id; render(); }
+      else { S.confirmar = null; hacer(() => API.admin.quitar(pid, id), nombre(id) + ' salió de la lista'); }
+      break;
+    case 'entre': { const d = division(); const n = Math.max(1, d.entre + Number(b.dataset.d)); hacer(() => API.admin.division(pid, n, null), 'Se divide entre ' + n); break; }
+    case 'ics': {
+      try {
+        const url = URL.createObjectURL(new Blob([archivoICS()], { type: 'text/calendar;charset=utf-8' }));
+        const l = document.createElement('a'); l.href = url; l.download = 'futbol-' + D.partido.fecha + '.ics';
+        document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast('Abrí el archivo para agregarlo a tu calendario');
+      } catch (err) { toast('No se pudo crear el evento. Probá con Google Calendar.'); }
+      break;
+    }
+    case 'divAuto': hacer(() => API.admin.division(pid, null, null), 'Se divide entre el cupo'); break;
+    case 'sacarComida': hacer(() => API.admin.comida(pid, null, id, false), nombre(id) + ' salió del tercer tiempo'); break;
+    case 'sinFoto': { const h = document.getElementById(b.dataset.for); h.value = ''; h.dataset.dirty = '1'; document.getElementById(b.dataset.for + 'Prev').innerHTML = '<span>Sin foto</span>'; break; }
+    case 'cancelar': { const c = D.partido.estado !== 'cancelado'; hacer(() => API.admin.cancelar(pid, c), c ? 'Partido suspendido' : 'Partido reactivado'); break; }
+  }
+});
+
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target, v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+  const limpiar = () => f.querySelectorAll('[data-keep]').forEach((el) => delete el.dataset.dirty);
+  const yo = getYo();
+  if (f.id === 'fResp') {
+    const n = v('nombre'), r = (e.submitter && e.submitter.value) || S.ultimaRespuesta || 'voy';
+    if (!n) { toast('Escribí tu nombre'); return; }
+    let res; hacer(async () => { res = await responderYo(n, r); limpiar(); }, () => textoEstado[res && res.estado] || 'Listo');
+  } else if (f.id === 'fAmigo') {
+    const n = v('amigo'), juega = f.elements.juega.checked, come = f.elements.come.checked;
+    if (!n) return;
+    hacer(async () => { const r = await API.sumarAmigo(yo.nombre, yo.clave, n, juega, come); setYo(yo.nombre, r && r.clave); limpiar(); S.amigoForm = false; }, n + ' quedó sumado como tu amigo');
+  } else if (f.id === 'fLogin') {
+    hacer(async () => { S.sesion = await API.entrar(v('email'), f.elements.pass.value); });
+  } else if (f.id === 'fAgregar') {
+    const n = v('nombre'); if (!n) return;
+    hacer(async () => { await API.admin.agregar(D.partido.id, n); limpiar(); }, n + ' agregado');
+  } else if (f.id === 'fComidaAdm') {
+    const n = v('nombre'); if (!n) return;
+    hacer(async () => { await API.admin.comida(D.partido.id, n, null, true); limpiar(); }, n + ' se suma al tercer tiempo');
+  } else if (f.id === 'fNuevo') {
+    hacer(async () => { await API.admin.nuevo(v('fecha'), v('hora')); limpiar(); }, 'Partido abierto. Mandá el link al grupo.');
+  } else if (f.id === 'fEditar') {
+    const datos = { lugar: v('lugar'), direccion: v('direccion'), maps_url: urlSegura(v('maps_url')), foto_url: v('foto_url'), cupo: Math.round(+v('cupo')), precio: Math.round(+v('precio')) };
+    hacer(async () => { await API.admin.editar(D.partido.id, datos); limpiar(); }, 'Partido actualizado');
+  } else if (f.id === 'fDiaHora') {
+    const datos = { fecha: v('fecha'), hora: v('hora') };
+    hacer(async () => { await API.admin.editar(D.partido.id, datos); limpiar(); }, () => abierto() ? 'Cambiado a ' + fechaLarga(datos.fecha).toLowerCase() + ', ' + datos.hora + ' h. Avisá con Mandar link.' : 'Guardado. Esa fecha ya pasó, el partido quedó cerrado.');
+  } else if (f.id === 'fConfig') {
+    const datos = { nombre: v('nombre'), lugar: v('lugar'), direccion: v('direccion'), maps_url: urlSegura(v('maps_url')), foto_url: v('foto_url'), hora: v('hora'), cupo: Math.round(+v('cupo')), precio: Math.round(+v('precio')), alias_pago: v('alias_pago') };
+    hacer(async () => { await API.admin.config(datos); limpiar(); }, 'Ajustes guardados');
+  } else if (f.id === 'fMonto') {
+    const m = v('monto'), p = D.partido;
+    const monto = m === '' ? null : Math.max(0, Math.round(+m));
+    hacer(async () => { await API.admin.division(p.id, p.dividir_entre || null, monto); limpiar(); }, monto === null ? 'Se calcula solo' : pesos(monto) + ' por persona');
+  } else if (f.id === 'fLiberar') {
+    const j = Number(f.elements.jugador.value);
+    hacer(() => API.admin.liberar(j), nombre(j) + ' puede responder desde otro celular');
+  }
+});
+
+window.addEventListener('hashchange', () => { S.confirmar = null; render(); scrollTo(0, 0); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && API && !ocupado && !editando()) recargar(); });
+// Mientras alguien escribe o tiene cambios sin guardar, la actualización automática espera
+const editando = () => {
+  const el = document.activeElement;
+  return (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) || !!document.querySelector('[data-dirty]') || S.amigoForm || !!S.confirmar;
+};
+setInterval(() => { if (API && !document.hidden && !ocupado && !editando()) recargar(); }, 20000);
+
+function cargarScript(src) {
+  return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
+}
+
+(async function init() {
+  const cfg = window.FUTBOL_CONFIG || {};
+  try {
+    if (cfg.supabaseUrl && cfg.supabaseKey) {
+      await cargarScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.0/dist/umd/supabase.js');
+      API = window.crearApiSupabase(window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey));
+    } else {
+      API = window.crearApiDemo();
+    }
+  } catch (e) {
+    S.error = 'No se pudo conectar con la base de datos.'; render(); return;
+  }
+  try { S.sesion = await API.sesion(); } catch (e) {}
+  await recargar();
+})();
+}

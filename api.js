@@ -1,0 +1,294 @@
+// Acceso a datos: Supabase de verdad, o modo demo en memoria con la misma lógica que la base.
+(function () {
+  const TZ = 'America/Argentina/Cordoba';
+  window.hoyAR = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  // Hora de Córdoba como número comparable, y fin de un partido (2 h después de que empieza)
+  window.ahoraAR = () => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  };
+  window.inicioPartido = (p) => {
+    const [y, m, d] = p.fecha.split('-').map(Number), [h, mi] = String(p.hora || '21:00').split(':').map(Number);
+    return Date.UTC(y, m - 1, d, h || 0, mi || 0);
+  };
+  const HORA = 3600000;
+  // Se cierra la anotación 2 h después de empezar; se sigue mostrando 2 días para cobrar
+  window.terminado = (p) => window.inicioPartido(p) + 2 * HORA <= window.ahoraAR();
+  window.reciente = (p) => window.ahoraAR() < window.inicioPartido(p) + 48 * HORA;
+
+  /* ---------------- Supabase ---------------- */
+  window.crearApiSupabase = function (sb) {
+    const q = async (pr) => { const { data, error } = await pr; if (error) throw new Error(error.message); return data; };
+    return {
+      demo: false,
+      async cargar() {
+        const hoy = window.hoyAR();
+        const [config, actualId, jugadores, stats, pasados] = await Promise.all([
+          q(sb.from('config').select('*').eq('id', 1).single()),
+          q(sb.rpc('partido_actual')),
+          q(sb.from('jugadores').select('id,nombre')),
+          q(sb.from('estadisticas').select('*')),
+          q(sb.from('partidos').select('id,fecha,hora').neq('estado', 'cancelado').lte('fecha', hoy))
+        ]);
+        let partido = null;
+        if (actualId) partido = (await q(sb.from('partidos').select('*').eq('id', actualId)))[0] || null;
+        const esActual = !!partido;
+        if (!partido) {
+          const ult = await q(sb.from('partidos').select('*').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(1));
+          partido = ult[0] || null;
+        }
+        const jugados = pasados.filter((p) => window.terminado(p));
+        const reciente = !esActual && !!partido && window.reciente(partido);
+        let inscripciones = [], comida = [];
+        if (partido) {
+          [inscripciones, comida] = await Promise.all([
+            q(sb.from('inscripciones').select('jugador_id,estado,pago,creado,invitado_por').eq('partido_id', partido.id).order('creado').order('jugador_id')),
+            q(sb.from('comida').select('jugador_id,invitado_por,creado').eq('partido_id', partido.id).order('creado'))
+          ]);
+        }
+        return { config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, totalJugados: jugados.length };
+      },
+      responder: (nombre, respuesta, clave) => q(sb.rpc('responder', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null })),
+      sumarAmigo: (nombre, clave, amigo, juega, come) => q(sb.rpc('sumar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come })),
+      amigo: (nombre, clave, amigoId, accion) => q(sb.rpc('gestionar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigoId, p_accion: accion })),
+      comer: (nombre, si, clave) => q(sb.rpc('comer', { p_nombre: nombre, p_si: si, p_clave: clave || null })),
+      async sesion() {
+        const { data } = await sb.auth.getSession();
+        if (!data.session) return null;
+        const admin = await q(sb.rpc('es_admin'));
+        return { email: data.session.user.email, admin: !!admin };
+      },
+      async entrar(email, pass) {
+        const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+        if (error) throw new Error('Mail o contraseña incorrectos');
+        return this.sesion();
+      },
+      salir: () => sb.auth.signOut(),
+      async subirFoto(blob) {
+        const path = 'lugar-' + Date.now() + '.jpg';
+        const { error } = await sb.storage.from('fotos').upload(path, blob, { contentType: 'image/jpeg' });
+        if (error) throw new Error('No se pudo subir la foto');
+        return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
+      },
+      admin: {
+        nuevo: (fecha, hora) => q(sb.rpc('nuevo_partido', { p_fecha: fecha, p_hora: hora || null })),
+        editar: (p, datos) => q(sb.rpc('editar_partido', { p_partido: p, p_datos: datos })),
+        cancelar: (p, c) => q(sb.rpc('cancelar_partido', { p_partido: p, p_cancelado: c })),
+        agregar: (p, n) => q(sb.rpc('agregar_jugador', { p_partido: p, p_nombre: n })),
+        bajar: (p, j) => q(sb.rpc('bajar_jugador', { p_partido: p, p_jugador: j })),
+        volver: (p, j) => q(sb.rpc('volver_a_anotar', { p_partido: p, p_jugador: j })),
+        quitar: (p, j) => q(sb.rpc('quitar_jugador', { p_partido: p, p_jugador: j })),
+        pago: (p, j, v) => q(sb.rpc('marcar_pago', { p_partido: p, p_jugador: j, p_pago: v })),
+        sortear: (p) => q(sb.rpc('sortear', { p_partido: p })),
+        cambiar: (p, j) => q(sb.rpc('cambiar_de_equipo', { p_partido: p, p_jugador: j })),
+        comida: (p, nombre, j, si) => q(sb.rpc('comida_admin', { p_partido: p, p_nombre: nombre || null, p_jugador: j || null, p_si: si })),
+        liberar: (j) => q(sb.rpc('liberar_celular', { p_jugador: j })),
+        division: (p, entre, monto) => q(sb.rpc('ajustar_division', { p_partido: p, p_entre: entre, p_monto: monto })),
+        config: (c) => q(sb.from('config').update(c).eq('id', 1))
+      }
+    };
+  };
+
+  /* ---------------- Modo demo ---------------- */
+  window.crearApiDemo = function () {
+    const KEY = 'futbol-demo-v4';
+    const NOMBRES = ['Nacho', 'Juan', 'Pedro', 'Lucas', 'Martín', 'Diego', 'Seba', 'Fede', 'Rodri', 'Tincho', 'Gonza', 'Pablo', 'Leo', 'Mati', 'Facu', 'Santi', 'Agus', 'Nico', 'Tomi'];
+    const pad = (n) => String(n).padStart(2, '0');
+    const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    const mezclar = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
+    const nuevaClave = () => 'demo-' + Math.random().toString(36).slice(2, 12);
+    let DB = null, logueado = false;
+    try { DB = JSON.parse(localStorage.getItem(KEY)); logueado = localStorage.getItem(KEY + '-s') === '1'; } catch (e) {}
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} };
+    const sello = () => { DB.t = (DB.t || 0) + 1; return new Date(Date.UTC(2026, 0, 1) + DB.t * 1000).toISOString(); };
+    const part = (id) => DB.partidos.find((p) => p.id === id);
+    const porLlegada = (x, y) => x.creado.localeCompare(y.creado) || x.jugador_id - y.jugador_id;
+    const insDe = (pid, j) => DB.ins.find((i) => i.partido_id === pid && i.jugador_id === j);
+
+    function actual() {
+      return DB.partidos.filter((p) => p.estado === 'abierto' && !window.terminado(p)).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id)[0] || null;
+    }
+    function exigirPartido() { const p = actual(); if (!p) throw new Error('Todavía no hay partido abierto'); return p.id; }
+    function jugadorPorNombre(nombre) {
+      const n = String(nombre || '').trim().replace(/\s+/g, ' ');
+      if (n.length < 2 || n.length > 30) throw new Error('Poné un nombre de 2 a 30 letras');
+      let j = DB.jugadores.find((x) => x.nombre.toLowerCase() === n.toLowerCase());
+      if (!j) { j = { id: ++DB.seq, nombre: n }; DB.jugadores.push(j); }
+      return j.id;
+    }
+    function identificar(nombre, clave) {
+      const id = jugadorPorNombre(nombre), v = DB.claves[id];
+      if (!v) { DB.claves[id] = nuevaClave(); return { id, clave: DB.claves[id], valido: true }; }
+      if (v === clave) return { id, clave: v, valido: true };
+      return { id, clave: null, valido: false };
+    }
+    function sortearI(pid) {
+      const p = part(pid), ids = mezclar(DB.ins.filter((i) => i.partido_id === pid && i.estado === 'anotado').map((i) => i.jugador_id));
+      p.equipos = ids.length ? { a: ids.filter((_, k) => k % 2 === 0), b: ids.filter((_, k) => k % 2 === 1) } : null;
+    }
+    function reacomodar(pid) {
+      const p = part(pid), I = DB.ins.filter((i) => i.partido_id === pid);
+      I.filter((i) => i.estado === 'anotado').sort(porLlegada).slice(p.cupo).forEach((i) => (i.estado = 'suplente'));
+      const hay = I.filter((i) => i.estado === 'anotado').length;
+      I.filter((i) => i.estado === 'suplente').sort(porLlegada).slice(0, Math.max(p.cupo - hay, 0)).forEach((i) => (i.estado = 'anotado'));
+      const ids = I.filter((i) => i.estado === 'anotado').sort(porLlegada).map((i) => i.jugador_id);
+      if (!p.equipos) { if (ids.length >= p.cupo) sortearI(pid); return; }
+      if (!ids.length) { p.equipos = null; return; }
+      const a = p.equipos.a.filter((x) => ids.includes(x)), b = p.equipos.b.filter((x) => ids.includes(x));
+      ids.filter((x) => !a.includes(x) && !b.includes(x)).forEach((x) => (a.length <= b.length ? a : b).push(x));
+      p.equipos = { a, b };
+    }
+    function inscribir(pid, j, invitado) {
+      const p = part(pid);
+      if (!p || p.estado !== 'abierto') throw new Error('No hay un partido abierto');
+      let i = insDe(pid, j);
+      if (i && (i.estado === 'anotado' || i.estado === 'suplente')) return i.estado;
+      if (i) Object.assign(i, { estado: 'suplente', creado: sello(), pago: false, invitado_por: invitado || i.invitado_por || null });
+      else { i = { partido_id: pid, jugador_id: j, estado: 'suplente', pago: false, creado: sello(), invitado_por: invitado || null }; DB.ins.push(i); }
+      reacomodar(pid);
+      return i.estado;
+    }
+    function dejar(pid, j) {
+      const p = part(pid);
+      if (!p || p.estado !== 'abierto') throw new Error('No hay un partido abierto');
+      const i = insDe(pid, j);
+      if (!i) { DB.ins.push({ partido_id: pid, jugador_id: j, estado: 'no_va', pago: false, creado: sello(), invitado_por: null }); return 'no_va'; }
+      if (i.estado === 'anotado') { i.estado = 'bajado'; i.pago = false; DB.bajas.push({ partido_id: pid, jugador_id: j }); reacomodar(pid); return 'bajado'; }
+      if (i.estado === 'suplente') { i.estado = 'no_va'; return 'no_va'; }
+      return i.estado;
+    }
+    const esMiAmigo = (pid, yo, a) => DB.ins.some((i) => i.partido_id === pid && i.jugador_id === a && i.invitado_por === yo) || DB.comida.some((c) => c.partido_id === pid && c.jugador_id === a && c.invitado_por === yo);
+    const sumarComida = (pid, j, inv) => { if (!DB.comida.some((c) => c.partido_id === pid && c.jugador_id === j)) DB.comida.push({ partido_id: pid, jugador_id: j, invitado_por: inv || null, creado: sello() }); };
+
+    function semilla() {
+      DB = { seq: 0, t: 0, claves: {}, config: { id: 1, nombre: 'Fútbol de los jueves', lugar: 'Cancha El Potrero', direccion: 'Dirección de ejemplo, Córdoba', maps_url: '', foto_url: '', hora: '21:00', cupo: 14, precio: 95000, alias_pago: 'nachomema.mp' }, jugadores: [], partidos: [], ins: [], bajas: [], comida: [] };
+      NOMBRES.forEach((n) => DB.jugadores.push({ id: ++DB.seq, nombre: n }));
+      const hoy = new Date(window.hoyAR() + 'T12:00:00');
+      const prox = new Date(hoy); prox.setDate(prox.getDate() + ((4 - prox.getDay() + 7) % 7));
+      const c = DB.config;
+      for (let w = 6; w >= 0; w--) {
+        const d = new Date(prox); d.setDate(d.getDate() - 7 * w);
+        const p = { id: ++DB.seq, fecha: iso(d), hora: c.hora, lugar: c.lugar, direccion: c.direccion, maps_url: '', foto_url: '', comida_nota: '', cupo: 14, precio: 95000, estado: 'abierto', equipos: null };
+        DB.partidos.push(p);
+        const orden = mezclar(DB.jugadores);
+        orden.slice(0, w ? 15 : 10).forEach((j) => inscribir(p.id, j.id, null));
+        orden.slice(w ? 15 : 10, w ? 17 : 12).forEach((j) => dejar(p.id, j.id));
+        if (!w) { const amigo = jugadorPorNombre('Carlos'); inscribir(p.id, amigo, orden[0].id); orden.slice(0, 4).forEach((j) => sumarComida(p.id, j.id, null)); sumarComida(p.id, amigo, orden[0].id); }
+        if (w && Math.random() < 0.6) {
+          const t = DB.ins.filter((i) => i.partido_id === p.id && i.estado === 'anotado');
+          dejar(p.id, t[Math.floor(Math.random() * t.length)].jugador_id);
+        }
+        DB.ins.filter((i) => i.partido_id === p.id && i.estado === 'anotado').forEach((i, k) => (i.pago = w ? true : k < 3));
+      }
+      save();
+    }
+    if (!DB || !DB.partidos || !DB.claves) semilla();
+
+    function stats() {
+      const jugadosP = DB.partidos.filter((p) => p.estado !== 'cancelado' && window.terminado(p));
+      const ids = new Set(jugadosP.map((p) => p.id));
+      return DB.jugadores.map((j) => {
+        const mis = DB.ins.filter((i) => i.jugador_id === j.id && ids.has(i.partido_id)).map((i) => ({ ...i, fecha: part(i.partido_id).fecha }));
+        const jug = mis.filter((i) => i.estado === 'anotado');
+        const primera = mis.map((i) => i.fecha).sort()[0];
+        return {
+          id: j.id, nombre: j.nombre, jugados: jug.length, no_fue: mis.filter((i) => i.estado === 'no_va').length,
+          bajas: DB.bajas.filter((b) => b.jugador_id === j.id).length,
+          ultimo: jug.map((i) => i.fecha).sort().pop() || null,
+          posibles: primera ? jugadosP.filter((p) => p.fecha >= primera).length : 0
+        };
+      });
+    }
+    const ok = (v) => new Promise((r) => setTimeout(() => r(v === undefined ? null : JSON.parse(JSON.stringify(v))), 60));
+    const run = (fn) => { try { const v = fn(); save(); return ok(v); } catch (e) { return Promise.reject(e); } };
+    const adm = (fn) => run(() => { if (!logueado) throw new Error('Solo el organizador puede hacer esto'); return fn(); });
+
+    return {
+      demo: true,
+      cargar() {
+        let partido = actual();
+        const esActual = !!partido;
+        if (!partido) partido = [...DB.partidos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id)[0] || null;
+        return ok({
+          config: DB.config, partido, esActual, reciente: !esActual && !!partido && window.reciente(partido), jugadores: DB.jugadores, stats: stats(),
+          inscripciones: partido ? DB.ins.filter((i) => i.partido_id === partido.id).sort(porLlegada) : [],
+          comida: partido ? DB.comida.filter((c) => c.partido_id === partido.id) : [],
+          totalJugados: DB.partidos.filter((p) => p.estado !== 'cancelado' && window.terminado(p)).length
+        });
+      },
+      responder: (nombre, respuesta, clave) => run(() => {
+        const pid = exigirPartido(), yo = identificar(nombre, clave);
+        let estado;
+        if (respuesta === 'voy') estado = inscribir(pid, yo.id, null);
+        else {
+          const i = insDe(pid, yo.id);
+          if (i && (i.estado === 'anotado' || i.estado === 'suplente') && !yo.valido) throw new Error('Solo te podés bajar desde el celular con el que te anotaste. Pedíselo al organizador.');
+          estado = dejar(pid, yo.id);
+        }
+        return { estado, clave: yo.clave, jugador: yo.id };
+      }),
+      sumarAmigo: (nombre, clave, amigo, juega, come) => run(() => {
+        const pid = exigirPartido(), yo = identificar(nombre, clave);
+        if (!yo.valido) throw new Error('Para sumar amigos usá el celular con el que te anotaste.');
+        const a = jugadorPorNombre(amigo);
+        if (a === yo.id) throw new Error('Ese sos vos');
+        if (!juega && !come) throw new Error('Elegí si juega, si come o las dos');
+        let estado = null;
+        if (juega) estado = inscribir(pid, a, yo.id);
+        if (come) sumarComida(pid, a, yo.id);
+        return { estado, clave: yo.clave, amigo: a };
+      }),
+      amigo: (nombre, clave, a, accion) => run(() => {
+        const pid = exigirPartido(), yo = identificar(nombre, clave);
+        if (!yo.valido || !esMiAmigo(pid, yo.id, a)) throw new Error('Solo quien sumó a ese amigo lo puede cambiar.');
+        if (accion === 'voy') inscribir(pid, a, yo.id);
+        else if (accion === 'no_voy') dejar(pid, a);
+        else if (accion === 'come') sumarComida(pid, a, yo.id);
+        else if (accion === 'no_come') DB.comida = DB.comida.filter((c) => !(c.partido_id === pid && c.jugador_id === a));
+        return {};
+      }),
+      comer: (nombre, si, clave) => run(() => {
+        const pid = exigirPartido(), yo = identificar(nombre, clave);
+        if (si) sumarComida(pid, yo.id, null);
+        else {
+          if (!yo.valido) throw new Error('Solo te podés sacar desde el celular con el que te anotaste.');
+          DB.comida = DB.comida.filter((c) => !(c.partido_id === pid && c.jugador_id === yo.id));
+        }
+        return { clave: yo.clave, jugador: yo.id };
+      }),
+      sesion: () => ok(logueado ? { email: 'demo@ejemplo.com', admin: true } : null),
+      entrar(email, pass) {
+        if (!email || !pass) return Promise.reject(new Error('Completá mail y contraseña'));
+        logueado = true; try { localStorage.setItem(KEY + '-s', '1'); } catch (e) {}
+        return this.sesion();
+      },
+      salir() { logueado = false; try { localStorage.removeItem(KEY + '-s'); } catch (e) {} return ok(); },
+      reiniciar() { semilla(); return ok(); },
+      subirFoto: (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('No se pudo leer la foto')); r.readAsDataURL(blob); }),
+      admin: {
+        nuevo: (fecha, hora) => adm(() => { const c = DB.config; const p = { id: ++DB.seq, fecha, hora: hora || c.hora, lugar: c.lugar, direccion: c.direccion, maps_url: c.maps_url, foto_url: c.foto_url, comida_nota: '', cupo: c.cupo, precio: c.precio, estado: 'abierto', equipos: null }; DB.partidos.push(p); return p.id; }),
+        editar: (pid, d) => adm(() => { const p = part(pid); Object.keys(d).forEach((k) => { if (d[k] !== undefined && d[k] !== null) p[k] = d[k]; }); reacomodar(pid); }),
+        cancelar: (pid, c) => adm(() => { part(pid).estado = c ? 'cancelado' : 'abierto'; }),
+        agregar: (pid, n) => adm(() => inscribir(pid, jugadorPorNombre(n), null)),
+        bajar: (pid, j) => adm(() => { if (insDe(pid, j)) dejar(pid, j); }),
+        volver: (pid, j) => adm(() => {
+          const i = insDe(pid, j); if (!i) return;
+          if (i.estado === 'bajado') { const k = DB.bajas.map((b) => b.partido_id === pid && b.jugador_id === j).lastIndexOf(true); if (k >= 0) DB.bajas.splice(k, 1); }
+          if (i.estado === 'bajado' || i.estado === 'no_va') inscribir(pid, j, null);
+        }),
+        quitar: (pid, j) => adm(() => { DB.ins = DB.ins.filter((x) => !(x.partido_id === pid && x.jugador_id === j)); reacomodar(pid); }),
+        pago: (pid, j, v) => adm(() => { const i = insDe(pid, j); if (i) i.pago = v; }),
+        sortear: (pid) => adm(() => sortearI(pid)),
+        cambiar: (pid, j) => adm(() => {
+          const e = part(pid).equipos; if (!e) return;
+          if (e.a.includes(j)) { e.a = e.a.filter((x) => x !== j); e.b.push(j); }
+          else if (e.b.includes(j)) { e.b = e.b.filter((x) => x !== j); e.a.push(j); }
+        }),
+        comida: (pid, nombre, j, si) => adm(() => { if (si) sumarComida(pid, jugadorPorNombre(nombre), null); else DB.comida = DB.comida.filter((c) => !(c.partido_id === pid && c.jugador_id === j)); }),
+        liberar: (j) => adm(() => { delete DB.claves[j]; }),
+        division: (pid, entre, monto) => adm(() => { const p = part(pid); p.dividir_entre = entre || null; p.monto_cada = monto == null ? null : monto; }),
+        config: (c) => adm(() => { Object.assign(DB.config, c); })
+      }
+    };
+  };
+})();
