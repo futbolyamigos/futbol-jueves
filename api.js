@@ -40,7 +40,7 @@
         const jugados = pasados.filter((p) => window.terminado(p));
         const reciente = !esActual && !!partido && window.reciente(partido);
         let inscripciones = [], comida = [], registros = [];
-        const celulares = await sb.from('celulares').select('dispositivo,etiqueta').then((r) => r.data || [], () => []);
+        const celulares = await sb.from('celulares').select('dispositivo,etiqueta,jugador_id').then((r) => r.data || [], () => []);
         if (partido) {
           [inscripciones, comida, registros] = await Promise.all([
             q(sb.from('inscripciones').select('jugador_id,estado,pago,creado,invitado_por').eq('partido_id', partido.id).order('creado').order('jugador_id')),
@@ -55,6 +55,7 @@
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
       amigo: (nombre, clave, amigoId, accion) => q(sb.rpc('gestionar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigoId, p_accion: accion })),
       comer: (nombre, si, clave) => q(sb.rpc('comer', { p_nombre: nombre, p_si: si, p_clave: clave || null })),
+      quienSoy: (disp) => sb.rpc('quien_soy', { p_dispositivo: disp }).then((r) => r.data || null, () => null),
       registrar: (nombre, accion, disp, equipo) => sb.rpc('registrar', { p_nombre: nombre, p_accion: accion, p_dispositivo: disp, p_equipo: equipo }).then(() => {}, () => {}),
       async sesion() {
         const { data } = await sb.auth.getSession();
@@ -88,9 +89,8 @@
         comida: (p, nombre, j, si) => q(sb.rpc('comida_admin', { p_partido: p, p_nombre: nombre || null, p_jugador: j || null, p_si: si })),
         liberar: (j) => q(sb.rpc('liberar_celular', { p_jugador: j })),
         division: (p, entre, monto) => q(sb.rpc('ajustar_division', { p_partido: p, p_entre: entre, p_monto: monto })),
-        nombreCelular: (disp, etiqueta) => etiqueta
-          ? q(sb.from('celulares').upsert({ dispositivo: disp, etiqueta, actualizado: new Date().toISOString() }))
-          : q(sb.from('celulares').delete().eq('dispositivo', disp)),
+        nombreCelular: (disp, etiqueta, jugadorId) => q(sb.rpc('asignar_celular', { p_dispositivo: disp, p_etiqueta: etiqueta || '', p_jugador: jugadorId || null })),
+        renombrar: (j, nombre) => q(sb.rpc('renombrar_jugador', { p_jugador: j, p_nombre: nombre })),
         config: (c) => q(sb.from('config').update(c).eq('id', 1))
       }
     };
@@ -192,6 +192,8 @@
     if (!DB || !DB.partidos || !DB.claves) semilla();
     if (!DB.registros) DB.registros = [];
     if (!DB.celulares) DB.celulares = {};
+    Object.keys(DB.celulares).forEach((k) => { if (typeof DB.celulares[k] === 'string') DB.celulares[k] = { etiqueta: DB.celulares[k], jugador_id: null }; });
+    const nombreNorm = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
     function stats() {
       const jugadosP = DB.partidos.filter((p) => p.estado !== 'cancelado' && window.terminado(p));
@@ -223,18 +225,23 @@
           inscripciones: partido ? DB.ins.filter((i) => i.partido_id === partido.id).sort(porLlegada) : [],
           comida: partido ? DB.comida.filter((c) => c.partido_id === partido.id) : [],
           registros: partido && logueado ? DB.registros.filter((r) => r.partido_id === partido.id) : [],
-          celulares: logueado ? Object.entries(DB.celulares).map(([dispositivo, etiqueta]) => ({ dispositivo, etiqueta })) : [],
+          celulares: logueado ? Object.entries(DB.celulares).map(([dispositivo, c]) => ({ dispositivo, etiqueta: c.etiqueta || '', jugador_id: c.jugador_id || null })) : [],
           totalJugados: DB.partidos.filter((p) => p.estado !== 'cancelado' && window.terminado(p)).length
         });
       },
       responder: (nombre, respuesta, clave, disp, equipo) => run(() => {
         const pid = exigirPartido();
         if (!disp || disp.length < 8) throw new Error('Actualizá la página e intentá de nuevo.');
+        const n = nombreNorm(nombre), jExist = DB.jugadores.find((j) => j.nombre.toLowerCase() === n);
+        const dueno = DB.celulares[disp] && DB.celulares[disp].jugador_id;
         if (respuesta === 'voy') {
-          const n = String(nombre || '').trim().replace(/\s+/g, ' ').toLowerCase();
-          const otro = DB.registros.find((r) => r.partido_id === pid && r.dispositivo === disp && r.accion === 'voy' && (DB.jugadores.find((j) => j.id === r.jugador_id) || {}).nombre.toLowerCase() !== n);
-          if (otro) throw new Error('Desde este celular ya se anotó ' + DB.jugadores.find((j) => j.id === otro.jugador_id).nombre + '. Para anotar a otra persona, pedíselo al organizador.');
+          if (dueno && (!jExist || jExist.id !== dueno)) throw new Error('Este celular es de ' + DB.jugadores.find((j) => j.id === dueno).nombre + '. Si no sos vos, pedile al organizador que te anote.');
+          if (!dueno) {
+            const otro = DB.registros.find((r) => r.partido_id === pid && r.dispositivo === disp && r.accion === 'voy' && (!jExist || r.jugador_id !== jExist.id));
+            if (otro) throw new Error('Desde este celular ya se anotó ' + DB.jugadores.find((j) => j.id === otro.jugador_id).nombre + '. Para anotar a otra persona, pedíselo al organizador.');
+          }
         }
+        if (dueno && jExist && dueno === jExist.id) clave = DB.claves[jExist.id] || clave;
         const yo = identificar(nombre, clave);
         let estado;
         if (respuesta === 'voy') estado = inscribir(pid, yo.id, null);
@@ -244,6 +251,7 @@
           estado = dejar(pid, yo.id);
         }
         DB.registros.push({ partido_id: pid, jugador_id: yo.id, dispositivo: disp, equipo: equipo || '', accion: respuesta, creado: new Date().toISOString() });
+        if (respuesta === 'voy') { DB.celulares[disp] = DB.celulares[disp] || { etiqueta: '', jugador_id: null }; if (!DB.celulares[disp].jugador_id) DB.celulares[disp].jugador_id = yo.id; }
         return { estado, clave: yo.clave, jugador: yo.id };
       }),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => run(() => {
@@ -279,6 +287,12 @@
         }
         return { clave: yo.clave, jugador: yo.id };
       }),
+      quienSoy: (disp) => run(() => {
+        const c = DB.celulares[disp];
+        if (c && c.jugador_id) return (DB.jugadores.find((j) => j.id === c.jugador_id) || {}).nombre || null;
+        const r = [...DB.registros].reverse().find((x) => x.dispositivo === disp && x.accion === 'voy');
+        return r ? (DB.jugadores.find((j) => j.id === r.jugador_id) || {}).nombre || null : null;
+      }).catch(() => null),
       registrar: (nombre, accion, disp, equipo) => run(() => {
         const p = actual(); if (!p || !disp) return;
         const j = DB.jugadores.find((x) => x.nombre.toLowerCase() === String(nombre || '').trim().replace(/\s+/g, ' ').toLowerCase());
@@ -314,7 +328,32 @@
         }),
         comida: (pid, nombre, j, si) => adm(() => { if (si) sumarComida(pid, jugadorPorNombre(nombre), null); else DB.comida = DB.comida.filter((c) => !(c.partido_id === pid && c.jugador_id === j)); }),
         liberar: (j) => adm(() => { delete DB.claves[j]; }),
-        nombreCelular: (disp, etiqueta) => adm(() => { if (etiqueta) DB.celulares[disp] = etiqueta; else delete DB.celulares[disp]; }),
+        nombreCelular: (disp, etiqueta, jugadorId) => adm(() => { DB.celulares[disp] = { etiqueta: etiqueta || '', jugador_id: jugadorId || null }; }),
+        renombrar: (jid, nuevo) => adm(() => {
+          const n = String(nuevo || '').trim().replace(/\s+/g, ' ');
+          if (n.length < 2 || n.length > 30) throw new Error('Poné un nombre de 2 a 30 letras');
+          const yo = DB.jugadores.find((j) => j.id === jid); if (!yo) throw new Error('Ese jugador ya no existe');
+          const otro = DB.jugadores.find((j) => j.id !== jid && j.nombre.toLowerCase() === n.toLowerCase());
+          if (!otro) { yo.nombre = n; return 'renombrado'; }
+          const orden = ['anotado', 'suplente', 'bajado', 'no_va'];
+          DB.ins.filter((i) => i.jugador_id === jid).forEach((i) => {
+            const t = DB.ins.find((x) => x.partido_id === i.partido_id && x.jugador_id === otro.id);
+            if (t) { if (orden.indexOf(i.estado) < orden.indexOf(t.estado)) t.estado = i.estado; t.pago = t.pago || i.pago; i.borrar = true; }
+            else i.jugador_id = otro.id;
+          });
+          DB.ins = DB.ins.filter((i) => !i.borrar);
+          DB.ins.forEach((i) => { if (i.invitado_por === jid) i.invitado_por = otro.id; if (i.invitado_por === i.jugador_id) i.invitado_por = null; });
+          DB.comida = DB.comida.filter((c) => !(c.jugador_id === jid && DB.comida.some((o) => o.partido_id === c.partido_id && o.jugador_id === otro.id)));
+          DB.comida.forEach((c) => { if (c.jugador_id === jid) c.jugador_id = otro.id; if (c.invitado_por === jid) c.invitado_por = otro.id; });
+          DB.bajas.forEach((b) => { if (b.jugador_id === jid) b.jugador_id = otro.id; });
+          DB.registros.forEach((r) => { if (r.jugador_id === jid) r.jugador_id = otro.id; });
+          Object.values(DB.celulares).forEach((c) => { if (c.jugador_id === jid) c.jugador_id = otro.id; });
+          DB.partidos.forEach((p) => { if (!p.equipos) return; const f = (arr) => [...new Set(arr.map((x) => (x === jid ? otro.id : x)))]; p.equipos.a = f(p.equipos.a); p.equipos.b = f(p.equipos.b).filter((x) => !p.equipos.a.includes(x)); });
+          delete DB.claves[jid];
+          DB.jugadores = DB.jugadores.filter((j) => j.id !== jid);
+          const act = actual(); if (act) reacomodar(act.id);
+          return 'unido';
+        }),
         division: (pid, entre, monto) => adm(() => { const p = part(pid); p.dividir_entre = entre || null; p.monto_cada = monto == null ? null : monto; }),
         config: (c) => adm(() => { Object.assign(DB.config, c); })
       }

@@ -21,7 +21,7 @@ const urlSegura = (u) => (/^https:\/\//i.test(u || '') ? u : '');
 const imgSegura = (u) => (/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(u || '') ? u : '');
 
 let API = null, D = null, ocupado = false;
-const S = { sesion: null, tab: 'partido', error: null, confirmar: null, amigoForm: false, editCel: null };
+const S = { sesion: null, tab: 'partido', error: null, confirmar: null, amigoForm: false, editCel: null, editNom: null };
 
 /* ---------- Identidad del celular ---------- */
 const YO = 'futbol-yo-v2';
@@ -211,17 +211,29 @@ function celulares() {
   });
   return { porJugador, propiosPorCel };
 }
+const celDe = (disp) => (D.celulares || []).find((c) => c.dispositivo === disp) || {};
+const jugadorPorNombre = (n) => D.jugadores.find((j) => j.nombre.toLowerCase() === String(n || '').trim().replace(/\s+/g, ' ').toLowerCase());
 function lineaCelular(jid, cel) {
   const r = cel.porJugador[jid];
-  if (!r) return '<small class="cel">Sin dato del celular</small>';
-  const etq = ((D.celulares || []).find((c) => c.dispositivo === r.dispositivo) || {}).etiqueta || '';
-  const otros = [...(cel.propiosPorCel[r.dispositivo] || [])].filter((x) => x !== jid);
+  const ren = S.editNom === jid
+    ? `<form class="renform row" data-jid="${jid}"><input name="nombre" id="renInp" data-keep maxlength="30" value="${esc(nombre(jid))}" aria-label="Nombre corregido"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editNom" data-k="">Cancelar</button></form>`
+    : `<button class="link sm" data-act="editNom" data-k="${jid}">Corregir nombre</button>`;
+  if (!r) return '<small class="cel">Sin dato del celular</small>' + ren;
+  const c = celDe(r.dispositivo), etq = c.etiqueta || '';
+  const dueno = c.jugador_id && c.jugador_id !== jid ? nombre(c.jugador_id) : '';
+  const otros = [...(cel.propiosPorCel[r.dispositivo] || [])].filter((x) => x !== jid && x !== c.jugador_id);
   const clave = 'cel-' + jid;
   const edit = S.editCel === clave
-    ? `<form class="celform row" data-disp="${esc(r.dispositivo)}"><input name="etiqueta" id="celInp" data-keep maxlength="60" value="${esc(etq)}" placeholder="Ej: Juan · 351 555 1234" aria-label="Nombre del celular"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editCel" data-k="">Cancelar</button></form>`
-    : `<button class="link sm" data-act="editCel" data-k="${clave}">${etq ? 'Editar' : 'Ponerle nombre'}</button>`;
-  return `<small class="cel">📱 ${etq ? `<b>${esc(etq)}</b> · ` : ''}${esc(r.equipo || 'Celular')} · cel ${esc(codigoCel(r.dispositivo))}${r.accion === 'amigo' ? ' (lo agregó como amigo)' : ''}</small>${edit}` +
-    (otros.length && r.accion !== 'amigo' ? `<small class="cel alerta">Mismo celular que ${otros.map((x) => esc(nombre(x))).join(', ')}</small>` : '');
+    ? `<form class="celform" data-disp="${esc(r.dispositivo)}">
+        <label>Nombre o teléfono del celular<input name="etiqueta" id="celInp" data-keep maxlength="60" value="${esc(etq)}" placeholder="Ej: 351 555 1234"></label>
+        <label>Es de<input name="dueno" id="celDue" data-keep list="jl2" maxlength="30" value="${esc(c.jugador_id ? nombre(c.jugador_id) : nombre(jid))}" placeholder="Nombre del jugador"></label>
+        <datalist id="jl2">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
+        <div class="row"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editCel" data-k="">Cancelar</button></div></form>`
+    : `<button class="link sm" data-act="editCel" data-k="${clave}">${etq || c.jugador_id ? 'Editar celular' : 'Ponerle nombre al celular'}</button>`;
+  return `<small class="cel">📱 ${etq ? `<b>${esc(etq)}</b> · ` : ''}${esc(r.equipo || 'Celular')} · cel ${esc(codigoCel(r.dispositivo))}${r.accion === 'amigo' ? ' (lo agregó como amigo)' : ''}</small>` +
+    (dueno && r.accion !== 'amigo' ? `<small class="cel alerta">Este celular es de ${esc(dueno)}</small>` : '') +
+    (otros.length && r.accion !== 'amigo' ? `<small class="cel alerta">Mismo celular que ${otros.map((x) => esc(nombre(x))).join(', ')}</small>` : '') +
+    `<span class="celacts">${edit}${S.editCel === clave ? '' : ren}</span>`;
 }
 
 const datalist = () => `<datalist id="jl">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
@@ -294,7 +306,7 @@ function respuesta() {
   }
   const e = ins ? ins.estado : null;
   const textos = {
-    anotado: `Estás anotado.${equipoDe(yo.id) ? ` Jugás en <b>${equipoDe(yo.id)}</b>.` : ''}`,
+    anotado: `Estás anotado.${yo && equipoDe(yo.id) ? ` Jugás en <b>${equipoDe(yo.id)}</b>.` : ''}`,
     suplente: `Estás de suplente N° ${grupos().sup.findIndex((i) => i.jugador_id === (yo && yo.id)) + 1}. Si alguien se baja, entrás.`,
     no_va: 'Dijiste que no vas.',
     bajado: 'Te bajaste de este partido.'
@@ -449,6 +461,10 @@ function tAjustes() {
     <button class="btn full" type="submit">Guardar</button></form></section>
     <section class="card"><h2>Link para los jugadores</h2><div class="alias"><code>${esc(urlPublica())}</code><button class="btn sm ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar</button></div>
     <p class="hint">Responden si van, suman amigos y se anotan al tercer tiempo. No pueden editar nada más.</p></section>
+    <section class="card"><h2>Corregir nombres</h2><p class="hint" style="margin:0 0 10px">Si alguien se anotó con cualquier nombre, corregilo acá. Si ponés un nombre que ya existe, se unen los dos y se suman sus partidos.</p>
+    <form id="fRenombrar"><label>Jugador<select name="jugador">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select></label>
+    <label>Nombre correcto<input name="nombre" id="renAj" data-keep maxlength="30" required list="jl3"></label><datalist id="jl3">${conNombre.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
+    <button class="btn full" type="submit">Guardar nombre</button></form></section>
     <section class="card"><h2>Cambio de celular</h2><p class="hint" style="margin:0 0 10px">Cada nombre queda atado al celular con el que respondió. Si alguien cambió de celular o borró el navegador, liberalo acá.</p>
     <form id="fLiberar" class="row"><select name="jugador" aria-label="Jugador">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn" type="submit">Liberar</button></form></section>
     <div class="share">${API.demo ? '<button class="btn ghost" data-act="reiniciar">Reiniciar datos de ejemplo</button>' : ''}<button class="btn ghost" data-act="salir">Cerrar sesión</button></div>`;
@@ -602,7 +618,8 @@ document.addEventListener('click', (e) => {
       } catch (err) { toast('No se pudo crear el evento. Probá con Google Calendar.'); }
       break;
     }
-    case 'editCel': S.editCel = b.dataset.k || null; render(); if (S.editCel) { const el = document.getElementById('celInp'); if (el) el.focus(); } break;
+    case 'editCel': S.editCel = b.dataset.k || null; S.editNom = null; render(); if (S.editCel) { const el = document.getElementById('celInp'); if (el) el.focus(); } break;
+    case 'editNom': S.editNom = b.dataset.k ? Number(b.dataset.k) : null; S.editCel = null; render(); if (S.editNom) { const el = document.getElementById('renInp'); if (el) { el.focus(); el.select(); } } break;
     case 'divAuto': hacer(() => API.admin.division(pid, null, null), 'Se divide entre el cupo'); break;
     case 'sacarComida': hacer(() => API.admin.comida(pid, null, id, false), nombre(id) + ' salió del tercer tiempo'); break;
     case 'sinFoto': { const h = document.getElementById(b.dataset.for); h.value = ''; document.getElementById(b.dataset.for + 'Prev').innerHTML = '<span>Sin foto</span>'; guardarFoto(b.dataset.for, ''); break; }
@@ -616,8 +633,19 @@ document.addEventListener('submit', (e) => {
   const limpiar = () => f.querySelectorAll('[data-keep]').forEach((el) => delete el.dataset.dirty);
   const yo = getYo();
   if (f.classList.contains('celform')) {
-    const etq = (f.elements.etiqueta.value || '').trim().slice(0, 60);
-    hacer(async () => { await API.admin.nombreCelular(f.dataset.disp, etq); S.editCel = null; limpiar(); }, etq ? 'Celular guardado como ' + etq : 'Nombre del celular borrado');
+    const etq = (f.elements.etiqueta.value || '').trim().slice(0, 60), dn = (f.elements.dueno.value || '').trim();
+    const j = dn ? jugadorPorNombre(dn) : null;
+    if (dn && !j) { toast('No hay ningún jugador llamado ' + dn + '. Agregalo primero o elegilo de la lista.'); return; }
+    hacer(async () => { await API.admin.nombreCelular(f.dataset.disp, etq, j ? j.id : null); S.editCel = null; limpiar(); }, j ? 'Celular asignado a ' + j.nombre : 'Celular guardado');
+    return;
+  }
+  if (f.classList.contains('renform') || f.id === 'fRenombrar') {
+    const jid = Number(f.dataset.jid || (f.elements.jugador && f.elements.jugador.value)), n = (f.elements.nombre.value || '').trim();
+    const antes = nombre(jid);
+    if (!n || n === antes) { S.editNom = null; render(); return; }
+    const existe = jugadorPorNombre(n);
+    hacer(async () => { await API.admin.renombrar(jid, n); S.editNom = null; limpiar(); f.reset && f.id === 'fRenombrar' && f.reset(); },
+      existe && existe.id !== jid ? antes + ' quedó unido con ' + existe.nombre + ' (se suman sus partidos)' : antes + ' ahora se llama ' + n);
     return;
   }
   if (f.id === 'fResp') {
@@ -669,7 +697,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && AP
 // Mientras alguien escribe o tiene cambios sin guardar, la actualización automática espera
 const editando = () => {
   const el = document.activeElement;
-  return (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) || !!document.querySelector('[data-dirty]') || S.amigoForm || !!S.confirmar || !!S.editCel;
+  return (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) || !!document.querySelector('[data-dirty]') || S.amigoForm || !!S.confirmar || !!S.editCel || !!S.editNom;
 };
 setInterval(() => { if (API && !document.hidden && !ocupado && !editando()) recargar(); }, 20000);
 
@@ -693,6 +721,12 @@ try { if ('serviceWorker' in navigator && location.protocol === 'https:') naviga
     S.error = 'No se pudo conectar con la base de datos.'; render(); return;
   }
   try { S.sesion = await API.sesion(); } catch (e) {}
+  // Si este celular ya tiene dueño, se completa el nombre solo
+  try {
+    // (también si el organizador corrigió el nombre o le asignó el celular a otra persona)
+    const n = API.quienSoy ? await API.quienSoy(miDispositivo()) : null, actual = getYo().nombre || '';
+    if (n && n.toLowerCase() !== actual.toLowerCase()) setYo(n, claveDe(n));
+  } catch (e) {}
   await recargar();
 })();
 }
