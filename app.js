@@ -84,6 +84,9 @@ const grupos = () => {
 };
 const miJugador = () => { const n = (getYo().nombre || '').toLowerCase(); return n ? D.jugadores.find((j) => j.nombre.toLowerCase() === n) : null; };
 const equipoDe = (id) => { const e = D.partido && D.partido.equipos; if (!e) return ''; return e.a.includes(id) ? 'Pecheras' : e.b.includes(id) ? 'Sin pechera' : ''; };
+// Estado para mostrar en grande
+const estadoJuego = (p) => (!p ? '' : p.estado === 'cancelado' ? 'suspendido' : (!D.esActual ? 'jugado' : (p.juego || 'se_juega')));
+const ESTADOS = { se_juega: ['SE JUEGA'], consultando: ['CONSULTANDO', 'A LA CANCHA', 'SI SE JUEGA'], suspendido: ['SUSPENDIDO'], jugado: ['SE JUGÓ'] };
 const abierto = () => D.partido && D.esActual && D.partido.estado === 'abierto';
 const limpio = () => !D.partido || (!D.esActual && !D.reciente);
 // Cómo se divide la cancha: entre el cupo (o entre N a mano si falta alguno), o monto fijo.
@@ -103,13 +106,16 @@ function cabecera() {
   let estado = '';
   if (p && p.estado === 'cancelado') estado = ' · Suspendido';
   else if (p && !D.esActual) estado = ' · Ya se jugó';
-  const nav = `<header class="nav"><div class="nav-in"><p class="kick">${!limpio() ? esc(fechaLarga(p.fecha)) + ' · ' + esc(hs(p.hora)) + estado : 'Próximo partido a confirmar'}</p><h1>${esc(c.nombre)}</h1></div></header>`;
+  const nav = `<header class="nav"><div class="nav-in">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${esc(c.nombre)}</h1></div></header>`;
   if (limpio()) return nav;
   const R = 44, L = 2 * Math.PI * R, frac = Math.min(n / cupo, 1);
-  return nav + `<div class="wrap top"><section class="card widget lift" aria-label="${n} de ${cupo} anotados">
-    <svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
+  const ej = estadoJuego(p);
+  return nav + `<div class="wrap top"><section class="card widget lift e-${ej}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}">
+    <div class="wleft"><svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
+    <div class="wfecha"><b>${esc(DIAS[dObj(p.fecha).getDay()][0].toUpperCase() + DIAS[dObj(p.fecha).getDay()].slice(1))}</b><span>${dObj(p.fecha).getDate()} de ${MESES[dObj(p.fecha).getMonth()]}</span><span>${esc(hs(p.hora))}</span></div></div>
+    <div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>
   </section></div>`;
 }
 
@@ -289,7 +295,8 @@ function tercerTiempo(admin) {
       : `<button class="btn full" style="margin-top:14px" data-act="como">Me quedo a comer y tomar <span class="e" aria-hidden="true">🍖🍺</span></button>`)
     : `<form id="fComida" style="margin-top:14px"><input id="coYo" data-keep name="nombre" list="jlc" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
         <button class="btn full" style="margin-top:10px" type="submit">Me quedo a comer y tomar <span class="e" aria-hidden="true">🍖🍺</span></button></form>`;
-  if (ab) h += `<form id="${admin ? 'fComidaAdm' : 'fSumaComida'}" class="row" style="margin-top:12px"><input id="${admin ? 'coNom' : 'coOtro'}" data-keep name="nombre" list="jlc" placeholder="¿Falta alguien? Sumalo" maxlength="30" autocomplete="off" aria-label="Nombre de quien falta"><button class="btn ghost" type="submit">Sumar</button></form>`;
+  if (ab) h += `<form id="${admin ? 'fComidaAdm' : 'fSumaComida'}" class="row" style="margin-top:12px"><input id="${admin ? 'coNom' : 'coOtro'}" data-keep name="nombre" placeholder="¿Falta alguien? Escribí su nombre" maxlength="30" autocomplete="off" autocapitalize="words" aria-label="Nombre de quien falta"><button class="btn ghost" type="submit">Sumar</button></form>
+    <p class="hint" style="margin-top:6px">Podés poner cualquier nombre, aunque no se haya anotado nunca.</p>`;
 
   // Cuentas
   h += `<h3 class="sub" style="margin-top:22px">Cuentas 🧾</h3>`;
@@ -394,7 +401,6 @@ function respuesta() {
         : `<div class="dos">${btnAmigo('')}<button class="btn warn" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Es baja' : '¿Seguro?') : 'Me bajo'}</button></div>`)
       : botones + (yaSumoAmigo ? '' : `<div style="margin-top:10px">${btnAmigo('ghost full')}</div>`))}
     ${yaSumoAmigo ? '<p class="hint">Ya sumaste un amigo. Si traés a alguien más, pedíselo al organizador.</p>' : ''}
-    ${juega && !S.amigoForm ? '<button class="btn ghost full wa-btn" style="margin-top:10px" data-act="compartirLista">📸 Compartir lista en WhatsApp</button>' : ''}
     <button class="link" data-act="noSoy">No soy ${esc(yoN)}</button></section>`;
 }
 
@@ -425,6 +431,10 @@ function vPublica() {
   if (limpio()) return h + `<div class="wrap"><p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${estadisticas()}</div>` + pie(false);
   h += '<div class="wrap">' + lugar(false) + respuesta();
   h += D.partido.equipos ? equipos(false) + lista(false) + pagar(false) : lista(false) + pagar(false) + equipos(false);
+  h += `<section class="card" id="compartirJ"><h2>Compartir en WhatsApp</h2><div class="share">
+      <button class="btn" data-act="compartirLista">📸 Lista de jugadores (imagen)</button>
+      ${hayEquipos() ? '<button class="btn" data-act="compartirEquipos">👕 Equipos (imagen)</button>' : ''}</div>
+      <p class="hint">La imagen va con el link para anotarse.</p></section>`;
   return h + amigos() + tercerTiempo(false) + estadisticas() + '</div>' + pie(false);
 }
 
@@ -497,7 +507,8 @@ async function imagenLista() {
   g.font = '600 70px ' + F; g.globalAlpha = 0.75; g.fillText('/' + p.cupo, 66 + wN, 350); g.globalAlpha = 1;
   const faltan = p.cupo - tit.length;
   g.font = '700 46px ' + F; g.textAlign = 'right';
-  g.fillText(faltan > 0 ? 'Faltan ' + faltan : 'Cupo completo', W - 60, 345); g.textAlign = 'left';
+  g.fillText(faltan > 0 ? 'Faltan ' + faltan : 'Cupo completo', W - 60, 345);
+  g.font = '800 40px ' + F; g.fillText(ESTADOS[estadoJuego(p)].join(' '), W - 60, 280); g.textAlign = 'left';
   // Lista en dos columnas
   const colW = (W - 60 * 2 - 24) / 2;
   for (let k = 0; k < cupo; k++) {
@@ -529,6 +540,106 @@ async function imagenLista() {
   g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 200), 100, y + 140); g.globalAlpha = 1;
   return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo armar la imagen'))), 'image/png'));
 }
+async function imagenEstado() {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const p = D.partido, c = D.config, { tit } = grupos(), ej = estadoJuego(p);
+  const F = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
+  const W = 1080, H = 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const colores = { se_juega: ['#03bfb5', '#018076', '#004146'], consultando: ['#ffb27a', '#ffcf73', '#ffe98a'], suspendido: ['#b3121f', '#d6301c', '#e86214'], jugado: ['#018076', '#004146', '#00282b'] }[ej];
+  const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, colores[0]); gr.addColorStop(0.55, colores[1]); gr.addColorStop(1, colores[2]);
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const br = g.createLinearGradient(0, 0, 0, H * 0.45); br.addColorStop(0, 'rgba(255,255,255,0.22)'); br.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = br; g.fillRect(0, 0, W, H * 0.45);
+  const tinta = ej === 'consultando' ? '#4a2a00' : '#ffffff';
+  g.fillStyle = tinta; g.textAlign = 'left';
+  g.font = '800 64px ' + F; g.fillText(cortar(g, '⚽ ' + c.nombre, W - 160), 80, 150);
+  g.font = '600 42px ' + F; g.globalAlpha = 0.92;
+  g.fillText(cortar(g, fechaLarga(p.fecha) + ' · ' + hs(p.hora), W - 160), 80, 225);
+  if (p.lugar || c.lugar) g.fillText(cortar(g, '📍 ' + (p.lugar || c.lugar), W - 160), 80, 285);
+  g.globalAlpha = 1;
+  // Estado en grande
+  const lineas = ESTADOS[ej];
+  let tam = lineas.length > 1 ? 130 : 180;
+  // Achica la letra hasta que la línea más larga entre en el ancho
+  do { g.font = '900 ' + tam + 'px ' + F; tam -= 4; } while (tam > 40 && Math.max(...lineas.map((l) => g.measureText(l).width)) > W - 160);
+  tam += 4;
+  let y = 560 - (lineas.length - 1) * tam * 0.5;
+  lineas.forEach((l) => { g.fillText(cortar(g, l, W - 160), 80, y); y += tam * 1.02; });
+  // Anotados
+  g.font = '700 46px ' + F; g.globalAlpha = 0.95;
+  g.fillText(ej === 'suspendido' ? 'Esta semana no hay partido.' : 'Vamos ' + tit.length + ' de ' + p.cupo + (p.cupo - tit.length > 0 ? ' · faltan ' + (p.cupo - tit.length) : ' · cupo completo'), 80, 830);
+  g.globalAlpha = 1;
+  // Link
+  rrect(g, 80, 880, W - 160, 130, 30); g.fillStyle = ej === 'consultando' ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.16)'; g.fill();
+  g.fillStyle = tinta; g.font = '700 36px ' + F; g.fillText(ej === 'suspendido' ? 'Más info 👇' : 'Anotate acá 👇', 120, 935);
+  g.font = '500 32px ' + F; g.globalAlpha = 0.92;
+  g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 240), 120, 985); g.globalAlpha = 1;
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo armar la imagen'))), 'image/png'));
+}
+async function imagenEquipos() {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const p = D.partido, c = D.config, e = p.equipos;
+  const F = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
+  const W = 1080, top = 300, filaH = 92, filas = Math.max(e.a.length, e.b.length, 1);
+  const H = top + 150 + filas * filaH + 240;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#eff5f9'; g.fillRect(0, 0, W, H);
+  const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, '#03bfb5'); gr.addColorStop(0.55, '#018076'); gr.addColorStop(1, '#004146');
+  g.fillStyle = gr; g.fillRect(0, 0, W, top);
+  const br = g.createLinearGradient(0, 0, 0, top * 0.5); br.addColorStop(0, 'rgba(255,255,255,0.28)'); br.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = br; g.fillRect(0, 0, W, top * 0.5);
+  g.fillStyle = '#ffffff'; g.font = '600 34px ' + F; g.globalAlpha = 0.9;
+  g.fillText(cortar(g, fechaLarga(p.fecha) + ' · ' + hs(p.hora) + (p.lugar || c.lugar ? ' · ' + (p.lugar || c.lugar) : ''), W - 120), 60, 92);
+  g.globalAlpha = 1; g.font = '800 72px ' + F; g.fillText(cortar(g, '⚽ ' + c.nombre, W - 120), 60, 180);
+  g.font = '700 44px ' + F; g.fillText('Equipos', 60, 255);
+  const colW = (W - 60 * 2 - 24) / 2;
+  [['a', 'Pecheras', '#03bfb5', '#004146'], ['b', 'Sin pechera', '#ffffff', '#004146']].forEach(([k, t, fondo, txt], col) => {
+    const x = 60 + col * (colW + 24);
+    rrect(g, x, top + 30, colW, 90, 26); g.fillStyle = col ? '#004146' : '#018076'; g.fill();
+    g.fillStyle = '#ffffff'; g.font = '800 40px ' + F; g.textAlign = 'center';
+    g.fillText(cortar(g, (p.resultado === k ? '🏆 ' : '') + t + ' · ' + e[k].length, colW - 40), x + colW / 2, top + 90); g.textAlign = 'left';
+    e[k].forEach((id, n) => {
+      const y = top + 140 + n * filaH;
+      rrect(g, x, y, colW, filaH - 16, 38); g.fillStyle = fondo; g.fill(); g.strokeStyle = 'rgba(0,65,70,0.14)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = txt; g.font = '600 34px ' + F; g.textAlign = 'center';
+      g.fillText(cortar(g, nombre(id), colW - 60), x + colW / 2, y + (filaH - 16) / 2 + 12); g.textAlign = 'left';
+    });
+  });
+  const y = top + 150 + filas * filaH;
+  rrect(g, 60, y + 20, W - 120, 160, 32);
+  const gp = g.createLinearGradient(60, 0, W - 60, 0); gp.addColorStop(0, '#018076'); gp.addColorStop(1, '#004146');
+  g.fillStyle = gp; g.fill();
+  g.fillStyle = '#ffffff'; g.font = '700 38px ' + F; g.fillText('Mirá todo acá 👇', 100, y + 88);
+  g.font = '500 32px ' + F; g.globalAlpha = 0.92;
+  g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 200), 100, y + 140); g.globalAlpha = 1;
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo armar la imagen'))), 'image/png'));
+}
+const hayEquipos = () => !!(D.partido && D.partido.equipos && (D.partido.equipos.a.length || D.partido.equipos.b.length));
+const compartirEquipos = () => compartirImagen(imagenEquipos, mensajeEquipos(), 'equipos-futbol.png');
+
+function mensajeEstado() {
+  const p = D.partido, { tit } = grupos(), ej = estadoJuego(p);
+  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}\n${ESTADOS[ej].join(' ')}${ej === 'suspendido' ? '' : '\nVamos ' + tit.length + ' de ' + p.cupo + '. Anotate acá:'}\n${urlPublica()}`;
+}
+async function compartirImagen(armar, texto, archivo) {
+  let blob;
+  try { blob = await armar(); } catch (e) { toast('No se pudo armar la imagen. Mandá el link.'); window.open(wa(texto), '_blank'); return; }
+  try {
+    const file = new File([blob], archivo, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: texto }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try {
+    const url = URL.createObjectURL(blob), l = document.createElement('a');
+    l.href = url; l.download = archivo; document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) {}
+  toast('Se bajó la imagen. Adjuntala en el chat de WhatsApp.');
+  setTimeout(() => window.open(wa(texto), '_blank'), 600);
+}
+const compartirEstado = () => compartirImagen(imagenEstado, mensajeEstado(), 'estado-futbol.png');
+
 async function compartirLista() {
   let blob;
   try { blob = await imagenLista(); } catch (e) { toast('No se pudo armar la imagen. Mandá el link.'); window.open(wa(mensajeLista()), '_blank'); return; }
@@ -548,6 +659,15 @@ async function compartirLista() {
   } catch (e) {}
   toast('Se bajó la imagen de la lista. Adjuntala en el chat de WhatsApp.');
   setTimeout(() => window.open(wa(texto), '_blank'), 600);
+}
+
+function estadoCard() {
+  const p = D.partido; if (!p) return '';
+  const ej = p.estado === 'cancelado' ? 'suspendido' : (p.juego || 'se_juega');
+  const op = [['se_juega', '✅ Se juega'], ['consultando', '⏳ Consultando a la cancha si se juega'], ['suspendido', '❌ Suspendido']];
+  return `<section class="card" id="estado"><h2>¿Se juega?</h2><p class="hint" style="margin:0 0 10px">Lo que elijas aparece en grande en el recuadro de arriba.</p>
+    <div class="share">${op.map(([k, l]) => `<button class="btn ${ej === k ? '' : 'ghost'}" data-act="estadoJuego" data-e="${k}" aria-pressed="${ej === k}">${l}</button>`).join('')}</div>
+    <button class="btn full" style="margin-top:12px" data-act="compartirEstado">📣 Compartir estado en WhatsApp</button></section>`;
 }
 
 function resultadoCard() {
@@ -573,9 +693,10 @@ function tPartido() {
     <form id="fNuevo"><div class="grid2"><label>Día<input type="date" name="fecha" id="nFecha" data-keep value="${proxJueves(p && p.fecha)}" min="${window.hoyAR()}" required></label>
     <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
     <p class="hint">Viene con el jueves que sigue, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
+    (D.reciente && p.estado === 'cancelado' ? estadoCard() : '') +
     (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${resultadoCard()}${lista(true)}${pagar(true)}${tercerTiempo(true)}${equipos(false)}` : '');
   const cancel = p.estado === 'cancelado';
-  return `<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿No se juega el jueves? Cambialo acá y avisá por WhatsApp.</p>
+  return `${estadoCard()}<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿No se juega el jueves? Cambialo acá y avisá por WhatsApp.</p>
       <form id="fDiaHora"><div class="grid2"><label>Día<input type="date" name="fecha" data-keep id="dFecha" value="${esc(p.fecha)}" required></label>
       <label>Hora<input type="time" name="hora" data-keep id="dHora" value="${esc(p.hora)}" required></label></div>
       <button class="btn full" type="submit">Guardar día y hora</button></form></section>
@@ -583,6 +704,8 @@ function tPartido() {
       <a class="btn" href="${esc(wa(mensajeInvitacion()))}" target="_blank" rel="noopener">Mandar link por WhatsApp</a>
       ${p.equipos && p.equipos.a.length ? `<a class="btn" href="${esc(wa(mensajeEquipos()))}" target="_blank" rel="noopener">Mandar equipos por WhatsApp</a>` : ''}
       <button class="btn" data-act="compartirLista">📸 Compartir lista (imagen)</button>
+      ${hayEquipos() ? '<button class="btn" data-act="compartirEquipos">👕 Compartir equipos (imagen)</button>' : ''}
+      <button class="btn" data-act="compartirEstado">📣 Compartir estado (imagen)</button>
       <button class="btn ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar link</button></div></section>
     ${cancel ? '<p class="empty">Este partido está suspendido. Los jugadores lo ven así en el link.</p>' : ''}
     ${lista(true)}${pagar(true)}${equipos(true)}${resultadoCard()}${tercerTiempo(true)}${lugar(true)}
@@ -595,7 +718,7 @@ function tPartido() {
         <label>Link de Google Maps (opcional)<input name="maps_url" type="url" data-keep id="eMaps" value="${esc(p.maps_url)}" placeholder="https://maps.app.goo.gl/..."></label>
         <p class="lbl">Foto del lugar</p>${campoFoto('eFoto', p.foto_url)}
         <button class="btn full" type="submit">Guardar cambios</button></form></details>
-      <button class="btn ${cancel ? '' : 'warn'} full" style="margin-top:10px" data-act="cancelar">${cancel ? 'Reactivar el partido' : 'Suspender el partido'}</button></section>`;
+</section>`;
 }
 
 function tAjustes() {
@@ -646,7 +769,28 @@ function render() {
   });
   abiertos.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
   if (foco) { const el = document.getElementById(foco); if (el && el.focus) el.focus({ preventScroll: true }); }
+  ajustarEstado();
 }
+
+// Achica el cartel grande (SE JUEGA / SUSPENDIDO…) hasta que entre en su lugar, con cualquier tipografía y ancho.
+function ajustarEstado() {
+  const achicar = (b) => {
+    b.style.fontSize = '';
+    let t = parseFloat(getComputedStyle(b).fontSize) || 30;
+    while (t > 14 && b.scrollWidth > b.clientWidth + 1) { t -= 1; b.style.fontSize = t + 'px'; }
+    return t;
+  };
+  document.querySelectorAll('.widget').forEach((w) => {
+    const b = w.querySelector('.westado b'); if (!b) return;
+    w.classList.remove('apilado');
+    const lineas = b.querySelectorAll('br').length + 1;
+    // Si al lado queda chico, va abajo (como en el celu) y en grande.
+    if (achicar(b) < (lineas > 1 ? 20 : 26)) { w.classList.add('apilado'); achicar(b); }
+  });
+}
+let tAjuste;
+addEventListener('resize', () => { clearTimeout(tAjuste); tAjuste = setTimeout(ajustarEstado, 80); });
+try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustarEstado); } catch (e) {}
 
 async function recargar() {
   try { D = await API.cargar(); S.error = null; }
@@ -754,6 +898,9 @@ document.addEventListener('click', (e) => {
     case 'reiniciar': olvidarYo(); hacer(() => API.reiniciar(), 'Datos de ejemplo reiniciados'); break;
     case 'sortear': hacer(() => API.admin.sortear(pid), 'Equipos sorteados de nuevo'); break;
     case 'compartirLista': compartirLista(); break;
+    case 'estadoJuego': { const e = b.dataset.e; hacer(() => API.admin.estado(pid, e), 'Estado: ' + ESTADOS[e].join(' ').toLowerCase()); break; }
+    case 'compartirEstado': compartirEstado(); break;
+    case 'compartirEquipos': compartirEquipos(); break;
     case 'resultado': { const r = b.dataset.r || null; hacer(() => API.admin.resultado(pid, r), r ? (r === 'empate' ? 'Cargado: empate' : 'Cargado: ganó ' + (r === 'a' ? 'Pecheras' : 'Sin pechera')) : 'Resultado borrado'); break; }
     case 'borrarEquipos':
       if (S.confirmar !== 'equipos') { S.confirmar = 'equipos'; render(); }
