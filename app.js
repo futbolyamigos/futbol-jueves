@@ -109,8 +109,7 @@ function cabecera() {
   return nav + `<div class="wrap top"><section class="card widget lift" aria-label="${n} de ${cupo} anotados">
     <svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
-    <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p>
-      <div class="plata"><span>Cancha <b>${pesos(p.precio)}</b></span><span><b>${pesos(division().cu)}</b> c/u</span></div></div>
+    <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
   </section></div>`;
 }
 
@@ -165,10 +164,11 @@ function equipos(admin) {
     return `<section class="card" id="equipos"><h2>Equipos</h2><div class="pitch vacia"><p>Se arman solos y al azar cuando se completa el cupo${faltan > 0 ? ` (faltan ${faltan})` : ''}.</p></div>
       ${admin && tit.length >= 2 ? '<button class="btn ghost full" style="margin-top:10px" data-act="sortear">Armar ahora con los que hay</button>' : ''}</section>`;
   }
-  const mitad = (k, t) => `<div class="half ${k}"><p class="tname">${t} · ${p.equipos[k].length}</p><div class="chips">${p.equipos[k].map((id) => admin
+  const mitad = (k, t) => `<div class="half ${k}${p.resultado === k ? ' gano' : ''}"><p class="tname">${p.resultado === k ? '🏆 ' : ''}${t} · ${p.equipos[k].length}</p><div class="chips">${p.equipos[k].map((id) => admin
       ? `<button class="pl ${k}" data-act="cambiar" data-id="${id}" aria-label="Pasar a ${esc(nombre(id))} al otro equipo">${esc(nombre(id))}</button>`
       : `<span class="pl ${k}${yo && yo.id === id ? ' me' : ''}">${esc(nombre(id))}</span>`).join('')}</div></div>`;
   return `<section class="card" id="equipos"><div class="bar"><h2>Equipos</h2>${admin ? `<span class="acts"><button class="btn sm ghost" data-act="sortear">Sortear de nuevo</button><button class="btn sm warn" data-act="borrarEquipos">${S.confirmar === 'equipos' ? '¿Seguro?' : 'Borrar equipos'}</button></span>` : ''}</div>
+    ${p.resultado ? `<p class="ganador">${p.resultado === 'empate' ? '🤝 Empataron' : '🏆 Ganó ' + (p.resultado === 'a' ? 'Pecheras' : 'Sin pechera')}</p>` : ''}
     ${admin ? '<p class="hint" style="margin:0 0 10px">Tocá un jugador para pasarlo al otro equipo.</p>' : ''}
     <div class="pitch">${mitad('a', 'Pecheras')}${mitad('b', 'Sin pechera')}</div></section>`;
 }
@@ -240,13 +240,42 @@ function lineaCelular(jid, cel) {
 
 const datalist = () => `<datalist id="jl">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
 
+// El tercer tiempo queda abierto mientras se ve el partido (hasta 2 días después)
+const comidaAbierta = () => !!D.partido && D.partido.estado !== 'cancelado' && (D.esActual || D.reciente);
+const MIS_GASTOS = 'futbol-mis-gastos';
+const misGastos = () => { try { return JSON.parse(localStorage.getItem(MIS_GASTOS)) || []; } catch (e) { return []; } };
+const guardarMiGasto = (id) => { try { const m = misGastos(); m.push(id); localStorage.setItem(MIS_GASTOS, JSON.stringify(m.slice(-50))); } catch (e) {} };
+
+// Cuentas: total entre los que se quedan, redondeado a la centena, y quién le pasa a quién
+function cuentas() {
+  const C = D.comida || [], G = D.gastos || [];
+  const total = G.reduce((t, g) => t + (+g.monto || 0), 0), n = C.length;
+  const cada = n && total ? Math.ceil(total / n / 100) * 100 : 0;
+  const puso = {}; G.forEach((g) => { puso[g.jugador_id] = (puso[g.jugador_id] || 0) + (+g.monto || 0); });
+  const saldo = C.map((c) => ({ id: c.jugador_id, v: (puso[c.jugador_id] || 0) - cada }));
+  const acreedores = saldo.filter((x) => x.v > 0).sort((a, b) => b.v - a.v).map((x) => ({ ...x }));
+  const deudores = saldo.filter((x) => x.v < 0).sort((a, b) => a.v - b.v).map((x) => ({ id: x.id, v: -x.v }));
+  const pasos = [];
+  let ai = 0;
+  deudores.forEach((d) => {
+    while (d.v > 0 && ai < acreedores.length) {
+      const a = acreedores[ai], m = Math.min(d.v, a.v);
+      if (m > 0) pasos.push({ de: d.id, a: a.id, m });
+      d.v -= m; a.v -= m;
+      if (a.v <= 0) ai++;
+    }
+  });
+  return { total, n, cada, puso, pasos, acreedores: saldo.filter((x) => x.v > 0) };
+}
+
 function tercerTiempo(admin) {
   const p = D.partido; if (!p) return '';
-  const C = D.comida || [], yo = miJugador(), voy = yo && C.some((c) => c.jugador_id === yo.id), ab = abierto();
+  const C = D.comida || [], G = D.gastos || [], yo = miJugador(), voy = yo && C.some((c) => c.jugador_id === yo.id), ab = comidaAbierta();
+  const yoN = getYo().nombre || '', mios = misGastos(), k = cuentas();
   let h = `<section class="card" id="comida"><p class="emo" aria-hidden="true">🥩 🌭 🍖 🍺 🥃</p>
     <div class="ttop"><h2>Tercer tiempo</h2><span class="cuenta"><b>${C.length}</b> ${C.length === 1 ? 'se queda' : 'se quedan'}</span></div>
     <p class="hint" style="margin:0 0 12px">Después del partido. Anotate si te quedás a comer y tomar.</p>
-`;
+    <datalist id="jlc">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
   if (C.length) {
     h += admin && ab
       ? `<ul class="lista">${C.map((c) => `<li><span class="nm">${esc(nombre(c.jugador_id))}${amigoDe(c)}${lineaCelular(c.jugador_id, celulares())}</span><span class="acts"><button class="btn sm warn" data-act="sacarComida" data-id="${c.jugador_id}">Sacar</button></span></li>`).join('')}</ul>`
@@ -254,14 +283,33 @@ function tercerTiempo(admin) {
   } else {
     h += '<p class="empty">Todavía no se anotó nadie. Sé el primero en prender el fuego.</p>';
   }
-  if (ab && admin) h += `<form id="fComidaAdm" class="row" style="margin-top:12px"><input id="coNom" data-keep name="nombre" list="jl" placeholder="Sumar a alguien" maxlength="30" autocomplete="off" aria-label="Nombre"><button class="btn" type="submit">Sumar</button></form>`;
-  else if (ab) h += getYo().nombre
+  if (ab && !admin) h += yoN
     ? (voy
       ? `<button class="btn full ghost" style="margin-top:14px" data-act="noComo">No me quedo</button>`
       : `<button class="btn full" style="margin-top:14px" data-act="como">Me quedo a comer y tomar <span class="e" aria-hidden="true">🍖🍺</span></button>`)
-    : `<form id="fComida" style="margin-top:14px"><input id="coYo" data-keep name="nombre" list="jl" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
-        <button class="btn full" style="margin-top:10px" type="submit">Me quedo a comer y tomar <span class="e" aria-hidden="true">🍖🍺</span></button></form>
-        <p class="hint">¿No jugás pero venís a comer? Anotate acá igual.</p>`;
+    : `<form id="fComida" style="margin-top:14px"><input id="coYo" data-keep name="nombre" list="jlc" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
+        <button class="btn full" style="margin-top:10px" type="submit">Me quedo a comer y tomar <span class="e" aria-hidden="true">🍖🍺</span></button></form>`;
+  if (ab) h += `<form id="${admin ? 'fComidaAdm' : 'fSumaComida'}" class="row" style="margin-top:12px"><input id="${admin ? 'coNom' : 'coOtro'}" data-keep name="nombre" list="jlc" placeholder="¿Falta alguien? Sumalo" maxlength="30" autocomplete="off" aria-label="Nombre de quien falta"><button class="btn ghost" type="submit">Sumar</button></form>`;
+
+  // Cuentas
+  h += `<h3 class="sub" style="margin-top:22px">Cuentas 🧾</h3>`;
+  if (G.length) {
+    h += `<ul class="lista gastos">${G.map((g) => `<li><span class="nm"><b>${esc(nombre(g.jugador_id))}</b> puso <b>${pesos(g.monto)}</b>${g.detalle ? ` <small class="amigo">· ${esc(g.detalle)}</small>` : ''}</span>${ab && (admin || mios.includes(g.id)) ? `<span class="acts"><button class="btn sm warn" data-act="borrarGasto" data-id="${g.id}">Borrar</button></span>` : ''}</li>`).join('')}</ul>
+      <div class="resumen"><div><span>Total</span><b>${pesos(k.total)}</b></div><div><span>Entre</span><b>${k.n}</b></div><div><span>Cada uno</span><b class="big">${pesos(k.cada)}</b></div></div>`;
+    if (k.pasos.length) {
+      h += `<p class="lbl" style="margin-top:12px">Quién le pasa a quién</p><ul class="lista pasos">${k.pasos.map((x) => `<li><span class="nm${yo && (yo.id === x.de || yo.id === x.a) ? ' mio' : ''}">${esc(nombre(x.de))} <span class="flecha">→</span> ${esc(nombre(x.a))}</span><b class="monto">${pesos(x.m)}</b></li>`).join('')}</ul>
+        <p class="hint">Cada uno pone ${pesos(k.cada)} (redondeado). Los que compraron reciben la diferencia.</p>`;
+    } else if (k.n) {
+      h += '<p class="hint">Está todo parejo: nadie le debe a nadie.</p>';
+    }
+  } else {
+    h += '<p class="hint" style="margin-top:0">Cargá lo que pusiste para las compras y la app divide entre todos los que se quedan.</p>';
+  }
+  if (ab) h += `<form id="fGasto" class="gastoform">
+      <div class="grid2"><label>¿Quién puso?<input name="pagador" id="gPag" data-keep list="jlc" maxlength="30" value="${esc(yoN)}" required autocomplete="off"></label>
+      <label>Monto<input name="monto" id="gMonto" data-keep type="number" min="1" step="1" inputmode="numeric" placeholder="$" required></label></div>
+      <label>En qué (opcional)<input name="detalle" id="gDet" data-keep maxlength="60" placeholder="Carne, fernet, hielo…"></label>
+      <button class="btn full" type="submit">Agregar gasto</button></form>`;
   return h + '</section>';
 }
 
@@ -285,14 +333,16 @@ function pagar(admin) {
 
 function estadisticas() {
   const yo = miJugador();
-  const rows = [...D.stats].map((s) => ({ ...s, jugados: +s.jugados, bajas: +s.bajas, no_fue: +s.no_fue, posibles: +s.posibles }))
-    .filter((s) => s.jugados || s.bajas || s.no_fue)
-    .sort((a, b) => b.jugados - a.jugados || a.bajas - b.bajas || a.nombre.localeCompare(b.nombre, 'es'));
+  const rows = [...D.stats].map((s) => ({ ...s, jugados: +s.jugados, bajas: +s.bajas, no_fue: +s.no_fue, posibles: +s.posibles, ganados: +(s.ganados || 0), perdidos: +(s.perdidos || 0) }))
+    .filter((s) => s.jugados || s.ganados || s.perdidos)
+    .sort((a, b) => b.jugados - a.jugados || b.ganados - a.ganados || a.nombre.localeCompare(b.nombre, 'es'));
   if (!rows.length) return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="empty">Todavía no se jugó ningún partido.</p></section>`;
+  const th = (lg, sm, t) => `<th class="r" title="${t}"><span class="lg-only">${lg}</span><span class="sm-only" aria-label="${t}">${sm}</span></th>`;
+  const n = (v) => v || '–';
   return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="hint" style="margin:0 0 8px">${D.totalJugados} partido${D.totalJugados === 1 ? '' : 's'} jugado${D.totalJugados === 1 ? '' : 's'}. Presencia: partidos que jugó desde que se sumó.</p>
-    <table><thead><tr><th>Jugador</th><th class="r">Jugó</th><th class="r">No fue</th><th class="r">Bajas</th><th class="r"><span class="lg-only">Presencia</span><span class="sm-only" aria-label="Presencia">%</span></th><th class="r hide-sm">Última</th></tr></thead><tbody>
-    ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td>${esc(s.nombre)}</td><td class="r"><b>${s.jugados}</b></td><td class="r">${s.no_fue || '–'}</td><td class="r">${s.bajas || '–'}</td><td class="r">${s.posibles ? Math.round((s.jugados * 100) / s.posibles) + '%' : '–'}</td><td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
-    </tbody></table></section>`;
+    <table class="stats"><thead><tr><th>Jugador</th>${th('Jugó', 'J', 'Jugó')}${th('Ganó', 'G', 'Ganó')}${th('Perdió', 'P', 'Perdió')}${th('Presencia', '%', 'Presencia')}<th class="r hide-sm">Última</th></tr></thead><tbody>
+    ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td>${esc(s.nombre)}</td><td class="r"><b>${s.jugados}</b></td><td class="r gan">${n(s.ganados)}</td><td class="r">${n(s.perdidos)}</td><td class="r">${s.posibles ? Math.round((s.jugados * 100) / s.posibles) + '%' : '–'}</td><td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
+    </tbody></table><p class="hint sm-only">J jugó · G ganó · P perdió · % presencia</p></section>`;
 }
 
 /* ---------- Vista de los jugadores ---------- */
@@ -344,6 +394,7 @@ function respuesta() {
         : `<div class="dos">${btnAmigo('')}<button class="btn warn" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Es baja' : '¿Seguro?') : 'Me bajo'}</button></div>`)
       : botones + (yaSumoAmigo ? '' : `<div style="margin-top:10px">${btnAmigo('ghost full')}</div>`))}
     ${yaSumoAmigo ? '<p class="hint">Ya sumaste un amigo. Si traés a alguien más, pedíselo al organizador.</p>' : ''}
+    ${juega && !S.amigoForm ? '<button class="btn ghost full wa-btn" style="margin-top:10px" data-act="compartirLista">📸 Compartir lista en WhatsApp</button>' : ''}
     <button class="link" data-act="noSoy">No soy ${esc(yoN)}</button></section>`;
 }
 
@@ -409,6 +460,105 @@ function mensajeEquipos() {
 }
 const wa = (txt) => 'https://wa.me/?text=' + encodeURIComponent(txt);
 
+/* ---------- Imagen de la lista para WhatsApp ---------- */
+function mensajeLista() {
+  const p = D.partido, { tit } = grupos(), faltan = p.cupo - tit.length;
+  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}\nVamos ${tit.length} de ${p.cupo}${faltan > 0 ? ' (faltan ' + faltan + ')' : ' · cupo completo'}. Anotate acá:\n${urlPublica()}`;
+}
+function cortar(g, txt, max) {
+  if (g.measureText(txt).width <= max) return txt;
+  let t = txt; while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1);
+  return t + '…';
+}
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+async function imagenLista() {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const p = D.partido, c = D.config, { tit, sup } = grupos();
+  const F = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
+  const W = 1080, cupo = Math.max(p.cupo, tit.length), filas = Math.ceil(cupo / 2);
+  const top = 430, filaH = 96, listaH = filas * filaH, supH = sup.length ? 80 : 0;
+  const H = top + 40 + listaH + supH + 230;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#eff5f9'; g.fillRect(0, 0, W, H);
+  // Cabecera con degradé y brillo
+  const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, '#03bfb5'); gr.addColorStop(0.55, '#018076'); gr.addColorStop(1, '#004146');
+  g.fillStyle = gr; g.fillRect(0, 0, W, top);
+  const br = g.createLinearGradient(0, 0, 0, top * 0.5); br.addColorStop(0, 'rgba(255,255,255,0.28)'); br.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = br; g.fillRect(0, 0, W, top * 0.5);
+  g.fillStyle = '#ffffff'; g.textBaseline = 'alphabetic';
+  g.font = '600 34px ' + F; g.globalAlpha = 0.9;
+  g.fillText(cortar(g, fechaLarga(p.fecha) + ' · ' + hs(p.hora) + (p.lugar || c.lugar ? ' · ' + (p.lugar || c.lugar) : ''), W - 120), 60, 92);
+  g.globalAlpha = 1; g.font = '800 72px ' + F;
+  g.fillText(cortar(g, '⚽ ' + c.nombre, W - 120), 60, 180);
+  // Contador
+  g.font = '800 150px ' + F; g.fillText(String(tit.length), 60, 350);
+  const wN = g.measureText(String(tit.length)).width;
+  g.font = '600 70px ' + F; g.globalAlpha = 0.75; g.fillText('/' + p.cupo, 66 + wN, 350); g.globalAlpha = 1;
+  const faltan = p.cupo - tit.length;
+  g.font = '700 46px ' + F; g.textAlign = 'right';
+  g.fillText(faltan > 0 ? 'Faltan ' + faltan : 'Cupo completo', W - 60, 345); g.textAlign = 'left';
+  // Lista en dos columnas
+  const colW = (W - 60 * 2 - 24) / 2;
+  for (let k = 0; k < cupo; k++) {
+    const col = k < filas ? 0 : 1, fila = k < filas ? k : k - filas;
+    const x = 60 + col * (colW + 24), y = top + 40 + fila * filaH;
+    const i = tit[k];
+    rrect(g, x, y, colW, filaH - 16, 22);
+    if (i) { g.fillStyle = '#ffffff'; g.fill(); g.strokeStyle = 'rgba(0,65,70,0.10)'; g.lineWidth = 2; g.stroke(); }
+    else { g.setLineDash([10, 8]); g.strokeStyle = 'rgba(0,65,70,0.28)'; g.lineWidth = 3; g.stroke(); g.setLineDash([]); }
+    g.beginPath(); g.arc(x + 44, y + (filaH - 16) / 2, 24, 0, Math.PI * 2);
+    g.fillStyle = i ? '#018076' : 'rgba(148,147,152,0.25)'; g.fill();
+    g.fillStyle = i ? '#ffffff' : '#004146'; g.font = '700 26px ' + F; g.textAlign = 'center';
+    g.fillText(String(k + 1), x + 44, y + (filaH - 16) / 2 + 9); g.textAlign = 'left';
+    g.fillStyle = i ? '#004146' : '#949398'; g.font = (i ? '600 ' : '500 ') + '34px ' + F;
+    g.fillText(cortar(g, i ? nombre(i.jugador_id) : 'Libre', colW - 100), x + 84, y + (filaH - 16) / 2 + 12);
+  }
+  let y = top + 40 + listaH + 10;
+  if (sup.length) {
+    g.fillStyle = '#004146'; g.font = '600 32px ' + F;
+    g.fillText(cortar(g, 'Suplentes: ' + sup.map((i) => nombre(i.jugador_id)).join(', '), W - 120), 60, y + 40);
+    y += supH;
+  }
+  // Pie con el link
+  rrect(g, 60, y + 20, W - 120, 160, 32);
+  const gp = g.createLinearGradient(60, 0, W - 60, 0); gp.addColorStop(0, '#018076'); gp.addColorStop(1, '#004146');
+  g.fillStyle = gp; g.fill();
+  g.fillStyle = '#ffffff'; g.font = '700 38px ' + F; g.fillText('Anotate acá 👇', 100, y + 88);
+  g.font = '500 32px ' + F; g.globalAlpha = 0.92;
+  g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 200), 100, y + 140); g.globalAlpha = 1;
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo armar la imagen'))), 'image/png'));
+}
+async function compartirLista() {
+  let blob;
+  try { blob = await imagenLista(); } catch (e) { toast('No se pudo armar la imagen. Mandá el link.'); window.open(wa(mensajeLista()), '_blank'); return; }
+  const texto = mensajeLista();
+  try {
+    const file = new File([blob], 'lista-futbol.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], text: texto });
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  // Sin "compartir" del celular: se baja la imagen y se abre WhatsApp con el texto y el link
+  try {
+    const url = URL.createObjectURL(blob), l = document.createElement('a');
+    l.href = url; l.download = 'lista-futbol.png'; document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) {}
+  toast('Se bajó la imagen de la lista. Adjuntala en el chat de WhatsApp.');
+  setTimeout(() => window.open(wa(texto), '_blank'), 600);
+}
+
+function resultadoCard() {
+  const p = D.partido;
+  if (!p || !p.equipos || (!p.equipos.a.length && !p.equipos.b.length)) return '';
+  const op = [['a', 'Ganó Pecheras'], ['b', 'Ganó Sin pechera'], ['empate', 'Empate']];
+  return `<section class="card" id="resultado"><h2>Resultado</h2><p class="hint" style="margin:0 0 10px">Al terminar, marcá quién ganó. A cada integrante se le suma un partido ganado o perdido en las estadísticas.</p>
+    <div class="share">${op.map(([k, l]) => `<button class="btn ${p.resultado === k ? '' : 'ghost'}" data-act="resultado" data-r="${k}" aria-pressed="${p.resultado === k}">${p.resultado === k ? '✓ ' : ''}${l}</button>`).join('')}</div>
+    ${p.resultado ? '<button class="link" data-act="resultado" data-r="">Borrar resultado</button>' : ''}</section>`;
+}
+
 function campoFoto(id, url) {
   const src = imgSegura(url);
   return `<div class="fotoup"><div class="prev" id="${id}Prev">${src ? `<img src="${esc(src)}" alt="Foto del lugar">` : '<span>Sin foto</span>'}</div>
@@ -423,7 +573,7 @@ function tPartido() {
     <form id="fNuevo"><div class="grid2"><label>Día<input type="date" name="fecha" id="nFecha" data-keep value="${proxJueves(p && p.fecha)}" min="${window.hoyAR()}" required></label>
     <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
     <p class="hint">Viene con el jueves que sigue, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
-    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés seguir marcando quién pagó el último partido.</p>${lista(true)}${pagar(true)}${equipos(false)}` : '');
+    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${resultadoCard()}${lista(true)}${pagar(true)}${tercerTiempo(true)}${equipos(false)}` : '');
   const cancel = p.estado === 'cancelado';
   return `<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿No se juega el jueves? Cambialo acá y avisá por WhatsApp.</p>
       <form id="fDiaHora"><div class="grid2"><label>Día<input type="date" name="fecha" data-keep id="dFecha" value="${esc(p.fecha)}" required></label>
@@ -432,9 +582,10 @@ function tPartido() {
     <section class="card"><h2>Compartir</h2><div class="share">
       <a class="btn" href="${esc(wa(mensajeInvitacion()))}" target="_blank" rel="noopener">Mandar link por WhatsApp</a>
       ${p.equipos && p.equipos.a.length ? `<a class="btn" href="${esc(wa(mensajeEquipos()))}" target="_blank" rel="noopener">Mandar equipos por WhatsApp</a>` : ''}
+      <button class="btn" data-act="compartirLista">📸 Compartir lista (imagen)</button>
       <button class="btn ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar link</button></div></section>
     ${cancel ? '<p class="empty">Este partido está suspendido. Los jugadores lo ven así en el link.</p>' : ''}
-    ${lista(true)}${pagar(true)}${equipos(true)}${tercerTiempo(true)}${lugar(true)}
+    ${lista(true)}${pagar(true)}${equipos(true)}${resultadoCard()}${tercerTiempo(true)}${lugar(true)}
     <section class="card"><details id="dEditar"><summary>Editar partido</summary>
       <form id="fEditar" style="margin-top:10px"><div class="grid2">
         <label>Cupo<input type="number" name="cupo" data-keep id="eCupo" min="2" max="30" value="${p.cupo}" required></label>
@@ -529,7 +680,7 @@ async function responderYo(n, r) {
   setYo(n, res && res.clave);
   return res;
 }
-const textoEstado = { anotado: 'Listo, estás anotado. Ahora transferí lo de la cancha', suplente: 'Quedaste de suplente', no_va: 'Anotamos que no vas', bajado: 'Te bajaste. Gracias por avisar' };
+const textoEstado = { anotado: 'Listo, estás anotado. Transferí lo de la cancha y compartí la lista en el grupo', suplente: 'Quedaste de suplente', no_va: 'Anotamos que no vas', bajado: 'Te bajaste. Gracias por avisar' };
 
 document.addEventListener('input', (e) => { if (e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
 document.addEventListener('change', (e) => { if (e.target.type === 'checkbox' && e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
@@ -602,6 +753,8 @@ document.addEventListener('click', (e) => {
     case 'salir': hacer(async () => { await API.salir(); S.sesion = null; }, 'Sesión cerrada'); break;
     case 'reiniciar': olvidarYo(); hacer(() => API.reiniciar(), 'Datos de ejemplo reiniciados'); break;
     case 'sortear': hacer(() => API.admin.sortear(pid), 'Equipos sorteados de nuevo'); break;
+    case 'compartirLista': compartirLista(); break;
+    case 'resultado': { const r = b.dataset.r || null; hacer(() => API.admin.resultado(pid, r), r ? (r === 'empate' ? 'Cargado: empate' : 'Cargado: ganó ' + (r === 'a' ? 'Pecheras' : 'Sin pechera')) : 'Resultado borrado'); break; }
     case 'borrarEquipos':
       if (S.confirmar !== 'equipos') { S.confirmar = 'equipos'; render(); }
       else { S.confirmar = null; hacer(() => API.admin.borrarEquipos(pid), 'Equipos borrados. Tocá Armar ahora cuando quieras sortear.'); }
@@ -627,6 +780,7 @@ document.addEventListener('click', (e) => {
     case 'editCel': S.editCel = b.dataset.k || null; S.editNom = null; render(); if (S.editCel) { const el = document.getElementById('celInp'); if (el) el.focus(); } break;
     case 'editNom': S.editNom = b.dataset.k ? Number(b.dataset.k) : null; S.editCel = null; render(); if (S.editNom) { const el = document.getElementById('renInp'); if (el) { el.focus(); el.select(); } } break;
     case 'divAuto': hacer(() => API.admin.division(pid, null, null), 'Se divide entre el cupo'); break;
+    case 'borrarGasto': hacer(async () => { await API.borrarGasto(id, miDispositivo()); }, 'Gasto borrado'); break;
     case 'sacarComida': hacer(() => API.admin.comida(pid, null, id, false), nombre(id) + ' salió del tercer tiempo'); break;
     case 'sinFoto': { const h = document.getElementById(b.dataset.for); h.value = ''; document.getElementById(b.dataset.for + 'Prev').innerHTML = '<span>Sin foto</span>'; guardarFoto(b.dataset.for, ''); break; }
     case 'cancelar': { const c = D.partido.estado !== 'cancelado'; hacer(() => API.admin.cancelar(pid, c), c ? 'Partido suspendido' : 'Partido reactivado'); break; }
@@ -658,6 +812,14 @@ document.addEventListener('submit', (e) => {
     const n = v('nombre'), r = (e.submitter && e.submitter.value) || S.ultimaRespuesta || 'voy';
     if (!n) { toast('Escribí tu nombre'); return; }
     let res; hacer(async () => { res = await responderYo(n, r); limpiar(); }, () => textoEstado[res && res.estado] || 'Listo');
+  } else if (f.id === 'fGasto') {
+    const pag = v('pagador'), monto = Math.round(+v('monto')), det = v('detalle');
+    if (!pag) { toast('Escribí quién puso la plata'); return; }
+    if (!(monto > 0)) { toast('Poné el monto'); return; }
+    hacer(async () => { const gid = await API.agregarGasto(pag, monto, det, miDispositivo()); if (gid) guardarMiGasto(Number(gid)); limpiar(); f.elements.monto.value = ''; f.elements.detalle.value = ''; }, 'Gasto agregado: ' + pag + ' puso ' + pesos(monto));
+  } else if (f.id === 'fSumaComida') {
+    const n = v('nombre'); if (!n) return;
+    hacer(async () => { await API.sumarAComida(n); limpiar(); f.elements.nombre.value = ''; }, n + ' se suma al tercer tiempo');
   } else if (f.id === 'fComida') {
     const n = v('nombre'); if (!n) { toast('Escribí tu nombre'); return; }
     hacer(async () => { const r = await API.comer(n, true, claveDe(n)); setYo(n, r && r.clave); await registrar(n, 'come'); limpiar(); }, n + ' se suma al tercer tiempo');

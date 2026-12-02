@@ -39,22 +39,26 @@
         }
         const jugados = pasados.filter((p) => window.terminado(p));
         const reciente = !esActual && !!partido && window.reciente(partido);
-        let inscripciones = [], comida = [], registros = [];
+        let inscripciones = [], comida = [], registros = [], gastos = [];
         const celulares = await sb.from('celulares').select('dispositivo,etiqueta,jugador_id').then((r) => r.data || [], () => []);
         if (partido) {
-          [inscripciones, comida, registros] = await Promise.all([
+          [inscripciones, comida, registros, gastos] = await Promise.all([
             q(sb.from('inscripciones').select('jugador_id,estado,pago,creado,invitado_por').eq('partido_id', partido.id).order('creado').order('jugador_id')),
             q(sb.from('comida').select('jugador_id,invitado_por,creado').eq('partido_id', partido.id).order('creado')),
             // Solo el organizador recibe estos datos (las reglas de la base se los ocultan a los demás)
-            sb.from('registros').select('jugador_id,dispositivo,equipo,accion,creado').eq('partido_id', partido.id).order('creado').then((r) => r.data || [], () => [])
+            sb.from('registros').select('jugador_id,dispositivo,equipo,accion,creado').eq('partido_id', partido.id).order('creado').then((r) => r.data || [], () => []),
+            sb.from('gastos').select('id,jugador_id,monto,detalle,creado').eq('partido_id', partido.id).order('creado').then((r) => r.data || [], () => [])
           ]);
         }
-        return { config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, totalJugados: jugados.length };
+        return { config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length };
       },
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
       amigo: (nombre, clave, amigoId, accion) => q(sb.rpc('gestionar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigoId, p_accion: accion })),
       comer: (nombre, si, clave) => q(sb.rpc('comer', { p_nombre: nombre, p_si: si, p_clave: clave || null })),
+      sumarAComida: (nombre) => q(sb.rpc('sumar_a_comida', { p_nombre: nombre })),
+      agregarGasto: (pagador, monto, detalle, disp) => q(sb.rpc('agregar_gasto', { p_pagador: pagador, p_monto: monto, p_detalle: detalle || '', p_dispositivo: disp })),
+      borrarGasto: (id, disp) => q(sb.rpc('borrar_gasto', { p_gasto: id, p_dispositivo: disp })),
       quienSoy: (disp) => sb.rpc('quien_soy', { p_dispositivo: disp }).then((r) => r.data || null, () => null),
       registrar: (nombre, accion, disp, equipo) => sb.rpc('registrar', { p_nombre: nombre, p_accion: accion, p_dispositivo: disp, p_equipo: equipo }).then(() => {}, () => {}),
       async sesion() {
@@ -86,6 +90,7 @@
         pago: (p, j, v) => q(sb.rpc('marcar_pago', { p_partido: p, p_jugador: j, p_pago: v })),
         sortear: (p) => q(sb.rpc('sortear', { p_partido: p })),
         borrarEquipos: (p) => q(sb.rpc('borrar_equipos', { p_partido: p })),
+        resultado: (p, r) => q(sb.rpc('cargar_resultado', { p_partido: p, p_resultado: r || null })),
         cambiar: (p, j) => q(sb.rpc('cambiar_de_equipo', { p_partido: p, p_jugador: j })),
         comida: (p, nombre, j, si) => q(sb.rpc('comida_admin', { p_partido: p, p_nombre: nombre || null, p_jugador: j || null, p_si: si })),
         liberar: (j) => q(sb.rpc('liberar_celular', { p_jugador: j })),
@@ -99,7 +104,7 @@
 
   /* ---------------- Modo demo ---------------- */
   window.crearApiDemo = function () {
-    const KEY = 'futbol-demo-v4';
+    const KEY = 'futbol-demo-v5';
     const NOMBRES = ['Nacho', 'Juan', 'Pedro', 'Lucas', 'Martín', 'Diego', 'Seba', 'Fede', 'Rodri', 'Tincho', 'Gonza', 'Pablo', 'Leo', 'Mati', 'Facu', 'Santi', 'Agus', 'Nico', 'Tomi'];
     const pad = (n) => String(n).padStart(2, '0');
     const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -115,6 +120,13 @@
 
     function actual() {
       return DB.partidos.filter((p) => p.estado === 'abierto' && !window.terminado(p)).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id)[0] || null;
+    }
+    // Tercer tiempo: el partido abierto o el último jugado hace menos de 2 días
+    function partidoComida() {
+      const a = actual(); if (a) return a.id;
+      const r = DB.partidos.filter((p) => p.estado !== 'cancelado' && window.reciente(p)).sort((x, y) => y.fecha.localeCompare(x.fecha) || y.id - x.id)[0];
+      if (!r) throw new Error('No hay un tercer tiempo abierto');
+      return r.id;
     }
     function exigirPartido() { const p = actual(); if (!p) throw new Error('Todavía no hay partido abierto'); return p.id; }
     function jugadorPorNombre(nombre) {
@@ -187,12 +199,14 @@
           dejar(p.id, t[Math.floor(Math.random() * t.length)].jugador_id);
         }
         DB.ins.filter((i) => i.partido_id === p.id && i.estado === 'anotado').forEach((i, k) => (i.pago = w ? true : k < 3));
+        if (w && p.equipos) p.resultado = ['a', 'b', 'a', 'b', 'empate'][Math.floor(Math.random() * 5)];
       }
       save();
     }
     if (!DB || !DB.partidos || !DB.claves) semilla();
     if (!DB.registros) DB.registros = [];
     if (!DB.celulares) DB.celulares = {};
+    if (!DB.gastos) DB.gastos = [];
     Object.keys(DB.celulares).forEach((k) => { if (typeof DB.celulares[k] === 'string') DB.celulares[k] = { etiqueta: DB.celulares[k], jugador_id: null }; });
     const nombreNorm = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -207,7 +221,9 @@
           id: j.id, nombre: j.nombre, jugados: jug.length, no_fue: mis.filter((i) => i.estado === 'no_va').length,
           bajas: DB.bajas.filter((b) => b.jugador_id === j.id).length,
           ultimo: jug.map((i) => i.fecha).sort().pop() || null,
-          posibles: primera ? jugadosP.filter((p) => p.fecha >= primera).length : 0
+          posibles: primera ? jugadosP.filter((p) => p.fecha >= primera).length : 0,
+          ganados: DB.partidos.filter((p) => p.estado !== 'cancelado' && (p.resultado === 'a' || p.resultado === 'b') && p.equipos && p.equipos[p.resultado].includes(j.id)).length,
+          perdidos: DB.partidos.filter((p) => p.estado !== 'cancelado' && (p.resultado === 'a' || p.resultado === 'b') && p.equipos && p.equipos[p.resultado === 'a' ? 'b' : 'a'].includes(j.id)).length
         };
       });
     }
@@ -225,6 +241,7 @@
           config: DB.config, partido, esActual, reciente: !esActual && !!partido && window.reciente(partido), jugadores: DB.jugadores, stats: stats(),
           inscripciones: partido ? DB.ins.filter((i) => i.partido_id === partido.id).sort(porLlegada) : [],
           comida: partido ? DB.comida.filter((c) => c.partido_id === partido.id) : [],
+          gastos: partido ? DB.gastos.filter((g) => g.partido_id === partido.id).map(({ dispositivo, ...g }) => g) : [],
           registros: partido && logueado ? DB.registros.filter((r) => r.partido_id === partido.id) : [],
           celulares: logueado ? Object.entries(DB.celulares).map(([dispositivo, c]) => ({ dispositivo, etiqueta: c.etiqueta || '', jugador_id: c.jugador_id || null })) : [],
           totalJugados: DB.partidos.filter((p) => p.estado !== 'cancelado' && window.terminado(p)).length
@@ -279,8 +296,21 @@
         else if (accion === 'no_come') DB.comida = DB.comida.filter((c) => !(c.partido_id === pid && c.jugador_id === a));
         return {};
       }),
+      sumarAComida: (nombre) => run(() => { const pid = partidoComida(); sumarComida(pid, jugadorPorNombre(nombre), null); }),
+      agregarGasto: (pagador, monto, detalle, disp) => run(() => {
+        const pid = partidoComida(), m = Math.round(+monto);
+        if (!(m >= 1 && m <= 10000000)) throw new Error('Poné un monto válido');
+        const j = jugadorPorNombre(pagador); sumarComida(pid, j, null);
+        const g = { id: ++DB.seq, partido_id: pid, jugador_id: j, monto: m, detalle: String(detalle || '').trim().slice(0, 60), dispositivo: disp || '', creado: new Date().toISOString() };
+        DB.gastos.push(g); return g.id;
+      }),
+      borrarGasto: (id, disp) => run(() => {
+        const g = DB.gastos.find((x) => x.id === id);
+        if (!g || !(logueado || (disp && g.dispositivo === disp))) throw new Error('Solo quien cargó ese gasto o el organizador lo puede borrar.');
+        DB.gastos = DB.gastos.filter((x) => x.id !== id);
+      }),
       comer: (nombre, si, clave) => run(() => {
-        const pid = exigirPartido(), yo = identificar(nombre, clave);
+        const pid = partidoComida(), yo = identificar(nombre, clave);
         if (si) sumarComida(pid, yo.id, null);
         else {
           if (!yo.valido) throw new Error('Solo te podés sacar desde el celular con el que te anotaste.');
@@ -323,6 +353,7 @@
         pago: (pid, j, v) => adm(() => { const i = insDe(pid, j); if (i) i.pago = v; }),
         sortear: (pid) => adm(() => sortearI(pid)),
         borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
+        resultado: (pid, r) => adm(() => { const p = part(pid); if (r && !p.equipos) throw new Error('Primero tienen que estar armados los equipos'); p.resultado = r || null; }),
         cambiar: (pid, j) => adm(() => {
           const e = part(pid).equipos; if (!e) return;
           if (e.a.includes(j)) { e.a = e.a.filter((x) => x !== j); e.b.push(j); }
