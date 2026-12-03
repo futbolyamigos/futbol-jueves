@@ -159,15 +159,25 @@ function climaWidget() {
     <div class="cd"><b>${esc(c.cielo)} a las ${esc(hs(D.partido.hora))}</b>
       <div class="cchips"><span>💧 Lluvia ${c.ll}%</span><span>💨 Viento ${esc(v)}</span></div></div></div>`;
 }
+function climaHoras() {
+  const p = D.partido, { f, h } = horaPartido(p), horas = [];
+  for (let d = -1; d <= 2; d++) { let hh = h + d, ff = f; if (hh < 0) { hh += 24; ff = sumaDia(f, -1); } if (hh > 23) { hh -= 24; ff = sumaDia(f, 1); } const x = climaHora(ff, hh); if (x) horas.push(x); }
+  return `<div class="horas">${horas.map((x) => `<div class="hora${x.h === h ? ' ya' : ''}${x.ll >= 50 ? ' moja' : ''}"><small>${x.h} hs${x.h === h ? ' ⚽' : ''}</small><span aria-hidden="true">${x.emo}</span><b>${x.t}°</b><small>💧 ${x.ll}%</small></div>`).join('')}</div>`;
+}
+function climaPublico() {
+  const p = D.partido; if (!p || p.estado === 'cancelado' || !D.esActual) return '';
+  const c = climaPartido(); if (!c) return '';
+  const lluvia = c.ll >= 50 || /Tormenta/.test(c.cielo);
+  return `<section class="card" id="climaJ"><h2>Clima a la hora del partido</h2>${climaHoras()}
+    <p class="hint" style="margin:10px 0 0">${lluvia ? `☔ Hay ${c.ll}% de chance de ${/Tormenta/.test(c.cielo) ? 'tormenta' : 'lluvia'} a las ${esc(hs(p.hora))}. Si se suspende, lo vas a ver arriba de todo.` : `Se siente como ${c.st}°. ${c.ll < 20 ? 'Pinta bien para jugar.' : 'Hay alguna chance de lluvia, ojo.'}`}</p></section>`;
+}
 function climaAdmin() {
   const p = D.partido; if (!p || p.estado === 'cancelado' || !D.esActual) return '';
   const C = S.clima;
   if (C && C.k === climaClave() && C.lejos) return '<p class="hint clima-h">🌤️ El pronóstico del clima aparece cuando falten menos de dos semanas.</p>';
   const c = climaPartido(); if (!c) return '';
-  const { f, h } = horaPartido(p), horas = [];
-  for (let d = -1; d <= 2; d++) { let hh = h + d, ff = f; if (hh < 0) { hh += 24; ff = sumaDia(f, -1); } if (hh > 23) { hh -= 24; ff = sumaDia(f, 1); } const x = climaHora(ff, hh); if (x) horas.push(x); }
   const ej = p.juego || 'se_juega', lluvia = c.ll >= 50 || /Tormenta/.test(c.cielo);
-  return `<div class="clima"><p class="clima-t">Clima a la hora del partido</p><div class="horas">${horas.map((x) => `<div class="hora${x.h === h ? ' ya' : ''}${x.ll >= 50 ? ' moja' : ''}"><small>${x.h} hs</small><span aria-hidden="true">${x.emo}</span><b>${x.t}°</b><small>${x.ll}%</small></div>`).join('')}</div>
+  return `<div class="clima"><p class="clima-t">Clima a la hora del partido</p>${climaHoras()}
     ${lluvia ? `<div class="alerta-lluvia"><p>⚠️ Hay ${c.ll}% de chance de ${/Tormenta/.test(c.cielo) ? 'tormenta' : 'lluvia'} a las ${esc(hs(p.hora))}. Este aviso lo ves solo vos.</p>${ej === 'se_juega' ? '<button class="btn" data-act="estadoJuego" data-e="consultando">Pasar a "Consultando a la cancha"</button>' : ''}</div>` : `<p class="hint" style="margin:8px 0 0">Se siente como ${c.st}°. ${c.ll < 20 ? 'Pinta bien para jugar.' : 'Hay alguna chance de lluvia, ojo.'}</p>`}</div>`;
 }
 
@@ -501,7 +511,7 @@ function amigos() {
 function vPublica() {
   let h = cabecera();
   if (limpio()) return h + `<div class="wrap"><p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${estadisticas()}</div>` + pie(false);
-  h += '<div class="wrap">' + lugar(false) + respuesta();
+  h += '<div class="wrap">' + lugar(false) + respuesta() + climaPublico();
   h += D.partido.equipos ? equipos(false) + lista(false) + pagar(false) : lista(false) + pagar(false) + equipos(false);
   h += `<section class="card" id="compartirJ"><h2>Compartir en WhatsApp</h2><div class="share">
       <button class="btn" data-act="compartirLista">📸 Lista de jugadores (imagen)</button>
