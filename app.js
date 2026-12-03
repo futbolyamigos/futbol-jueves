@@ -414,6 +414,7 @@ function pagar(admin) {
     <div class="cobro"><span>${pesos(p.precio)}${d.fijo ? '' : ` entre ${d.entre}`}</span><span class="big">${pesos(d.cu)} c/u</span></div>
     ${detalle ? `<p class="hint">${detalle}</p>` : ''}
     ${c.alias_pago ? `<div class="alias"><span>Alias</span><code>${esc(c.alias_pago)}</code><button class="btn sm ghost" data-act="copiar" data-txt="${esc(c.alias_pago)}">Copiar alias</button></div>` : ''}
+    ${admin ? `<form id="fPrecio" class="row precio-row"><label class="sr-only" for="pPrecio">Precio de la cancha</label><span class="lbl-in">Precio de la cancha $</span><input type="number" name="precio" id="pPrecio" data-keep min="0" step="500" inputmode="numeric" value="${p.precio}" required><button class="btn" type="submit">Cambiar</button></form>` : ''}
     ${edita ? `<div class="divrow"><span>Dividir entre</span><div class="stepper"><button data-act="entre" data-d="-1" aria-label="Uno menos">−</button><b>${d.entre}</b><button data-act="entre" data-d="1" aria-label="Uno más">+</button></div></div>
       <form id="fMonto" class="row"><input type="number" name="monto" id="mMonto" data-keep min="0" step="100" inputmode="numeric" placeholder="Monto fijo c/u" value="${d.fijo ? p.monto_cada : ''}" aria-label="Monto fijo por persona"><button class="btn" type="submit">Usar</button></form>
       ${d.auto ? '' : `<button class="link" data-act="divAuto">Volver a dividir entre el cupo (${p.cupo})</button>`}` : ''}
@@ -556,7 +557,8 @@ const wa = (txt) => 'https://wa.me/?text=' + encodeURIComponent(txt);
 function mensajeLista() {
   const p = D.partido, { tit } = grupos(), faltan = p.cupo - tit.length;
   const cl = climaPartido();
-  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}${cl ? '\n' + cl.emo + ' ' + climaLinea(cl) : ''}\nVamos ${tit.length} de ${p.cupo}${faltan > 0 ? ' (faltan ' + faltan + ')' : ' · cupo completo'}. Anotate acá:\n${urlPublica()}`;
+  const nc = (D.comida || []).length;
+  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}${cl ? '\n' + cl.emo + ' ' + climaLinea(cl) : ''}\nVamos ${tit.length} de ${p.cupo}${faltan > 0 ? ' (faltan ' + faltan + ')' : ' · cupo completo'}.${nc ? ' 🍖🍺 Tercer tiempo: ' + nc + '.' : ''} Anotate acá:\n${urlPublica()}`;
 }
 function cortar(g, txt, max) {
   if (g.measureText(txt).width <= max) return txt;
@@ -570,9 +572,21 @@ async function imagenLista() {
   const F = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
   const W = 1080, cupo = Math.max(p.cupo, tit.length), filas = Math.ceil(cupo / 2);
   const top = 430, filaH = 96, listaH = filas * filaH, supH = sup.length ? 80 : 0;
-  const H = top + 40 + listaH + supH + 230;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const cv = document.createElement('canvas'); cv.width = W;
+  let g = cv.getContext('2d');
+  // Tercer tiempo: nombres en pastillas que bajan de renglón solas
+  const juegan = new Set(tit.concat(sup).map((i) => i.jugador_id));
+  const comen = (D.comida || []).map((x) => ({ n: nombre(x.jugador_id) + (juegan.has(x.jugador_id) ? '' : ' (solo come)') }));
+  g.font = '600 32px ' + F;
+  const pastH = 64, pastG = 14, filasCom = [];
+  comen.forEach((x) => {
+    x.w = Math.min(g.measureText(x.n).width + 48, W - 120);
+    const f = filasCom[filasCom.length - 1];
+    if (f && f.w + pastG + x.w <= W - 120) { f.items.push(x); f.w += pastG + x.w; } else filasCom.push({ items: [x], w: x.w });
+  });
+  const comH = comen.length ? 110 + filasCom.length * (pastH + pastG) : 0;
+  const H = top + 40 + listaH + supH + comH + 230;
+  cv.height = H; g = cv.getContext('2d');
   g.fillStyle = '#eff5f9'; g.fillRect(0, 0, W, H);
   // Cabecera con degradé y brillo
   const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, '#03bfb5'); gr.addColorStop(0.55, '#018076'); gr.addColorStop(1, '#004146');
@@ -613,6 +627,21 @@ async function imagenLista() {
     g.fillStyle = '#004146'; g.font = '600 32px ' + F;
     g.fillText(cortar(g, 'Suplentes: ' + sup.map((i) => nombre(i.jugador_id)).join(', '), W - 120), 60, y + 40);
     y += supH;
+  }
+  if (comen.length) {
+    rrect(g, 60, y + 20, W - 120, comH - 20, 32); g.fillStyle = '#ffffff'; g.fill(); g.strokeStyle = 'rgba(0,65,70,0.10)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#004146'; g.font = '800 40px ' + F; g.fillText('🍖🍺 Tercer tiempo · ' + comen.length, 96, y + 84);
+    g.font = '600 32px ' + F;
+    filasCom.forEach((f, r) => {
+      let x = 96; const yy = y + 110 + r * (pastH + pastG);
+      f.items.forEach((it) => {
+        const w = Math.min(it.w, W - 192);
+        rrect(g, x, yy, w, pastH, pastH / 2); g.fillStyle = 'rgba(3,191,181,0.16)'; g.fill();
+        g.fillStyle = '#004146'; g.fillText(cortar(g, it.n, w - 48), x + 24, yy + 43);
+        x += w + pastG;
+      });
+    });
+    y += comH;
   }
   // Pie con el link
   rrect(g, 60, y + 20, W - 120, 160, 32);
@@ -1079,9 +1108,14 @@ document.addEventListener('submit', (e) => {
     const datos = { nombre: v('nombre'), lugar: v('lugar'), direccion: v('direccion'), maps_url: urlSegura(v('maps_url')), foto_url: v('foto_url'), hora: v('hora'), cupo: Math.round(+v('cupo')), precio: Math.round(+v('precio')), alias_pago: v('alias_pago') };
     hacer(async () => {
       await API.admin.config(datos);
-      if (D.partido && D.esActual) await API.admin.editar(D.partido.id, { lugar: datos.lugar, direccion: datos.direccion, maps_url: datos.maps_url, foto_url: datos.foto_url });
+      if (D.partido && D.esActual) await API.admin.editar(D.partido.id, { lugar: datos.lugar, direccion: datos.direccion, maps_url: datos.maps_url, foto_url: datos.foto_url, precio: datos.precio });
       limpiar();
     }, D.esActual ? 'Guardado. También se actualizó el partido abierto.' : 'Ajustes guardados');
+  } else if (f.id === 'fPrecio') {
+    const precio = Math.max(0, Math.round(+v('precio')));
+    if (!(precio > 0)) { toast('Poné el precio de la cancha'); return; }
+    hacer(async () => { await API.admin.editar(D.partido.id, { precio }); await API.admin.config({ precio }); limpiar(); },
+      () => 'Cancha a ' + pesos(precio) + ': ' + pesos(division().cu) + ' c/u. Queda para los próximos partidos.');
   } else if (f.id === 'fMonto') {
     const m = v('monto'), p = D.partido;
     const monto = m === '' ? null : Math.max(0, Math.round(+m));
