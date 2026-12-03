@@ -153,7 +153,11 @@ function climaPartido() { const p = D.partido; if (!p) return null; const { f, h
 const climaLinea = (c) => `${c.t}° · 💧 ${c.ll}% de lluvia · ${vientoTxt(c.v)}`;
 function climaWidget() {
   const c = climaPartido(); if (!c) return '';
-  return `<div class="wclima"><span class="ce" aria-hidden="true">${c.emo}</span><span><b>${esc(hs(D.partido.hora))}</b> · ${esc(c.cielo)} · ${esc(climaLinea(c))}</span></div>`;
+  const v = vientoTxt(c.v).replace('viento ', '');
+  return `<div class="wclima" aria-label="Clima a las ${esc(hs(D.partido.hora))}: ${esc(c.cielo)}, ${c.t} grados, ${c.ll}% de lluvia, viento ${v}">
+    <span class="ce" aria-hidden="true">${c.emo}</span><span class="ct">${c.t}°</span>
+    <div class="cd"><b>${esc(c.cielo)} a las ${esc(hs(D.partido.hora))}</b>
+      <div class="cchips"><span>💧 Lluvia ${c.ll}%</span><span>💨 Viento ${esc(v)}</span></div></div></div>`;
 }
 function climaAdmin() {
   const p = D.partido; if (!p || p.estado === 'cancelado' || !D.esActual) return '';
