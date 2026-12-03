@@ -99,6 +99,74 @@ const division = () => {
 };
 const amigoDe = (r) => (r.invitado_por ? ` <small class="amigo">amigo de ${esc(nombre(r.invitado_por))}</small>` : '');
 
+/* ---------- Clima del día del partido, a la hora del partido (Open-Meteo, sin clave) ---------- */
+const CBA = [-31.4167, -64.1833];
+function coordsCancha() {
+  const p = D.partido || {}, u = String(p.maps_url || D.config.maps_url || '');
+  const m = u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || u.match(/[?&](?:q|query|ll|center|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
+  const la = m ? +m[1] : NaN, lo = m ? +m[2] : NaN;
+  return la >= -56 && la <= -21 && lo >= -74 && lo <= -53 ? [la, lo] : CBA;
+}
+const sumaDia = (f, n) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function horaPartido(p) {
+  const [h, m] = String(p.hora || '21:00').split(':').map(Number);
+  const t = (h || 0) + ((m || 0) >= 30 ? 1 : 0);
+  return t >= 24 ? { f: sumaDia(p.fecha, 1), h: t - 24 } : { f: p.fecha, h: t };
+}
+const CIELO = (c, dia) => c === 0 ? [dia ? '☀️' : '🌙', 'Despejado'] : c <= 2 ? [dia ? '🌤️' : '🌙', 'Algo nublado'] : c === 3 ? ['☁️', 'Nublado']
+  : c <= 48 ? ['🌫️', 'Niebla'] : c <= 57 ? ['🌦️', 'Llovizna'] : c <= 67 ? ['🌧️', 'Lluvia'] : c <= 77 ? ['❄️', 'Nieve']
+  : c <= 82 ? ['🌦️', 'Chaparrones'] : c <= 86 ? ['❄️', 'Nieve'] : ['⛈️', 'Tormenta'];
+const vientoTxt = (v) => v < 15 ? 'viento suave' : v < 30 ? 'viento moderado' : 'viento fuerte';
+const CLIMA_DEMO = { hourly: { time: [], temperature_2m: [], apparent_temperature: [], precipitation_probability: [], weather_code: [], wind_speed_10m: [], is_day: [] } };
+function climaDemo(f) {
+  const H = CLIMA_DEMO.hourly; Object.keys(H).forEach((k) => (H[k] = []));
+  [f, sumaDia(f, 1)].forEach((d) => { for (let h = 0; h < 24; h++) {
+    H.time.push(d + 'T' + String(h).padStart(2, '0') + ':00'); H.temperature_2m.push(Math.round(18 + 8 * Math.sin((h - 9) / 24 * 2 * Math.PI)));
+    H.apparent_temperature.push(Math.round(17 + 8 * Math.sin((h - 9) / 24 * 2 * Math.PI))); const r = h >= 20 && h <= 22 ? [55, 70, 60][h - 20] : 15;
+    H.precipitation_probability.push(r); H.weather_code.push(r >= 60 ? 61 : r >= 50 ? 80 : 2); H.wind_speed_10m.push(12 + (h % 5) * 3); H.is_day.push(h >= 7 && h < 20 ? 1 : 0);
+  } });
+  return CLIMA_DEMO;
+}
+function climaClave() { const p = D.partido; if (!p) return ''; const [la, lo] = coordsCancha(); return p.fecha + '|' + p.hora + '|' + la.toFixed(2) + ',' + lo.toFixed(2); }
+function pedirClima() {
+  const p = D.partido;
+  if (!p || !D.esActual || p.estado === 'cancelado' || window.terminado(p)) return;
+  const k = climaClave(), C = S.clima;
+  if (C && C.k === k && (C.cargando || Date.now() - C.t < 30 * 60e3)) return;
+  const dias = Math.round((new Date(p.fecha + 'T12:00:00Z') - new Date(window.hoyAR() + 'T12:00:00Z')) / 864e5);
+  if (dias > 15) { S.clima = { k, t: Date.now(), lejos: true }; return; }
+  S.clima = { k, t: Date.now(), cargando: true, datos: C && C.k === k ? C.datos : null };
+  const [la, lo] = coordsCancha();
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo +
+    '&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,is_day&timezone=America%2FArgentina%2FCordoba&start_date=' + p.fecha + '&end_date=' + sumaDia(p.fecha, 1);
+  const listo = (datos) => { S.clima = { k, t: Date.now(), datos }; if (!editando()) render(); };
+  fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((j) => listo(j && j.hourly ? j : null))
+    .catch(() => (API.demo ? listo(climaDemo(p.fecha)) : (S.clima = { k, t: Date.now() - 25 * 60e3, datos: null })));
+}
+function climaHora(f, h) {
+  const C = S.clima, H = C && C.k === climaClave() && C.datos && C.datos.hourly; if (!H) return null;
+  const i = H.time.indexOf(f + 'T' + String(h).padStart(2, '0') + ':00'); if (i < 0 || H.temperature_2m[i] == null) return null;
+  const [emo, cielo] = CIELO(H.weather_code[i], H.is_day ? H.is_day[i] : (h >= 7 && h < 20));
+  return { h, emo, cielo, t: Math.round(H.temperature_2m[i]), st: Math.round(H.apparent_temperature[i]), ll: Math.round(H.precipitation_probability[i] || 0), v: Math.round(H.wind_speed_10m[i] || 0) };
+}
+function climaPartido() { const p = D.partido; if (!p) return null; const { f, h } = horaPartido(p); return climaHora(f, h); }
+const climaLinea = (c) => `${c.t}° · 💧 ${c.ll}% de lluvia · ${vientoTxt(c.v)}`;
+function climaWidget() {
+  const c = climaPartido(); if (!c) return '';
+  return `<div class="wclima"><span class="ce" aria-hidden="true">${c.emo}</span><span><b>${esc(hs(D.partido.hora))}</b> · ${esc(c.cielo)} · ${esc(climaLinea(c))}</span></div>`;
+}
+function climaAdmin() {
+  const p = D.partido; if (!p || p.estado === 'cancelado' || !D.esActual) return '';
+  const C = S.clima;
+  if (C && C.k === climaClave() && C.lejos) return '<p class="hint clima-h">🌤️ El pronóstico del clima aparece cuando falten menos de dos semanas.</p>';
+  const c = climaPartido(); if (!c) return '';
+  const { f, h } = horaPartido(p), horas = [];
+  for (let d = -1; d <= 2; d++) { let hh = h + d, ff = f; if (hh < 0) { hh += 24; ff = sumaDia(f, -1); } if (hh > 23) { hh -= 24; ff = sumaDia(f, 1); } const x = climaHora(ff, hh); if (x) horas.push(x); }
+  const ej = p.juego || 'se_juega', lluvia = c.ll >= 50 || /Tormenta/.test(c.cielo);
+  return `<div class="clima"><p class="clima-t">Clima a la hora del partido</p><div class="horas">${horas.map((x) => `<div class="hora${x.h === h ? ' ya' : ''}${x.ll >= 50 ? ' moja' : ''}"><small>${x.h} hs</small><span aria-hidden="true">${x.emo}</span><b>${x.t}°</b><small>${x.ll}%</small></div>`).join('')}</div>
+    ${lluvia ? `<div class="alerta-lluvia"><p>⚠️ Hay ${c.ll}% de chance de ${/Tormenta/.test(c.cielo) ? 'tormenta' : 'lluvia'} a las ${esc(hs(p.hora))}. Este aviso lo ves solo vos.</p>${ej === 'se_juega' ? '<button class="btn" data-act="estadoJuego" data-e="consultando">Pasar a "Consultando a la cancha"</button>' : ''}</div>` : `<p class="hint" style="margin:8px 0 0">Se siente como ${c.st}°. ${c.ll < 20 ? 'Pinta bien para jugar.' : 'Hay alguna chance de lluvia, ojo.'}</p>`}</div>`;
+}
+
 /* ---------- Piezas comunes ---------- */
 function cabecera() {
   const c = D.config, p = D.partido, { tit } = grupos();
@@ -115,7 +183,7 @@ function cabecera() {
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
     <div class="wfecha"><b>${esc(DIAS[dObj(p.fecha).getDay()][0].toUpperCase() + DIAS[dObj(p.fecha).getDay()].slice(1))}</b><span>${dObj(p.fecha).getDate()} de ${MESES[dObj(p.fecha).getMonth()]}</span><span>${esc(hs(p.hora))}</span></div></div>
-    <div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>
+    <div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${ej === 'suspendido' || ej === 'jugado' ? '' : climaWidget()}
   </section></div>`;
 }
 
@@ -473,7 +541,8 @@ const wa = (txt) => 'https://wa.me/?text=' + encodeURIComponent(txt);
 /* ---------- Imagen de la lista para WhatsApp ---------- */
 function mensajeLista() {
   const p = D.partido, { tit } = grupos(), faltan = p.cupo - tit.length;
-  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}\nVamos ${tit.length} de ${p.cupo}${faltan > 0 ? ' (faltan ' + faltan + ')' : ' · cupo completo'}. Anotate acá:\n${urlPublica()}`;
+  const cl = climaPartido();
+  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}${cl ? '\n' + cl.emo + ' ' + climaLinea(cl) : ''}\nVamos ${tit.length} de ${p.cupo}${faltan > 0 ? ' (faltan ' + faltan + ')' : ' · cupo completo'}. Anotate acá:\n${urlPublica()}`;
 }
 function cortar(g, txt, max) {
   if (g.measureText(txt).width <= max) return txt;
@@ -621,7 +690,8 @@ const compartirEquipos = () => compartirImagen(imagenEquipos, mensajeEquipos(), 
 
 function mensajeEstado() {
   const p = D.partido, { tit } = grupos(), ej = estadoJuego(p);
-  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}\n${ESTADOS[ej].join(' ')}${ej === 'suspendido' ? '' : '\nVamos ' + tit.length + ' de ' + p.cupo + '. Anotate acá:'}\n${urlPublica()}`;
+  const cl = ej === 'suspendido' ? null : climaPartido();
+  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}${cl ? '\n' + cl.emo + ' ' + climaLinea(cl) : ''}\n${ESTADOS[ej].join(' ')}${ej === 'suspendido' ? '' : '\nVamos ' + tit.length + ' de ' + p.cupo + '. Anotate acá:'}\n${urlPublica()}`;
 }
 async function compartirImagen(armar, texto, archivo) {
   let blob;
@@ -665,7 +735,7 @@ function estadoCard() {
   const p = D.partido; if (!p) return '';
   const ej = p.estado === 'cancelado' ? 'suspendido' : (p.juego || 'se_juega');
   const op = [['se_juega', '✅ Se juega'], ['consultando', '⏳ Consultando a la cancha si se juega'], ['suspendido', '❌ Suspendido']];
-  return `<section class="card" id="estado"><h2>¿Se juega?</h2><p class="hint" style="margin:0 0 10px">Lo que elijas aparece en grande en el recuadro de arriba.</p>
+  return `<section class="card" id="estado"><h2>¿Se juega?</h2><p class="hint" style="margin:0 0 10px">Lo que elijas aparece en grande en el recuadro de arriba.</p>${climaAdmin()}
     <div class="share">${op.map(([k, l]) => `<button class="btn ${ej === k ? '' : 'ghost'}" data-act="estadoJuego" data-e="${k}" aria-pressed="${ej === k}">${l}</button>`).join('')}</div>
     <button class="btn full" style="margin-top:12px" data-act="compartirEstado">📣 Compartir estado en WhatsApp</button></section>`;
 }
@@ -769,6 +839,7 @@ function render() {
   });
   abiertos.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
   if (foco) { const el = document.getElementById(foco); if (el && el.focus) el.focus({ preventScroll: true }); }
+  try { pedirClima(); } catch (e) {}
   ajustarEstado();
 }
 
