@@ -31,6 +31,32 @@ const GRUPO = (new URLSearchParams(location.search).get('g') || '').toLowerCase(
 const SUF = GRUPO ? ':' + GRUPO : '';
 const slugDe = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const linkGrupo = (slug) => location.origin + location.pathname + '?g=' + slug;
+// Colores de la app (cada organizador elige en Ajustes)
+// c1 claro, c2 medio, c3 oscuro; g = degradado del recuadro principal; b = botones; on = texto sobre el degradado
+const TEMAS = {
+  verde: { n: 'Verde agua', c1: '#03bfb5', c2: '#018076', c3: '#004146', g: ['#03bfb5', '#018076', '#004146'], mut: '#437277', dk: ['#002427', '#00181a'] },
+  azul: { n: 'Azul a celeste', c1: '#29b6f6', c2: '#1565c0', c3: '#0b2e5e', g: ['#4fc3f7', '#1e88e5', '#0d47a1'], mut: '#4a6680', dk: ['#04182e', '#020f1f'] },
+  rojo: { n: 'Rojo a blanco', c1: '#ff4d55', c2: '#d7263d', c3: '#4a0a12', g: ['#ff4d55', '#ff9aa0', '#fff5f5'], b: ['#ff5a62', '#d7263d', '#8a1020'], on: '#3d0610', mut: '#7a5458', dk: ['#2a070b', '#1a0407'] },
+  negro: { n: 'Negro y gris', c1: '#03bfb5', c2: '#2b2d31', c3: '#141517', g: ['#0e0f11', '#2b2d31', '#6b7078'], b: ['#45484e', '#2b2d31', '#0e0f11'], det: '#03bfb5', mut: '#5f6368', dk: ['#0f1012', '#08090a'] },
+  celeste: { n: 'Celeste a blanco', c1: '#4fc3f7', c2: '#0288d1', c3: '#06324d', g: ['#4fc3f7', '#b3e5fc', '#f5fbff'], b: ['#29a9e8', '#0288d1', '#01579b'], on: '#06324d', mut: '#4b6b7d', dk: ['#03202f', '#01141e'] },
+  rosa: { n: 'Rosa a violeta', c1: '#ff5fa2', c2: '#b23ad6', c3: '#4a1580', g: ['#ff6fae', '#c147e9', '#6a1fb8'], mut: '#6e5584', dk: ['#1f0833', '#140521'] }
+};
+const trip = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(' ');
+const lin = (cs, st) => 'linear-gradient(135deg,' + cs.map((x, i) => x + ' ' + Math.round((st ? st[i] : [0, 0.52, 1][i]) * 100) + '%').join(',') + ')';
+let TEMA = TEMAS.verde;
+function aplicarTema(id) {
+  const k = TEMAS[id] ? id : 'verde', t = TEMAS[k], r = document.documentElement;
+  TEMA = Object.assign({ id: k, b: t.g, on: '#ffffff' }, t);
+  if (r.dataset.tema === k) return;
+  const p = { '--c1': trip(t.c1), '--c2': trip(t.c2), '--c3': trip(t.c3), '--grad': lin(t.g, t.gs), '--gradB': lin(TEMA.b), '--on': TEMA.on, '--onr': trip(TEMA.on), '--mutL': t.mut, '--dk1': t.dk[0], '--dk2': t.dk[1] };
+  Object.entries(p).forEach(([a, v]) => r.style.setProperty(a, v));
+  r.dataset.tema = k;
+  if (t.on) r.dataset.claro = ''; else delete r.dataset.claro;
+  const m = document.querySelector('meta[name=theme-color]:not([media*=dark])') || document.querySelector('meta[name=theme-color]');
+  if (m) m.content = t.c2;
+  try { localStorage.setItem('futbol-tema' + SUF, k); } catch (e) {}
+}
+try { aplicarTema(localStorage.getItem('futbol-tema' + SUF)); } catch (e) {}
 const YO = 'futbol-yo-v2' + SUF;
 const getYo = () => { try { return JSON.parse(localStorage.getItem(YO)) || {}; } catch (e) { return {}; } };
 // Las claves de cada nombre quedan guardadas en el celular aunque toquen "No soy..."
@@ -717,9 +743,55 @@ function vAdmin() {
     stats: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="12" width="4" height="8.5" rx="1.2"/><rect x="10" y="7" width="4" height="13.5" rx="1.2"/><rect x="16.5" y="3.5" width="4" height="17" rx="1.2"/></svg>',
     ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>'
   };
+  ic.dueno = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 18h16l1-10-5 3.5L12 5l-4 6.5L3 8z"/><path d="M4 21h16"/></svg>';
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
-  const cuerpo = { partido: () => avisoPagos() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes }[S.tab]();
-  return cabecera() + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
+  if (S.sesion.dueno) tabs.push(['dueno', 'Dueño']);
+  if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
+  const cuerpo = { partido: () => avisoPagos() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
+  return cabecera() + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
+}
+
+/* ---------- Panel del dueño de la app ---------- */
+const PRECIO_APP = 20000;
+const fCorta = (s) => { if (!s) return ''; const d = String(s).length === 10 ? dObj(s) : new Date(s); return d.getDate() + '/' + (d.getMonth() + 1); };
+async function cargarDueno() {
+  S.duenoGrupos = 'cargando'; render();
+  try { S.duenoGrupos = await API.duenoGrupos(); } catch (e) { S.duenoGrupos = { error: e.message || 'No se pudieron cargar los grupos' }; }
+  render();
+}
+async function cambiarDueno(id, activo, pagado) {
+  await API.duenoGrupo(id, activo, pagado);
+  S.duenoGrupos = await API.duenoGrupos();
+}
+function tDueno() {
+  const L = S.duenoGrupos;
+  if (L === undefined || L === 'cargando') return '<section class="card"><h2>Panel del dueño</h2><p class="hint">Cargando grupos…</p></section>';
+  if (L.error) return `<section class="card"><h2>Panel del dueño</h2><p class="empty">${esc(L.error)}</p><button class="btn" data-act="duenoCargar">Reintentar</button></section>`;
+  const otros = L.filter((g) => !g.mio), pagaron = otros.filter((g) => g.pagado_en), deben = otros.filter((g) => !g.pagado_en);
+  const f = S.duenoFiltro || 'todos';
+  const ver = L.filter((g) => f === 'todos' || (!g.mio && (f === 'pagaron' ? g.pagado_en : !g.pagado_en)));
+  const item = (g) => {
+    const uso = [g.jugadores + (g.jugadores === 1 ? ' jugador' : ' jugadores'), g.partidos + (g.partidos === 1 ? ' partido' : ' partidos')];
+    if (g.ultimo) uso.push('último ' + fCorta(g.ultimo));
+    const conf = S.confirmar === 'dact' + g.id;
+    return `<article class="dg${g.activo ? '' : ' off'}">
+      <div class="dg-top"><div class="dg-nom"><b>${esc(g.nombre)}</b><span>?g=${esc(g.slug)}</span></div>
+        ${g.mio ? '<span class="dtag tu">Tu grupo</span>' : g.pagado_en ? `<span class="dtag ok">Pagó ${fCorta(g.pagado_en)}</span>` : '<span class="dtag no">Sin pagar</span>'}</div>
+      ${g.email ? `<a class="dg-mail" href="mailto:${esc(g.email)}">${esc(g.email)}</a>` : ''}
+      <p class="dg-uso">Creado el ${fCorta(g.creado)} · ${uso.join(' · ')}${g.activo ? '' : ' · <b>Desactivado</b>'}</p>
+      <div class="dg-acts">
+        ${g.mio ? '' : g.pagado_en ? `<button class="btn sm ghost" data-act="duenoPago" data-id="${g.id}" data-v="0">Quitar pago</button>` : `<button class="btn sm" data-act="duenoPago" data-id="${g.id}" data-v="1">Marcar pagado</button>`}
+        ${g.mio ? '' : g.activo ? `<button class="btn sm warn" data-act="duenoActivo" data-id="${g.id}" data-v="0">${conf ? '¿Seguro? Sus jugadores no van a poder entrar' : 'Desactivar'}</button>` : `<button class="btn sm ghost" data-act="duenoActivo" data-id="${g.id}" data-v="1">Activar</button>`}
+        <a class="btn sm ghost" href="${esc(linkGrupo(g.slug))}" target="_blank" rel="noopener">Abrir ↗</a>
+      </div></article>`;
+  };
+  return `<section class="card"><div class="bar"><h2>👑 Panel del dueño</h2><button class="btn sm ghost" data-act="duenoCargar">Actualizar</button></div>
+    <p class="hint" style="margin:0 0 12px">Todos los grupos que usan la app. Esto lo ves solo vos.</p>
+    <div class="dres"><div><b>${otros.length}</b><span>${otros.length === 1 ? 'grupo' : 'grupos'}</span></div><div><b>${pagaron.length}</b><span>pagaron</span></div><div><b>${pesos(pagaron.length * PRECIO_APP)}</b><span>cobrado</span></div></div>
+    ${deben.length ? `<p class="daviso">⏳ ${deben.length === 1 ? '1 grupo todavía no pagó' : deben.length + ' grupos todavía no pagaron'}.</p>` : ''}
+    <div class="seg" role="group" aria-label="Filtrar">${[['todos', 'Todos'], ['deben', 'Sin pagar'], ['pagaron', 'Pagaron']].map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-act="duenoFiltro" data-f="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
+    <div class="dgs">${ver.length ? ver.map(item).join('') : '<p class="empty">No hay grupos acá.</p>'}</div>
+    <p class="hint" style="margin-top:12px">Cuando conectemos Mercado Pago, el pago se va a marcar solo. Por ahora, si te transfieren, tocá <b>Marcar pagado</b>.</p></section>`;
 }
 
 function mensajeInvitacion() {
@@ -769,7 +841,7 @@ async function imagenLista() {
   cv.height = H; g = cv.getContext('2d');
   g.fillStyle = '#eff5f9'; g.fillRect(0, 0, W, H);
   // Cabecera con degradé y brillo
-  const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, '#03bfb5'); gr.addColorStop(0.55, '#018076'); gr.addColorStop(1, '#004146');
+  const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, TEMA.b[0]); gr.addColorStop(0.55, TEMA.b[1]); gr.addColorStop(1, TEMA.b[2]);
   g.fillStyle = gr; g.fillRect(0, 0, W, top);
   const br = g.createLinearGradient(0, 0, 0, top * 0.5); br.addColorStop(0, 'rgba(255,255,255,0.28)'); br.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = br; g.fillRect(0, 0, W, top * 0.5);
@@ -790,7 +862,7 @@ async function imagenLista() {
     const txt = { sigue: '🍖🍺 Tercer tiempo sigue · ' + (D.comida || []).length, no: 'Sin tercer tiempo', confirmar: 'Tercer tiempo a confirmar' }[tsL];
     g.font = '800 34px ' + F; const wt = Math.min(g.measureText(txt).width, 560);
     rrect(g, W - 60 - wt - 48, 300, wt + 48, 64, 32);
-    if (tsL === 'sigue') { const gt = g.createLinearGradient(W - 108 - wt, 0, W - 60, 0); gt.addColorStop(0, '#03bfb5'); gt.addColorStop(1, '#018076'); g.fillStyle = gt; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 2; g.stroke(); }
+    if (tsL === 'sigue') { const gt = g.createLinearGradient(W - 108 - wt, 0, W - 60, 0); gt.addColorStop(0, TEMA.b[0]); gt.addColorStop(1, TEMA.b[1]); g.fillStyle = gt; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 2; g.stroke(); }
     else { g.fillStyle = 'rgba(255,255,255,0.2)'; g.fill(); }
     g.fillStyle = '#ffffff'; g.fillText(cortar(g, txt, 560), W - 84, 344);
   } else {
@@ -808,28 +880,28 @@ async function imagenLista() {
     if (i) { g.fillStyle = '#ffffff'; g.fill(); g.strokeStyle = 'rgba(0,65,70,0.10)'; g.lineWidth = 2; g.stroke(); }
     else { g.setLineDash([10, 8]); g.strokeStyle = 'rgba(0,65,70,0.28)'; g.lineWidth = 3; g.stroke(); g.setLineDash([]); }
     g.beginPath(); g.arc(x + 44, y + (filaH - 16) / 2, 24, 0, Math.PI * 2);
-    g.fillStyle = i ? '#018076' : 'rgba(148,147,152,0.25)'; g.fill();
-    g.fillStyle = i ? '#ffffff' : '#004146'; g.font = '700 26px ' + F; g.textAlign = 'center';
+    g.fillStyle = i ? TEMA.c2 : 'rgba(148,147,152,0.25)'; g.fill();
+    g.fillStyle = i ? '#ffffff' : TEMA.c3; g.font = '700 26px ' + F; g.textAlign = 'center';
     g.fillText(String(k + 1), x + 44, y + (filaH - 16) / 2 + 9); g.textAlign = 'left';
-    g.fillStyle = i ? '#004146' : '#949398'; g.font = (i ? '600 ' : '500 ') + '34px ' + F;
+    g.fillStyle = i ? TEMA.c3 : '#949398'; g.font = (i ? '600 ' : '500 ') + '34px ' + F;
     g.fillText(cortar(g, i ? nombre(i.jugador_id) : 'Libre', colW - 100), x + 84, y + (filaH - 16) / 2 + 12);
   }
   let y = top + 40 + listaH + 10;
   if (sup.length) {
-    g.fillStyle = '#004146'; g.font = '600 32px ' + F;
+    g.fillStyle = TEMA.c3; g.font = '600 32px ' + F;
     g.fillText(cortar(g, 'Suplentes: ' + sup.map((i) => nombre(i.jugador_id)).join(', '), W - 120), 60, y + 40);
     y += supH;
   }
   if (comen.length) {
     rrect(g, 60, y + 20, W - 120, comH - 20, 32); g.fillStyle = '#ffffff'; g.fill(); g.strokeStyle = 'rgba(0,65,70,0.10)'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = '#004146'; g.font = '800 40px ' + F; g.fillText(cortar(g, '🍖🍺 Tercer tiempo · ' + comen.length + (tsL === 'sigue' ? ' · sigue en pie' : tsL === 'no' ? ' · suspendido' : ''), W - 192), 96, y + 84);
+    g.fillStyle = TEMA.c3; g.font = '800 40px ' + F; g.fillText(cortar(g, '🍖🍺 Tercer tiempo · ' + comen.length + (tsL === 'sigue' ? ' · sigue en pie' : tsL === 'no' ? ' · suspendido' : ''), W - 192), 96, y + 84);
     g.font = '600 32px ' + F;
     filasCom.forEach((f, r) => {
       let x = 96; const yy = y + 110 + r * (pastH + pastG);
       f.items.forEach((it) => {
         const w = Math.min(it.w, W - 192);
-        rrect(g, x, yy, w, pastH, pastH / 2); g.fillStyle = 'rgba(3,191,181,0.16)'; g.fill();
-        g.fillStyle = '#004146'; g.fillText(cortar(g, it.n, w - 48), x + 24, yy + 43);
+        rrect(g, x, yy, w, pastH, pastH / 2); g.fillStyle = TEMA.c1 + '29'; g.fill();
+        g.fillStyle = TEMA.c3; g.fillText(cortar(g, it.n, w - 48), x + 24, yy + 43);
         x += w + pastG;
       });
     });
@@ -837,7 +909,7 @@ async function imagenLista() {
   }
   // Pie con el link
   rrect(g, 60, y + 20, W - 120, 160, 32);
-  const gp = g.createLinearGradient(60, 0, W - 60, 0); gp.addColorStop(0, '#018076'); gp.addColorStop(1, '#004146');
+  const gp = g.createLinearGradient(60, 0, W - 60, 0); gp.addColorStop(0, TEMA.b[1]); gp.addColorStop(1, TEMA.b[2]);
   g.fillStyle = gp; g.fill();
   g.fillStyle = '#ffffff'; g.font = '700 38px ' + F; g.fillText(tsL ? 'Más info 👇' : 'Anotate acá 👇', 100, y + 88);
   g.font = '500 32px ' + F; g.globalAlpha = 0.92;
@@ -850,7 +922,7 @@ async function imagenEstado() {
   const F = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
   const W = 1080, H = 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
-  const colores = { se_juega: ['#03bfb5', '#018076', '#004146'], consultando: ['#ffb27a', '#ffcf73', '#ffe98a'], suspendido: ['#b3121f', '#d6301c', '#e86214'], jugado: ['#018076', '#004146', '#00282b'] }[ej];
+  const colores = { se_juega: TEMA.b, consultando: ['#ffb27a', '#ffcf73', '#ffe98a'], suspendido: ['#b3121f', '#d6301c', '#e86214'], jugado: [TEMA.b[1], TEMA.b[2], TEMA.c3] }[ej];
   const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, colores[0]); gr.addColorStop(0.55, colores[1]); gr.addColorStop(1, colores[2]);
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
   const br = g.createLinearGradient(0, 0, 0, H * 0.45); br.addColorStop(0, 'rgba(255,255,255,0.22)'); br.addColorStop(1, 'rgba(255,255,255,0)');
@@ -869,7 +941,7 @@ async function imagenEstado() {
     const tt = Math.min(medir('SUSPENDIDO'), medir(TERCER_CORTO[ts]));
     const caja = (x, fondo, titulo, valor, extra) => {
       rrect(g, x, by, bw, bh, 36);
-      if (fondo === 'teal') { const gt = g.createLinearGradient(x, by, x + bw, by + bh); gt.addColorStop(0, '#03bfb5'); gt.addColorStop(1, '#018076'); g.fillStyle = gt; }
+      if (fondo === 'teal') { const gt = g.createLinearGradient(x, by, x + bw, by + bh); gt.addColorStop(0, TEMA.b[0]); gt.addColorStop(1, TEMA.b[1]); g.fillStyle = gt; }
       else g.fillStyle = fondo;
       g.fill(); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 3; g.stroke();
       g.fillStyle = '#ffffff'; g.font = '700 38px ' + F; g.fillText(cortar(g, titulo, bw - 70), x + 36, by + 76);
@@ -902,7 +974,7 @@ async function imagenEstado() {
   if (ej === 'suspendido' && tercerSusp() === 'sigue') {
     g.font = '800 ' + (tl + 2) + 'px ' + F; const wl = Math.min(g.measureText(linea).width, W - 220);
     rrect(g, 80, 830 - tl - 14, wl + 60, tl + 44, 24);
-    const gt = g.createLinearGradient(80, 0, 140 + wl, 0); gt.addColorStop(0, '#03bfb5'); gt.addColorStop(1, '#018076');
+    const gt = g.createLinearGradient(80, 0, 140 + wl, 0); gt.addColorStop(0, TEMA.b[0]); gt.addColorStop(1, TEMA.b[1]);
     g.fillStyle = gt; g.fill(); g.fillStyle = '#ffffff'; g.fillText(cortar(g, linea, W - 220), 110, 830);
   } else { g.globalAlpha = 0.95; g.fillText(cortar(g, linea, W - 160), 80, 830); }
   g.globalAlpha = 1;
@@ -922,7 +994,7 @@ async function imagenEquipos() {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   g.fillStyle = '#eff5f9'; g.fillRect(0, 0, W, H);
-  const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, '#03bfb5'); gr.addColorStop(0.55, '#018076'); gr.addColorStop(1, '#004146');
+  const gr = g.createLinearGradient(0, 0, W, top); gr.addColorStop(0, TEMA.b[0]); gr.addColorStop(0.55, TEMA.b[1]); gr.addColorStop(1, TEMA.b[2]);
   g.fillStyle = gr; g.fillRect(0, 0, W, top);
   const br = g.createLinearGradient(0, 0, 0, top * 0.5); br.addColorStop(0, 'rgba(255,255,255,0.28)'); br.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = br; g.fillRect(0, 0, W, top * 0.5);
@@ -931,9 +1003,9 @@ async function imagenEquipos() {
   g.globalAlpha = 1; g.font = '800 72px ' + F; g.fillText(cortar(g, '⚽ ' + c.nombre, W - 120), 60, 180);
   g.font = '700 44px ' + F; g.fillText('Equipos', 60, 255);
   const colW = (W - 60 * 2 - 24) / 2;
-  [['a', 'Pecheras', '#03bfb5', '#004146'], ['b', 'Sin pechera', '#ffffff', '#004146']].forEach(([k, t, fondo, txt], col) => {
+  [['a', 'Pecheras', TEMA.c1, TEMA.c3], ['b', 'Sin pechera', '#ffffff', TEMA.c3]].forEach(([k, t, fondo, txt], col) => {
     const x = 60 + col * (colW + 24);
-    rrect(g, x, top + 30, colW, 90, 26); g.fillStyle = col ? '#004146' : '#018076'; g.fill();
+    rrect(g, x, top + 30, colW, 90, 26); g.fillStyle = col ? TEMA.c3 : TEMA.c2; g.fill();
     g.fillStyle = '#ffffff'; g.font = '800 40px ' + F; g.textAlign = 'center';
     g.fillText(cortar(g, (p.resultado === k ? '🏆 ' : '') + t + ' · ' + e[k].length, colW - 40), x + colW / 2, top + 90); g.textAlign = 'left';
     e[k].forEach((id, n) => {
@@ -945,7 +1017,7 @@ async function imagenEquipos() {
   });
   const y = top + 150 + filas * filaH;
   rrect(g, 60, y + 20, W - 120, 160, 32);
-  const gp = g.createLinearGradient(60, 0, W - 60, 0); gp.addColorStop(0, '#018076'); gp.addColorStop(1, '#004146');
+  const gp = g.createLinearGradient(60, 0, W - 60, 0); gp.addColorStop(0, TEMA.b[1]); gp.addColorStop(1, TEMA.b[2]);
   g.fillStyle = gp; g.fill();
   g.fillStyle = '#ffffff'; g.font = '700 38px ' + F; g.fillText('Mirá todo acá 👇', 100, y + 88);
   g.font = '500 32px ' + F; g.globalAlpha = 0.92;
@@ -1068,7 +1140,10 @@ function tPartido() {
 function tAjustes() {
   const c = D.config;
   const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  return `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
+  const temaAct = TEMAS[c.tema] ? c.tema : 'verde';
+  const colores = `<section class="card" id="colores"><h2>🎨 Colores de la app</h2><p class="hint" style="margin:0 0 12px">Los ven todos los del grupo.</p>
+    <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === temaAct}"><i style="background:${lin(t.g, t.gs)}${t.det ? ';box-shadow:inset 0 -7px 0 ' + t.det : ''}"></i><span>${esc(t.n)}${k === 'verde' ? ' (original)' : ''}</span></button>`).join('')}</div></section>`;
+  return colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
     <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
     <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120"></label>
@@ -1110,6 +1185,7 @@ function render() {
     return;
   }
   document.title = D.config.nombre;
+  if (!S.temaPrevio) aplicarTema(D.config.tema);
   app.innerHTML = (API.demo ? '<p class="demo">Modo demo: datos de ejemplo guardados solo en este navegador.</p>' : '') + (esAdminVista() ? vAdmin() : vPublica());
   document.body.classList.toggle('contab', !!app.querySelector('.tabbar'));
   Object.entries(keep).forEach(([id, v]) => {
@@ -1236,10 +1312,32 @@ document.addEventListener('click', (e) => {
   const sb = e.target.closest('button[name=r]'); if (sb) S.ultimaRespuesta = sb.value;
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, id = Number(b.dataset.id), pid = D && D.partido && D.partido.id;
-  if (a !== 'quitar' && a !== 'bajarme' && a !== 'borrarEquipos' && S.confirmar) S.confirmar = null;
+  if (a !== 'quitar' && a !== 'bajarme' && a !== 'borrarEquipos' && a !== 'duenoActivo' && S.confirmar) S.confirmar = null;
   const yo = getYo();
   switch (a) {
-    case 'tab': S.tab = b.dataset.t; render(); scrollTo(0, 0); break;
+    case 'tab': S.tab = b.dataset.t; render(); scrollTo(0, 0); if (S.tab === 'dueno' && (S.duenoGrupos === undefined || S.duenoGrupos.error)) cargarDueno(); break;
+    case 'tema': {
+      const nuevo = b.dataset.t, antes = TEMAS[D.config.tema] ? D.config.tema : 'verde';
+      if (nuevo === antes) break;
+      S.temaPrevio = true; aplicarTema(nuevo);
+      hacer(async () => { try { await API.admin.config({ tema: nuevo }); } finally { S.temaPrevio = false; } }, 'Colores cambiados: ' + TEMAS[nuevo].n,
+        async () => { await API.admin.config({ tema: antes }); });
+      break;
+    }
+    case 'duenoCargar': cargarDueno(); break;
+    case 'duenoFiltro': S.duenoFiltro = b.dataset.f; render(); break;
+    case 'duenoPago': {
+      const id = +b.dataset.id, si = b.dataset.v === '1';
+      hacer(() => cambiarDueno(id, null, si), si ? 'Marcado como pagado' : 'Pago quitado', () => cambiarDueno(id, null, !si));
+      break;
+    }
+    case 'duenoActivo': {
+      const id = +b.dataset.id, si = b.dataset.v === '1';
+      if (!si && S.confirmar !== 'dact' + id) { S.confirmar = 'dact' + id; render(); break; }
+      S.confirmar = null;
+      hacer(() => cambiarDueno(id, si, null), si ? 'Grupo activado' : 'Grupo desactivado', () => cambiarDueno(id, !si, null));
+      break;
+    }
     case 'reintentar': S.error = null; render(); recargar(); break;
     case 'copiar': try { navigator.clipboard.writeText(b.dataset.txt).then(() => toast('Copiado'), () => toast(b.dataset.txt)); } catch (err) { toast(b.dataset.txt); } break;
     case 'responder': {
@@ -1269,7 +1367,7 @@ document.addEventListener('click', (e) => {
     case 'noCome': case 'noComo': hacer(() => API.comer(yo.nombre, false, yo.clave), 'Listo, no te quedás'); break;
     case 'amigo': hacer(() => API.amigo(yo.nombre, yo.clave, id, b.dataset.a), 'Listo'); break;
     case 'modoLogin': S.registro = b.dataset.r === '1'; S.confirmarMail = false; render(); break;
-    case 'salir': hacer(async () => { await API.salir(); S.sesion = null; }, 'Sesión cerrada'); break;
+    case 'salir': hacer(async () => { await API.salir(); S.sesion = null; S.duenoGrupos = undefined; }, 'Sesión cerrada'); break;
     case 'reiniciar': olvidarYo(); hacer(() => API.reiniciar(), 'Datos de ejemplo reiniciados'); break;
     case 'sortear': hacer(() => API.admin.sortear(pid), 'Equipos sorteados de nuevo'); break;
     case 'compartirLista': compartirLista(); break;

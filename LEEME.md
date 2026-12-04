@@ -76,6 +76,12 @@ La app ya maneja varios grupos con una sola base de datos. Cada grupo tiene sus 
 - En Supabase, **Authentication → Sign In / Providers → Email** tiene que estar activado (lo está por defecto) para que se puedan registrar.
 - Cada vez que corras una actualización nueva de la base, al final va `select arreglar_duenos();` (ya viene incluido).
 
+## Panel del dueño (actualización 14)
+Si entrás como organizador con tu cuenta (la que está en `admins`), aparece la pestaña **Dueño**. Ahí ves todos los grupos, el mail de quien lo creó, cuántos jugadores y partidos tiene y si pagó. Podés **marcar pagado**, **quitar el pago** y **desactivar** o **activar** un grupo. Cuando se conecte Mercado Pago, el pago se va a marcar solo.
+
+## Colores de la app
+En **Ajustes → Colores de la app** cada organizador elige entre 6 opciones: verde agua (el original), azul a celeste, rojo a blanco, negro y gris (con detalles en verde), celeste a blanco y rosa a violeta. Los ven todos los de su grupo, y también las imágenes que se comparten por WhatsApp.
+
 ## Clima
 El recuadro de arriba muestra el pronóstico del día del partido a la hora en que se juega (Open-Meteo, gratis y sin clave). Aparece cuando faltan menos de dos semanas. Cuando el partido ya pasó o se suspendió, muestra el clima del próximo jueves a la hora de siempre. Si el link de Google Maps de la cancha trae coordenadas, usa esas; si no, usa Córdoba. La página de jugadores y tu panel (tarjeta **¿Se juega?**) muestran el clima hora por hora y, si hay 50% o más de lluvia, un aviso con un botón para pasar a "Consultando a la cancha".
 

@@ -1608,6 +1608,152 @@ end $$;
 revoke execute on function arreglar_duenos() from public, anon, authenticated;
 select arreglar_duenos();
 
+-- ============================================================
+-- Actualización 13: arreglo de la 12 para Supabase.
+-- En Supabase, el rol "app_owner" no puede entrar al esquema "auth",
+-- así que todo daba "permission denied for schema auth".
+-- Acá cambiamos auth.uid() por yo(), que lee lo mismo (quién está logueado)
+-- sin tocar el esquema auth. Se puede correr más de una vez.
+-- ============================================================
+
+create or replace function public.yo() returns uuid language sql stable as $$
+  select nullif(coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
+  ), '')::uuid
+$$;
+grant execute on function public.yo() to anon, authenticated, app_owner;
+
+-- Funciones: reemplazar auth.uid() por yo()
+do $$
+declare f record; def text;
+begin
+  for f in
+    select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind = 'f' and p.proname <> 'yo'
+      and (case when p.prokind = 'f' then pg_get_functiondef(p.oid) end) like '%auth.uid()%'
+  loop
+    def := replace(pg_get_functiondef(f.oid), 'auth.uid()', 'public.yo()');
+    execute def;
+  end loop;
+end $$;
+
+-- Reglas de acceso (policies) de las tablas: lo mismo
+do $$
+declare p record; q text;
+begin
+  for p in
+    select * from pg_policies
+    where schemaname = 'public'
+      and (coalesce(qual, '') like '%auth.uid()%' or coalesce(with_check, '') like '%auth.uid()%')
+  loop
+    execute format('drop policy %I on %I.%I', p.policyname, p.schemaname, p.tablename);
+    q := format('create policy %I on %I.%I as %s for %s to %s', p.policyname, p.schemaname, p.tablename,
+                p.permissive, p.cmd,
+                (select string_agg(case when r = 'public' then 'public' else quote_ident(r) end, ', ') from unnest(p.roles) r));
+    if p.qual is not null then q := q || ' using (' || replace(p.qual, 'auth.uid()', 'public.yo()') || ')'; end if;
+    if p.with_check is not null then q := q || ' with check (' || replace(p.with_check, 'auth.uid()', 'public.yo()') || ')'; end if;
+    execute q;
+  end loop;
+end $$;
+
+-- Valores por defecto de columnas que usen auth.uid()
+do $$
+declare c record;
+begin
+  for c in
+    select table_name, column_name, column_default from information_schema.columns
+    where table_schema = 'public' and column_default like '%auth.uid()%'
+  loop
+    execute format('alter table public.%I alter column %I set default %s', c.table_name, c.column_name,
+                   replace(c.column_default, 'auth.uid()', 'public.yo()'));
+  end loop;
+end $$;
+
+select arreglar_duenos();
+
+
+-- ============================================================
+-- Actualización 14: panel del dueño de la app.
+-- El dueño es la cuenta que figura en "admins" (vos).
+-- Ve todos los grupos, el mail de quien lo creó, si pagó y cuánto lo usan.
+-- Puede marcar pagado y activar o desactivar grupos.
+-- Se puede correr más de una vez.
+-- ============================================================
+
+alter table grupos add column if not exists email text;
+alter table grupos add column if not exists nota text;
+update grupos g set email = u.email from auth.users u where u.id = g.owner and g.email is null;
+
+-- Guardar el mail de quien crea el grupo
+create or replace function grupos_email() returns trigger language plpgsql as $$
+begin
+  if new.email is null then
+    begin
+      new.email := nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'email';
+    exception when others then null;
+    end;
+  end if;
+  return new;
+end $$;
+drop trigger if exists grupos_email on grupos;
+create trigger grupos_email before insert on grupos for each row execute function grupos_email();
+
+grant select on admins to app_owner;
+
+create or replace function es_dueno() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from admins where user_id = public.yo())
+$$;
+grant execute on function es_dueno() to anon, authenticated;
+
+drop policy if exists "dueno edita grupos" on grupos;
+create policy "dueno edita grupos" on grupos for update to app_owner
+  using (exists (select 1 from admins where user_id = public.yo())) with check (true);
+
+-- Lista de grupos para el panel del dueño
+create or replace function dueno_grupos() returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare g record; res json[] := '{}'; antes text := current_setting('request.headers', true);
+  nj int; np int; ult date;
+begin
+  if not es_dueno() then raise exception 'Solo el dueño de la app puede ver esto'; end if;
+  for g in select * from grupos order by creado desc, id desc loop
+    -- Mira los datos de cada grupo como si entrara por su link
+    perform set_config('request.headers', json_build_object('x-grupo', g.slug)::text, true);
+    select count(*) into nj from jugadores;
+    select count(*), max(fecha) into np, ult from partidos;
+    res := res || json_build_object('id', g.id, 'slug', g.slug, 'nombre', g.nombre, 'email', g.email,
+      'activo', g.activo, 'pagado_en', g.pagado_en, 'creado', g.creado, 'nota', g.nota,
+      'mio', g.owner = public.yo(), 'jugadores', nj, 'partidos', np, 'ultimo', ult);
+  end loop;
+  perform set_config('request.headers', coalesce(antes, ''), true);
+  return array_to_json(res);
+end $$;
+
+create or replace function dueno_grupo(p_id bigint, p_activo boolean, p_pagado boolean, p_nota text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not es_dueno() then raise exception 'Solo el dueño de la app puede hacer esto'; end if;
+  update grupos set
+    activo = coalesce(p_activo, activo),
+    pagado_en = case when p_pagado is null then pagado_en when p_pagado then coalesce(pagado_en, now()) else null end,
+    nota = coalesce(left(p_nota, 200), nota)
+  where id = p_id;
+  if not found then raise exception 'No encontré ese grupo'; end if;
+end $$;
+
+revoke execute on function dueno_grupos() from public, anon;
+revoke execute on function dueno_grupo(bigint, boolean, boolean, text) from public, anon;
+grant execute on function dueno_grupos() to authenticated;
+grant execute on function dueno_grupo(bigint, boolean, boolean, text) to authenticated;
+
+-- Colores de la app que elige cada organizador
+alter table config add column if not exists tema text not null default 'verde';
+
+select arreglar_duenos();
+
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --
