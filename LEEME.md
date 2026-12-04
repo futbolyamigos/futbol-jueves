@@ -95,7 +95,7 @@ En la tarjeta **La cancha** de tu panel cambiás entre cuántos se divide (− /
 - Desde cada celular se anota una sola persona por partido, y puede sumar un solo amigo. Si alguien trae más, lo agregás vos desde tu panel.
 - En tu panel, debajo de cada nombre ves desde qué celular se anotó (modelo y un código). Con "Ponerle nombre" le agregás, por ejemplo, el número de teléfono, y queda guardado para los próximos partidos. Si alguien borra los datos del navegador o usa modo incógnito, el celular aparece con otro código: lo vas a notar porque se repite el modelo.
 
-## Tercer tiempo sin jugar
+## Tercer tiempo sin jugar 
 El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y toca "Me quedo a comer y tomar".
 
 ## Bueno saber
