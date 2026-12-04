@@ -34,6 +34,7 @@ const QS = new URLSearchParams(location.search);
 const VOLVIO_PAGO = QS.has('pago') ? { pago: (QS.get('payment_id') || QS.get('collection_id') || '').replace(/\D/g, ''), fallo: QS.has('fallo') || /rejected|failure/.test(QS.get('status') || QS.get('collection_status') || '') } : null;
 if (VOLVIO_PAGO) history.replaceState(null, '', location.pathname + (GRUPO ? '?g=' + GRUPO : '') + '#admin');
 S.pago = VOLVIO_PAGO;
+if (QS.has('crear')) S.registro = true;   // viene de la página informativa: abre "Creá tu cuenta"
 const slugDe = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const linkGrupo = (slug) => location.origin + location.pathname + '?g=' + slug;
 // Colores de la app (cada organizador elige en Ajustes)

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fútbol con amigos · Armá el partido de tu grupo</title>
+<meta name="description" content="Tus jugadores se anotan con un link. La app arma la lista, los equipos y las cuentas. Pago único de $20.000.">
+<meta name="theme-color" content="#018076">
+<meta property="og:title" content="Fútbol con amigos · Armá el partido de tu grupo">
+<meta property="og:description" content="Tus jugadores se anotan con un link. La app arma la lista, los equipos y las cuentas.">
+<meta property="og:image" content="https://futbolyamigos.github.io/futbol-jueves/info/poster.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="icono.png">
+<style>
+:root{--ink:#004146;--mut:#4f7579;--c1:#03bfb5;--c2:#018076;--c3:#004146;--bg1:#eff5f9;--bg2:#e4e9ed;
+  --grad:linear-gradient(135deg,#03bfb5 0%,#018076 52%,#004146 100%);
+  --glass:rgb(255 255 255/.62);--sheen:linear-gradient(180deg,rgb(255 255 255/.8) 0%,rgb(255 255 255/.18) 34%,rgb(255 255 255/0) 58%);
+  --sh:0 1px 2px rgb(0 40 43/.06),0 14px 34px rgb(0 40 43/.11)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;background:var(--bg2)}
+body{margin:0;color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;position:relative}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+  radial-gradient(70vmax 45vmax at 0% -5%,rgb(3 191 181/.30),transparent 62%),
+  radial-gradient(60vmax 45vmax at 105% 12%,rgb(1 128 118/.20),transparent 62%),
+  radial-gradient(60vmax 40vmax at 50% 108%,rgb(3 191 181/.16),transparent 62%),
+  linear-gradient(180deg,var(--bg1),var(--bg2))}
+h1,h2,h3{margin:0;line-height:1.08;letter-spacing:-.025em;text-wrap:balance}
+p{margin:0}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+/* Barra */
+.top{position:sticky;top:0;z-index:5;padding:max(10px,env(safe-area-inset-top)) 0 10px;background:linear-gradient(180deg,rgb(239 245 249/.92),rgb(239 245 249/.7));-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border-bottom:1px solid rgb(0 65 70/.08)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.marca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;text-decoration:none}
+.marca img{width:34px;height:34px;border-radius:10px;box-shadow:0 2px 8px rgb(0 65 70/.2)}
+.entrar{font-size:15px;font-weight:700;color:var(--c2);text-decoration:none;padding:8px 14px;border-radius:999px;background:rgb(255 255 255/.7);box-shadow:inset 0 0 0 1px rgb(0 65 70/.1)}
+/* Botones */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:10px 28px;border-radius:999px;color:#fff;font-weight:700;font-size:18px;text-decoration:none;
+  background:linear-gradient(180deg,rgb(255 255 255/.36) 0%,rgb(255 255 255/.1) 48%,rgb(255 255 255/0) 50%),var(--grad);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.55),inset 0 -1px 0 rgb(0 0 0/.15),0 10px 24px rgb(1 128 118/.32);transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn small{font-weight:600;opacity:.9;font-size:14px}
+/* Portada */
+.hero{display:grid;gap:34px;align-items:center;padding-top:42px;padding-bottom:30px}
+.kick{font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c2);margin-bottom:12px}
+.hero h1{font-size:clamp(38px,9vw,60px);font-weight:800}
+.hero h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .bajada{margin:16px 0 26px;font-size:19px;color:var(--mut);max-width:30em}
+.precio-mini{margin-top:12px;font-size:15px;color:var(--mut)}
+.precio-mini b{color:var(--ink)}
+/* Celular */
+.cel{position:relative;width:min(290px,78vw);margin:0 auto;padding:10px;border-radius:44px;background:#0d2224;box-shadow:inset 0 0 0 2px #2c4a4d,0 30px 60px rgb(0 40 43/.28),0 8px 18px rgb(0 40 43/.18)}
+.cel img,.cel video{display:block;width:100%;height:auto;aspect-ratio:390/844;object-fit:cover;border-radius:34px;background:#e9f1f4}
+.cel.chico{width:min(230px,42vw);padding:7px;border-radius:30px}
+.cel.chico img{border-radius:24px}
+/* Secciones */
+section{padding:46px 0}
+.tit{text-align:center;margin-bottom:26px}
+.tit h2{font-size:clamp(30px,7vw,42px);font-weight:800}
+.tit p{margin-top:10px;color:var(--mut)}
+.card{background:var(--sheen),var(--glass);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);border-radius:26px;box-shadow:inset 0 1px 0 rgb(255 255 255/.95),inset 0 0 0 1px rgb(255 255 255/.6),var(--sh)}
+/* Pasos */
+.pasos{display:grid;gap:14px}
+.paso{display:flex;gap:16px;align-items:flex-start;padding:20px}
+.paso .n{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;font-weight:900;font-size:20px;background:var(--grad);box-shadow:0 6px 14px rgb(1 128 118/.3)}
+.paso h3{font-size:20px;font-weight:800;margin-bottom:4px}
+.paso p{color:var(--mut);font-size:16px}
+/* Video */
+.video{display:grid;gap:22px;justify-items:center}
+.video .cel{width:min(320px,82vw)}
+.video .cel video{border-radius:34px;aspect-ratio:9/16}
+.video p{color:var(--mut);text-align:center;font-size:15px}
+/* Funciones */
+.funcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.func{padding:18px 16px}
+.func .e{font-size:30px;line-height:1}
+.func h3{font-size:17px;font-weight:800;margin:10px 0 3px}
+.func p{font-size:14.5px;color:var(--mut);line-height:1.35}
+.pantallas{display:flex;gap:14px;justify-content:center;margin-top:34px}
+.pantallas figure{margin:0;display:grid;gap:12px;justify-items:center}
+.pantallas figcaption{font-weight:700;font-size:15px;color:var(--mut)}
+/* Precio */
+.precio{max-width:520px;margin:0 auto;padding:30px 24px;text-align:center}
+.precio .monto{display:grid;justify-items:center;gap:2px;margin:6px 0 20px;padding:22px 12px;border-radius:22px;color:#fff;
+  background:linear-gradient(180deg,rgb(255 255 255/.3) 0%,rgb(255 255 255/.06) 48%,rgb(255 255 255/0) 50%),var(--grad);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 12px 26px rgb(1 128 118/.3)}
+.precio .monto b{font-size:56px;font-weight:900;letter-spacing:-.03em;line-height:1}
+.precio .monto span{font-weight:700;font-size:16px;opacity:.95}
+.precio ul{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:10px;text-align:left}
+.precio li{position:relative;padding-left:32px;font-size:16px}
+.precio li::before{content:"✓";position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff;background:var(--grad)}
+.precio .btn{width:100%}
+.mp{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;font-size:14px;color:var(--mut)}
+.mp img{height:30px;width:auto}
+.aviso{margin-top:16px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#ffe0c2,#fff1b8);color:#4a2a00;font-size:14px;text-align:left}
+/* Preguntas */
+.faq{max-width:680px;margin:0 auto;display:grid;gap:10px}
+.faq details{padding:4px 20px}
+.faq summary{cursor:pointer;list-style:none;padding:16px 28px 16px 0;font-weight:800;font-size:17px;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";position:absolute;right:0;top:12px;font-size:24px;font-weight:600;color:var(--c2);transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{padding:0 0 18px;color:var(--mut);font-size:16px}
+/* Final */
+.final{text-align:center;padding-top:40px;padding-bottom:60px}
+.final h2{font-size:clamp(30px,7vw,42px);font-weight:800;margin-bottom:22px}
+footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom));color:var(--mut);font-size:14px;border-top:1px solid rgb(0 65 70/.08)}
+/* Aparecer al bajar */
+@media (prefers-reduced-motion:no-preference){.ap{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1)}.ap.si{opacity:1;transform:none}}
+/* Pantalla grande */
+@media(min-width:820px){
+  .hero{grid-template-columns:1.1fr .9fr;padding-top:70px;padding-bottom:50px}
+  .pasos{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .paso{flex-direction:column}
+  .funcs{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .video{grid-template-columns:auto minmax(0,360px);align-items:center;justify-content:center;gap:48px}
+  .video p{text-align:left;font-size:17px}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="marca" href="#"><img src="icono.png" alt="">Fútbol con amigos</a>
+  <a class="entrar" href="../#admin">Entrar</a>
+</div></header>
+
+<main>
+  <div class="wrap hero">
+    <div class="ap">
+      <p class="kick">Para el que organiza el partido</p>
+      <h1>Armá el partido de tu grupo <em>sin perseguir a nadie</em></h1>
+      <p class="bajada">Tus jugadores se anotan con un link. La app arma la lista, los equipos y las cuentas.</p>
+      <a class="btn" href="../?crear=1#admin">Crear mi grupo</a>
+      <p class="precio-mini"><b>$20.000</b> · pago único · sin cuotas</p>
+    </div>
+    <div class="cel ap"><img src="pantalla-inicio.jpg" alt="Pantalla principal de la app: cuántos van anotados, si se juega y el clima del partido" width="390" height="844"></div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="tit ap"><h2>Así de fácil</h2></div>
+      <div class="pasos">
+        <div class="paso card ap"><span class="n">1</span><div><h3>Creás tu grupo</h3><p>Te registrás con tu mail y pagás una sola vez.</p></div></div>
+        <div class="paso card ap"><span class="n">2</span><div><h3>Pasás el link</h3><p>Lo mandás al grupo de WhatsApp. Nadie instala nada.</p></div></div>
+        <div class="paso card ap"><span class="n">3</span><div><h3>Se anotan solos</h3><p>Se completa el cupo, se arman los equipos y a jugar.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="tit ap"><h2>Mirá cómo funciona</h2></div>
+      <div class="video">
+        <div class="cel ap"><video src="promo.mp4" poster="poster.jpg" controls playsinline preload="metadata" width="720" height="1280"></video></div>
+        <p class="ap">En menos de un minuto: qué ve el organizador y qué ven los jugadores.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="tit ap"><h2>Todo lo que trae</h2></div>
+      <div class="funcs">
+        <div class="func card ap"><div class="e">📋</div><h3>Lista y cupo</h3><p>Ves quién va y cuántos faltan.</p></div>
+        <div class="func card ap"><div class="e">👕</div><h3>Equipos solos</h3><p>Se sortean al completar el cupo.</p></div>
+        <div class="func card ap"><div class="e">🍖</div><h3>Tercer tiempo</h3><p>Quién se queda y cuánto pone cada uno.</p></div>
+        <div class="func card ap"><div class="e">🌦️</div><h3>Clima</h3><p>El pronóstico a la hora del partido.</p></div>
+        <div class="func card ap"><div class="e">💸</div><h3>La cancha</h3><p>Cuánto paga cada uno y quién ya pagó.</p></div>
+        <div class="func card ap"><div class="e">📊</div><h3>Encuestas</h3><p>Qué día jugamos, qué comemos.</p></div>
+        <div class="func card ap"><div class="e">🏆</div><h3>Estadísticas</h3><p>Partidos jugados y ganados.</p></div>
+        <div class="func card ap"><div class="e">🎨</div><h3>Tus colores</h3><p>Elegís cómo se ve tu grupo.</p></div>
+      </div>
+      <div class="pantallas">
+        <figure class="ap"><div class="cel chico"><img src="pantalla-lista.jpg" alt="Lista de anotados" width="390" height="844"></div><figcaption>La lista</figcaption></figure>
+        <figure class="ap"><div class="cel chico"><img src="pantalla-equipos.jpg" alt="Equipos armados y tercer tiempo" width="390" height="844"></div><figcaption>Los equipos</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="precio">
+    <div class="wrap">
+      <div class="precio card ap">
+        <h2 style="font-size:30px;font-weight:800">Un solo pago</h2>
+        <div class="monto"><b>$20.000</b><span>y es tuyo para siempre</span></div>
+        <ul>
+          <li>Sin cuotas ni vencimiento</li>
+          <li>Todos los jugadores que quieras</li>
+          <li>Tu alias, tu precio de cancha y tu lugar</li>
+          <li>Funciona en cualquier celular, con el link</li>
+        </ul>
+        <a class="btn" href="../?crear=1#admin">Crear mi grupo</a>
+        <div class="mp">Pagás con <img src="mercadopago.png" alt="Mercado Pago" width="111" height="30"></div>
+        <p class="aviso">⚠️ <b>Un grupo por mail.</b> Cada mail que se registra puede tener un solo grupo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="tit ap"><h2>Preguntas</h2></div>
+      <div class="faq">
+        <details class="card ap"><summary>¿Mis jugadores tienen que pagar o instalar algo?</summary><p>No. Entran con el link que les mandás y se anotan. Pagás solo vos, una vez.</p></details>
+        <details class="card ap"><summary>¿Cómo pago?</summary><p>Con Mercado Pago: tarjeta, dinero en cuenta o efectivo. Cuando se aprueba, tu grupo se activa solo.</p></details>
+        <details class="card ap"><summary>¿Puedo cambiar el precio de la cancha, el lugar o el horario?</summary><p>Sí, cuando quieras, desde tu panel de organizador.</p></details>
+        <details class="card ap"><summary>¿Otro grupo ve mis datos?</summary><p>No. Cada grupo tiene sus jugadores, partidos y estadísticas por separado.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap final ap">
+    <h2>¿Arrancamos este jueves?</h2>
+    <a class="btn" href="../?crear=1#admin">Crear mi grupo <small>· $20.000</small></a>
+  </div>
+</main>
+
+<footer>Fútbol con amigos ⚽ Hecho en Argentina</footer>
+
+<script>
+// Aparecen suave al bajar
+(function () {
+  const els = document.querySelectorAll('.ap');
+  if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('si')); return; }
+  const io = new IntersectionObserver((xs) => xs.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('si'); io.unobserve(x.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  els.forEach((e) => io.observe(e));
+})();
+</script>
+</body>
+</html>
