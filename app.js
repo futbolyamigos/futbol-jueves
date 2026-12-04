@@ -237,13 +237,24 @@ function sugerir() {
 const cuando = (t) => { try {
   const P = {}; new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Cordoba', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).forEach((x) => (P[x.type] = x.value));
   return `${P.day} de ${P.month}, ${P.hour}:${P.minute} hs`; } catch (e) { return ''; } };
+function celSug(s) {
+  if (!s.cel_disp && !s.equipo) return '';
+  const quien = s.cel_dueno ? 'celular de <b>' + esc(s.cel_dueno) + '</b>' : s.cel_etiqueta ? '<b>' + esc(s.cel_etiqueta) + '</b>' : s.cel_nombres ? 'se anotó como <b>' + esc(s.cel_nombres) + '</b>' : 'celular que nunca se anotó';
+  const ojo = s.nombre && (s.cel_dueno || s.cel_nombres) && !String(s.cel_dueno || s.cel_nombres).toLowerCase().split(', ').includes(s.nombre.trim().toLowerCase());
+  return `<small class="cel">📱 ${quien}${s.cel_dueno && s.cel_etiqueta ? ' (' + esc(s.cel_etiqueta) + ')' : ''}${s.equipo ? ' · ' + esc(s.equipo) : ''}${s.cel_disp ? ' · cel ' + esc(codigoCel(s.cel_disp)) : ''}</small>${ojo ? '<small class="cel alerta">Firmó con otro nombre</small>' : ''}`;
+}
 function sugerenciasAdmin() {
   const L = D.sugerencias || [], nuevas = L.filter((s) => !s.leida).length;
   return `<section class="card" id="buzon"><div class="ttop"><h2>📬 Sugerencias</h2>${nuevas ? `<span class="cuenta nuevo"><b>${nuevas}</b> ${nuevas === 1 ? 'nueva' : 'nuevas'}</span>` : ''}</div>
     <p class="hint" style="margin:0 0 10px">Lo que mandan desde la página de jugadores. Solo lo ves vos.</p>
-    ${L.length ? `<ul class="lista sugs">${L.map((s) => `<li class="${s.leida ? '' : 'nueva'}"><div class="sg"><p>${esc(s.texto)}</p><small>${s.nombre ? esc(s.nombre) : 'Anónimo'} · ${esc(cuando(s.creado))}</small></div>
+    ${L.length ? `<ul class="lista sugs">${L.map((s) => `<li class="${s.leida ? '' : 'nueva'}"><div class="sg"><p>${esc(s.texto)}</p><small>${s.nombre ? 'Firmó: ' + esc(s.nombre) : 'Sin firma'} · ${esc(cuando(s.creado))}</small>${celSug(s)}</div>
       <span class="acts"><button class="btn sm ghost" data-act="sugLeida" data-id="${s.id}" data-l="${s.leida ? 0 : 1}">${s.leida ? 'No leída' : 'Leída'}</button><button class="btn sm warn" data-act="sugBorrar" data-id="${s.id}">Borrar</button></span></li>`).join('')}</ul>`
       : '<p class="empty">Todavía no llegó ninguna.</p>'}</section>`;
+}
+function avisoPagos() {
+  if (!D.partido || !(D.esActual || D.reciente)) return '';
+  const L = D.inscripciones.filter((i) => i.estado === 'anotado' && i.aviso_pago && !i.pago);
+  return L.length ? `<button class="aviso-sug aviso-pago" data-act="irLista">💸 ${L.length === 1 ? nombre(L[0].jugador_id) + ' avisó que transfirió' : L.length + ' avisaron que transfirieron'}. Fijate en Mercado Pago y confirmalo en la lista <span aria-hidden="true">›</span></button>` : '';
 }
 function avisoSugerencias() {
   const n = (D.sugerencias || []).filter((s) => !s.leida).length;
@@ -336,21 +347,30 @@ function lista(admin) {
   const p = D.partido, { tit, sup, baj, nov } = grupos();
   const edita = admin && abierto(), cobro = admin && !D.esActual && D.reciente;
   const acciones = (i) => {
-    if (cobro && i.estado === 'anotado') return `<span class="acts"><button class="btn sm ${i.pago ? '' : 'ghost'}" data-act="pago" data-id="${i.jugador_id}" aria-pressed="${i.pago}">${i.pago ? 'Pagó' : 'Marcar pago'}</button></span>`;
+    if (cobro && i.estado === 'anotado') return `<span class="acts"><button class="btn sm ${i.pago || i.aviso_pago ? '' : 'ghost'}" data-act="pago" data-id="${i.jugador_id}" aria-pressed="${i.pago}">${i.pago ? 'Pagó' : i.aviso_pago ? '✅ Confirmar pago' : 'Marcar pago'}</button></span>`;
     if (!edita) return '';
     const id = i.jugador_id;
     if (i.estado === 'bajado' || i.estado === 'no_va') return `<span class="acts"><button class="btn sm ghost" data-act="volver" data-id="${id}">Anotar</button></span>`;
     const q = S.confirmar === 'quitar' + id;
-    return `<span class="acts">${i.estado === 'anotado' ? `<button class="btn sm ${i.pago ? '' : 'ghost'}" data-act="pago" data-id="${id}" aria-pressed="${i.pago}">${i.pago ? 'Pagó' : 'Marcar pago'}</button>` : ''}
+    return `<span class="acts">${i.estado === 'anotado' ? `<button class="btn sm ${i.pago || i.aviso_pago ? '' : 'ghost'}" data-act="pago" data-id="${id}" aria-pressed="${i.pago}">${i.pago ? 'Pagó' : i.aviso_pago ? '✅ Confirmar pago' : 'Marcar pago'}</button>` : ''}
       <button class="btn sm ghost" data-act="bajar" data-id="${id}">Se bajó</button>
       <button class="btn sm warn" data-act="quitar" data-id="${id}" aria-label="Quitar de la lista">${q ? '¿Seguro?' : 'Quitar'}</button></span>`;
   };
   const cel = admin ? celulares() : null;
-  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${amigoDe(i)} ${i.pago && i.estado === 'anotado' ? '<span class="tag">Pagó</span>' : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
+  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${amigoDe(i)} ${i.estado === 'anotado' ? (i.pago ? '<span class="tag">Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
   const slots = Array.from({ length: Math.max(p.cupo, tit.length) }, (_, k) => tit[k]
     ? fila(tit[k], k + 1)
     : `<li class="libre"><span class="n">${k + 1}</span><span class="nm">Lugar libre</span></li>`).join('');
-  let h = `<section class="card" id="lista"><h2>Van</h2><ol class="lista">${slots}</ol>`;
+  if (!admin && !S.listaVer) {
+    const faltan = Math.max(0, p.cupo - tit.length), yo = miJugador(), pos = yo ? tit.findIndex((i) => i.jugador_id === yo.id) : -1;
+    const ps = yo ? sup.findIndex((i) => i.jugador_id === yo.id) : -1;
+    return `<section class="card" id="lista"><h2>Van</h2><div class="lresumen">
+      <div class="lr-n"><b>${tit.length}</b><span>/${p.cupo}</span></div>
+      <div class="lr-t"><b>${tit.length === 1 ? 'anotado' : 'anotados'}</b><span>${faltan ? (faltan === 1 ? 'Falta 1' : 'Faltan ' + faltan) : 'Cupo completo'}${sup.length ? ' · ' + sup.length + (sup.length === 1 ? ' suplente' : ' suplentes') : ''}</span>
+      ${pos >= 0 ? `<span class="lr-yo">✓ Estás en la lista (N° ${pos + 1})</span>` : ps >= 0 ? `<span class="lr-yo">Sos suplente N° ${ps + 1}</span>` : ''}</div></div>
+      <button class="btn full" data-act="verLista" aria-expanded="false">👀 Ver quiénes están anotados</button></section>`;
+  }
+  let h = `<section class="card" id="lista"><div class="ttop"><h2>Van</h2>${!admin ? '<button class="link" data-act="verLista" aria-expanded="true">Ocultar</button>' : ''}</div><ol class="lista">${slots}</ol>`;
   if (sup.length) h += `<h3 class="sub">Suplentes</h3><ol class="lista">${sup.map((i, k) => fila(i, k + 1)).join('')}</ol><p class="hint" style="margin-top:4px">Si alguien se baja, entra el primero de la lista.</p>`;
   const resumen = (t, arr, tach) => arr.length ? `<p class="bajas"><b>${t}:</b> ${arr.map((i) => (tach ? '<s>' : '') + esc(nombre(i.jugador_id)) + (tach ? '</s>' : '')).join(', ')}</p>` : '';
   if (edita) {
@@ -389,7 +409,8 @@ function lineaCelular(jid, cel) {
         <label>Nombre o teléfono del celular<input name="etiqueta" id="celInp" data-keep maxlength="60" value="${esc(etq)}" placeholder="Ej: 351 555 1234"></label>
         <label>Es de<input name="dueno" id="celDue" data-keep list="jl2" maxlength="30" value="${esc(c.jugador_id ? nombre(c.jugador_id) : nombre(jid))}" placeholder="Nombre del jugador"></label>
         <datalist id="jl2">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
-        <div class="row"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editCel" data-k="">Cancelar</button></div></form>`
+        <div class="row"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editCel" data-k="">Cancelar</button></div>
+        <button class="link sm peligro" type="button" data-act="borrarCel" data-disp="${esc(r.dispositivo)}">🗑️ Borrar datos de este celular</button></form>`
     : `<button class="link sm" data-act="editCel" data-k="${clave}">${etq || c.jugador_id ? 'Editar celular' : 'Ponerle nombre al celular'}</button>`;
   return `<small class="cel">📱 ${etq ? `<b>${esc(etq)}</b> · ` : ''}${esc(r.equipo || 'Celular')} · cel ${esc(codigoCel(r.dispositivo))}${r.accion === 'amigo' ? ' (lo agregó como amigo)' : ''}</small>` +
     (dueno && r.accion !== 'amigo' ? `<small class="cel alerta">Este celular es de ${esc(dueno)}</small>` : '') +
@@ -511,6 +532,9 @@ function estadisticas() {
 }
 
 /* ---------- Vista de los jugadores ---------- */
+async function sumarmeComida(n) {
+  try { const r = await API.comer(n, true, claveDe(n)); setYo(n, (r && r.clave) || claveDe(n)); await registrar(n, 'come'); } catch (e) { toast('Quedaste anotado para jugar, pero no se pudo sumar al tercer tiempo: ' + e.message); }
+}
 function respuesta() {
   const p = D.partido;
   if (!abierto()) return `<p class="empty">${p.estado === 'cancelado' ? 'Este partido se suspendió.' : 'Este partido ya se jugó. Si todavía no pagaste la cancha, transferí ' + pesos(division().cu) + (D.config.alias_pago ? ' a ' + esc(D.config.alias_pago) : '') + '. Cuando el organizador abra el próximo, te vas a poder anotar acá.'}</p>`;
@@ -518,6 +542,7 @@ function respuesta() {
   if (!yoN) {
     return `<section class="card" id="resp"><h2>¿Vas el ${esc(fechaLarga(p.fecha).split(' ')[0].toLowerCase())}?</h2>
       <form id="fResp"><input id="nom" data-keep name="nombre" list="jl" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
+      ${comidaAbierta() ? '<label class="tt-check"><input type="checkbox" id="ttVoy" name="tercer" data-keep> 🍖🍺 Si voy, me quedo al tercer tiempo</label>' : ''}
       <div class="dos"><button class="btn" type="submit" name="r" value="voy">Voy</button><button class="btn ghost" type="submit" name="r" value="no_voy">No voy</button></div></form>
       ${datalist()}<p class="hint">Poné tu nombre real: desde cada celular se anota una sola persona.</p></section>`;
   }
@@ -533,7 +558,7 @@ function respuesta() {
   if (e === 'anotado' || e === 'suplente') {
     botones = `<button class="btn warn full" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Cuenta como baja' : '¿Seguro?') : 'Me bajo'}</button>`;
   } else {
-    botones = `<div class="dos"><button class="btn" data-act="responder" data-r="voy">Voy</button>${e === 'no_va' || e === 'bajado' ? '' : '<button class="btn ghost" data-act="responder" data-r="no_voy">No voy</button>'}</div>`;
+    botones = `${comidaAbierta() ? '<label class="tt-check"><input type="checkbox" id="ttVoy" name="tercer" data-keep> 🍖🍺 Si voy, me quedo al tercer tiempo</label>' : ''}<div class="dos"><button class="btn" data-act="responder" data-r="voy">Voy</button>${e === 'no_va' || e === 'bajado' ? '' : '<button class="btn ghost" data-act="responder" data-r="no_voy">No voy</button>'}</div>`;
   }
   const juega = e === 'anotado' || e === 'suplente';
   const yaSumoAmigo = !!yo && (D.inscripciones.some((i) => i.invitado_por === yo.id) || (D.comida || []).some((c) => c.invitado_por === yo.id));
@@ -547,12 +572,18 @@ function respuesta() {
   const transferir = misIns && alias
     ? (ins.pago
       ? `<p class="paybox ok">Pago recibido. Gracias.</p>`
+      : ins.aviso_pago
+      ? `<div class="paybox avisado"><p class="pt">⏳ Avisaste que transferiste <b>${pesos(d.cu)}</b>.</p><p class="hint" style="margin:4px 0 8px">Cuando el organizador lo vea en Mercado Pago, te aparece "Pagó".</p><button class="link" data-act="avisoPago" data-s="0">No, todavía no transferí</button></div>`
       : `<div class="paybox"><p class="pt">Transferí <b>${pesos(d.cu)}</b> al alias</p><p class="pa"><code>${esc(alias)}</code></p>
           <div class="dos"><button class="btn" data-act="copiar" data-txt="${esc(alias)}">Copiar alias</button><button class="btn ghost" data-act="copiar" data-txt="${d.cu}">Copiar monto</button></div>
+          <button class="btn full ok-btn" style="margin-top:10px" data-act="avisoPago" data-s="1">✅ Ya transferí</button>
           <p class="hint">Cancha ${pesos(D.partido.precio)} entre ${d.fijo ? 'todos' : d.entre}, redondeado. El organizador marca cuando le llega.</p></div>`)
     : (e === 'suplente' && alias ? `<p class="hint" style="margin:-4px 0 10px">Si entrás, te toca transferir ${pesos(d.cu)} a ${esc(alias)}.</p>` : '');
   return `<section class="card" id="resp"><h2>¿Vas, ${esc(yoN)}?</h2>
     <p class="yo ${e === 'anotado' ? 'ok' : ''}">${e ? textos[e] : 'Todavía no respondiste.'}</p>${transferir}
+    ${juega && comidaAbierta() ? ((D.comida || []).some((c) => yo && c.jugador_id === yo.id)
+      ? '<div class="tt-fila si"><span>🍖🍺 Te quedás al tercer tiempo</span><button class="btn sm ghost" data-act="noComo">Ya no</button></div>'
+      : '<div class="tt-fila"><span>🍖🍺 ¿Te quedás al tercer tiempo?</span><button class="btn sm" data-act="como">Sí, me quedo</button></div>') : ''}
     ${S.amigoForm && !yaSumoAmigo ? formAmigo : (juega
       ? (yaSumoAmigo
         ? `<button class="btn warn full" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Es baja' : '¿Seguro?') : 'Me bajo'}</button>`
@@ -588,12 +619,12 @@ function vPublica() {
   let h = cabecera();
   if (limpio()) return h + `<div class="wrap"><p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${encuestas(false)}${estadisticas()}${sugerir()}</div>` + pie(false);
   h += '<div class="wrap">' + lugar(false) + respuesta() + climaPublico();
-  h += D.partido.equipos ? equipos(false) + lista(false) + pagar(false) : lista(false) + pagar(false) + equipos(false);
+  h += D.partido.equipos ? equipos(false) + lista(false) + tercerTiempo(false) + pagar(false) : lista(false) + tercerTiempo(false) + pagar(false) + equipos(false);
   h += `<section class="card" id="compartirJ"><h2>Compartir en WhatsApp</h2><div class="share">
       <button class="btn" data-act="compartirLista">📸 Lista de jugadores (imagen)</button>
       ${hayEquipos() ? '<button class="btn" data-act="compartirEquipos">👕 Equipos (imagen)</button>' : ''}</div>
       <p class="hint">La imagen va con el link para anotarse.</p></section>`;
-  return h + encuestas(false) + amigos() + tercerTiempo(false) + estadisticas() + sugerir() + '</div>' + pie(false);
+  return h + amigos() + encuestas(false) + estadisticas() + sugerir() + '</div>' + pie(false);
 }
 
 const pie = (admin) => `<footer>${admin ? '<a href="#jugadores">Ver la página de los jugadores</a>' : '<a href="#admin">Soy el organizador</a>'}</footer>`;
@@ -614,7 +645,7 @@ function vAdmin() {
     ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>'
   };
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
-  const cuerpo = { partido: () => avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + sugerenciasAdmin(), ajustes: tAjustes }[S.tab]();
+  const cuerpo = { partido: () => avisoPagos() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + sugerenciasAdmin(), ajustes: tAjustes }[S.tab]();
   return cabecera() + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
@@ -932,7 +963,7 @@ function tPartido() {
     <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
     <p class="hint">Viene con el jueves que sigue, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
     (D.reciente && p.estado === 'cancelado' ? estadoCard() + (p.comida_sigue === true ? tercerTiempo(true) : '') : '') +
-    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${resultadoCard()}${lista(true)}${pagar(true)}${tercerTiempo(true)}${equipos(false)}` : '');
+    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${equipos(false)}` : '');
   const cancel = p.estado === 'cancelado';
   return `${estadoCard()}<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿No se juega el jueves? Cambialo acá y avisá por WhatsApp.</p>
       <form id="fDiaHora"><div class="grid2"><label>Día<input type="date" name="fecha" data-keep id="dFecha" value="${esc(p.fecha)}" required></label>
@@ -946,7 +977,7 @@ function tPartido() {
       <button class="btn" data-act="compartirEstado">📣 Compartir estado (imagen)</button>
       <button class="btn ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar link</button></div></section>
     ${cancel ? '<p class="empty">Este partido está suspendido. Los jugadores lo ven así en el link.</p>' : ''}
-    ${lista(true)}${pagar(true)}${equipos(true)}${resultadoCard()}${tercerTiempo(true)}${lugar(true)}
+    ${lista(true)}${tercerTiempo(true)}${pagar(true)}${equipos(true)}${resultadoCard()}${lugar(true)}
     <section class="card"><details id="dEditar"><summary>Editar partido</summary>
       <form id="fEditar" style="margin-top:10px"><div class="grid2">
         <label>Cupo<input type="number" name="cupo" data-keep id="eCupo" min="2" max="30" value="${p.cupo}" required></label>
@@ -979,6 +1010,8 @@ function tAjustes() {
     <form id="fRenombrar"><label>Jugador<select name="jugador">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select></label>
     <label>Nombre correcto<input name="nombre" id="renAj" data-keep maxlength="30" required list="jl3"></label><datalist id="jl3">${conNombre.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
     <button class="btn full" type="submit">Guardar nombre</button></form></section>
+    <section class="card"><h2>Borrar nombres</h2><p class="hint" style="margin:0 0 10px">Para nombres inventados o repetidos. Se borra el nombre con sus partidos, estadísticas y gastos. Si es la misma persona con otro nombre, mejor usá "Corregir nombres" para unirlos.</p>
+    <form id="fBorrarNom" class="row"><select name="jugador" aria-label="Nombre a borrar">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn warn" type="submit">Borrar</button></form></section>
     <section class="card"><h2>Cambio de celular</h2><p class="hint" style="margin:0 0 10px">Cada nombre queda atado al celular con el que respondió. Si alguien cambió de celular o borró el navegador, liberalo acá.</p>
     <form id="fLiberar" class="row"><select name="jugador" aria-label="Jugador">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn" type="submit">Liberar</button></form></section>
     <div class="share">${API.demo ? '<button class="btn ghost" data-act="reiniciar">Reiniciar datos de ejemplo</button>' : ''}<button class="btn ghost" data-act="salir">Cerrar sesión</button></div>`;
@@ -1127,11 +1160,20 @@ document.addEventListener('click', (e) => {
     case 'tab': S.tab = b.dataset.t; render(); scrollTo(0, 0); break;
     case 'reintentar': S.error = null; render(); recargar(); break;
     case 'copiar': try { navigator.clipboard.writeText(b.dataset.txt).then(() => toast('Copiado'), () => toast(b.dataset.txt)); } catch (err) { toast(b.dataset.txt); } break;
-    case 'responder': { let r; hacer(async () => { r = await responderYo(yo.nombre, b.dataset.r); }, () => textoEstado[r && r.estado] || 'Listo'); break; }
+    case 'responder': {
+      let r; const tt = b.dataset.r === 'voy' && !!(document.getElementById('ttVoy') || {}).checked;
+      hacer(async () => { r = await responderYo(yo.nombre, b.dataset.r); if (tt && r && (r.estado === 'anotado' || r.estado === 'suplente')) await sumarmeComida(yo.nombre); const c = document.getElementById('ttVoy'); if (c) delete c.dataset.dirty; },
+        () => (textoEstado[r && r.estado] || 'Listo') + (tt && r && (r.estado === 'anotado' || r.estado === 'suplente') ? ' · 🍖🍺 Y te quedás al tercer tiempo' : ''));
+      break;
+    }
     case 'bajarme':
       if (S.confirmar !== 'bajarme') { S.confirmar = 'bajarme'; render(); }
       else { S.confirmar = null; let r; hacer(async () => { r = await responderYo(yo.nombre, 'no_voy'); }, () => textoEstado[r && r.estado] || 'Listo'); }
       break;
+    case 'verLista': S.listaVer = !S.listaVer; render(); if (!S.listaVer) { const l = document.getElementById('lista'); if (l) l.scrollIntoView({ block: 'nearest' }); } break;
+    case 'avisoPago': { const si = b.dataset.s === '1'; hacer(async () => { const r = getYo(); await API.avisarPago(r.nombre, r.clave || claveDe(r.nombre), si); }, si ? 'Listo, le avisamos al organizador' : 'Aviso quitado'); break; }
+    case 'irLista': { const l = document.getElementById('lista'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
+    case 'borrarCel': if (confirm('¿Borrar los datos de este celular? Se borra su nombre, a quién pertenece y desde dónde se anotó. Ese celular va a poder anotarse de nuevo.')) hacer(() => API.admin.borrarCelular(b.dataset.disp), () => { S.editCel = null; return 'Datos del celular borrados'; }); break;
     case 'noSoy': olvidarYo(); S.amigoForm = false; render(); break;
     case 'amigoForm': S.amigoForm = !S.amigoForm; render(); if (S.amigoForm) { const el = document.getElementById('amNom'); if (el) el.focus(); } break;
     case 'como': hacer(async () => { const r = await API.comer(yo.nombre, true, yo.clave); setYo(yo.nombre, r && r.clave); await registrar(yo.nombre, 'come'); }, 'Te sumaste al tercer tiempo'); break;
@@ -1212,6 +1254,13 @@ document.addEventListener('submit', (e) => {
     hacer(async () => { await API.admin.nombreCelular(f.dataset.disp, etq, j ? j.id : null); S.editCel = null; limpiar(); }, j ? 'Celular asignado a ' + j.nombre : 'Celular guardado');
     return;
   }
+  if (f.id === 'fBorrarNom') {
+    const jid = Number(f.elements.jugador.value), n = nombre(jid);
+    const st = (D.stats || []).find((s) => (s.id ?? s.jugador_id) === jid), jugo = st ? +st.jugados || 0 : 0;
+    if (!confirm(`¿Borrar a ${n}? ${jugo ? 'Tiene ' + jugo + (jugo === 1 ? ' partido jugado' : ' partidos jugados') + ' y se borran sus estadísticas. ' : ''}No se puede deshacer.`)) return;
+    hacer(() => API.admin.borrarJugador(jid), n + ' borrado');
+    return;
+  }
   if (f.classList.contains('renform') || f.id === 'fRenombrar') {
     const jid = Number(f.dataset.jid || (f.elements.jugador && f.elements.jugador.value)), n = (f.elements.nombre.value || '').trim();
     const antes = nombre(jid);
@@ -1224,7 +1273,9 @@ document.addEventListener('submit', (e) => {
   if (f.id === 'fResp') {
     const n = v('nombre'), r = (e.submitter && e.submitter.value) || S.ultimaRespuesta || 'voy';
     if (!n) { toast('Escribí tu nombre'); return; }
-    let res; hacer(async () => { res = await responderYo(n, r); limpiar(); }, () => textoEstado[res && res.estado] || 'Listo');
+    const tt = r === 'voy' && !!(f.elements.tercer && f.elements.tercer.checked);
+    let res; hacer(async () => { res = await responderYo(n, r); if (tt && res && (res.estado === 'anotado' || res.estado === 'suplente')) await sumarmeComida(n); limpiar(); },
+      () => (textoEstado[res && res.estado] || 'Listo') + (tt && res && (res.estado === 'anotado' || res.estado === 'suplente') ? ' · 🍖🍺 Y te quedás al tercer tiempo' : ''));
   } else if (f.id === 'fGasto') {
     const pag = v('pagador'), monto = Math.round(+v('monto')), det = v('detalle');
     if (!pag) { toast('Escribí quién puso la plata'); return; }
@@ -1241,7 +1292,7 @@ document.addEventListener('submit', (e) => {
   } else if (f.id === 'fSug') {
     const t = v('texto');
     if (t.length < 3) { toast('Escribí tu sugerencia'); return; }
-    hacer(async () => { await API.sugerir(t, v('nombre'), miDispositivo()); limpiar(); f.elements.texto.value = ''; }, '¡Gracias! Le llegó al organizador.');
+    hacer(async () => { await API.sugerir(t, v('nombre'), miDispositivo(), await miEquipo()); limpiar(); f.elements.texto.value = ''; }, '¡Gracias! Le llegó al organizador.');
   } else if (f.id === 'fComida') {
     const n = v('nombre'); if (!n) { toast('Escribí tu nombre'); return; }
     hacer(async () => { const r = await API.comer(n, true, claveDe(n)); setYo(n, r && r.clave); await registrar(n, 'come'); limpiar(); }, n + ' se suma al tercer tiempo');

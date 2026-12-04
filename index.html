@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol de los jueves</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026120117">
+<link rel="manifest" href="manifest.webmanifest?v=2026120121">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -117,6 +117,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 .cuenta.nuevo b{color:#fff;background:#e86214;border-radius:99px;padding:0 8px}
 .aviso-sug{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0 0 14px;padding:14px 16px;border:0;border-radius:18px;font-weight:800;font-size:16px;color:#fff;background:linear-gradient(135deg,#03bfb5,#018076);box-shadow:0 6px 18px rgb(1 128 118/.3);cursor:pointer;text-align:left}
 .wcuenta{justify-self:start;margin-top:2px;padding:3px 10px;border-radius:99px;background:rgb(255 255 255/.22);font-size:13px;font-weight:800;white-space:nowrap}
+.tt-check{display:flex;align-items:center;gap:10px;margin:10px 0;padding:12px 14px;border-radius:14px;background:rgb(3 191 181/.12);font-weight:700;font-size:15px;cursor:pointer}.tt-check input{width:22px;height:22px;flex:none;accent-color:#018076}
+.tt-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:var(--fill);font-weight:700;font-size:15px}.tt-fila span{flex:1;min-width:0}.tt-fila .btn{flex:none;width:auto}.tt-fila.si{background:linear-gradient(135deg,#03bfb5,#018076);color:#fff}.tt-fila.si .btn{color:#fff;box-shadow:inset 0 0 0 1px rgb(255 255 255/.6);background:transparent}
+.lresumen{display:flex;align-items:center;gap:16px;margin:0 0 14px;padding:14px 16px;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
+.lr-n{display:flex;align-items:baseline;flex:none;color:var(--tint)}.lr-n b{font-size:46px;font-weight:900;line-height:1;letter-spacing:-.03em}.lr-n span{font-size:20px;font-weight:700;opacity:.7}
+.lr-t{display:grid;gap:2px;min-width:0}.lr-t b{font-size:18px;font-weight:800}.lr-t span{font-size:14px;color:var(--mut)}.lr-t .lr-yo{color:#018076;font-weight:700}
+.ok-btn{background:linear-gradient(135deg,#03bfb5,#018076)!important;color:#fff!important}
+.paybox.avisado{background:linear-gradient(135deg,#fff1d6,#fff7e0);color:#4a2a00}
+.tag.aviso{background:#fff1d6;color:#8a4b00}
+.aviso-pago{background:linear-gradient(135deg,#ffb27a,#f28c28);color:#3a1d00;font-size:15px}
+.link.peligro{color:#c0392b;margin-top:8px}
 @media(max-width:360px){.wleft{flex-wrap:wrap;gap:12px}.wfecha{border-left:0;padding-left:0;display:flex;flex-wrap:wrap;gap:4px 8px;width:100%}}
 .plata{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:8px;font-size:15px;opacity:.95}
 .plata b{font-weight:700}
@@ -287,8 +297,8 @@ td.gan{color:var(--tint);font-weight:600}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026120117"></script>
-<script src="api.js?v=2026120117"></script>
-<script src="app.js?v=2026120117"></script>
+<script src="config.js?v=2026120121"></script>
+<script src="api.js?v=2026120121"></script>
+<script src="app.js?v=2026120121"></script>
 </body>
 </html>

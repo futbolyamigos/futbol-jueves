@@ -43,7 +43,8 @@
         const celulares = await sb.from('celulares').select('dispositivo,etiqueta,jugador_id').then((r) => r.data || [], () => []);
         if (partido) {
           [inscripciones, comida, registros, gastos] = await Promise.all([
-            q(sb.from('inscripciones').select('jugador_id,estado,pago,creado,invitado_por').eq('partido_id', partido.id).order('creado').order('jugador_id')),
+            q(sb.from('inscripciones').select('jugador_id,estado,pago,creado,invitado_por,aviso_pago').eq('partido_id', partido.id).order('creado').order('jugador_id'))
+              .catch(() => q(sb.from('inscripciones').select('jugador_id,estado,pago,creado,invitado_por').eq('partido_id', partido.id).order('creado').order('jugador_id'))),
             q(sb.from('comida').select('jugador_id,invitado_por,creado').eq('partido_id', partido.id).order('creado')),
             // Solo el organizador recibe estos datos (las reglas de la base se los ocultan a los demás)
             sb.from('registros').select('jugador_id,dispositivo,equipo,accion,creado').eq('partido_id', partido.id).order('creado').then((r) => r.data || [], () => []),
@@ -57,7 +58,7 @@
         const [votos, mis, sugerencias] = await Promise.all([
           encuestas.length ? sb.from('votos').select('encuesta_id,jugador_id,opcion,creado').in('encuesta_id', encuestas.map((e) => e.id)).order('creado').then((r) => r.data || [], () => []) : [],
           sb.rpc('mis_encuestas', { p_dispositivo: disp }).then((r) => r.data || { votos: {}, creadas: [] }, () => ({ votos: {}, creadas: [] })),
-          sb.from('sugerencias').select('id,texto,nombre,leida,creado').order('creado', { ascending: false }).limit(100).then((r) => r.data || [], () => [])
+          sb.rpc('sugerencias_admin').then((r) => (r.error ? sb.from('sugerencias').select('id,texto,nombre,leida,creado').order('creado', { ascending: false }).limit(100).then((x) => x.data || [], () => []) : r.data || []), () => [])
         ]);
         return { config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias };
       },
@@ -65,6 +66,7 @@
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
       amigo: (nombre, clave, amigoId, accion) => q(sb.rpc('gestionar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigoId, p_accion: accion })),
       comer: (nombre, si, clave) => q(sb.rpc('comer', { p_nombre: nombre, p_si: si, p_clave: clave || null })),
+      avisarPago: (nombre, clave, si) => q(sb.rpc('avisar_pago', { p_nombre: nombre, p_clave: clave || null, p_si: si })),
       sumarAComida: (nombre) => q(sb.rpc('sumar_a_comida', { p_nombre: nombre })),
       agregarGasto: (pagador, monto, detalle, disp) => q(sb.rpc('agregar_gasto', { p_pagador: pagador, p_monto: monto, p_detalle: detalle || '', p_dispositivo: disp })),
       borrarGasto: (id, disp) => q(sb.rpc('borrar_gasto', { p_gasto: id, p_dispositivo: disp })),
@@ -73,7 +75,7 @@
       quitarVoto: (e, disp) => q(sb.rpc('quitar_voto', { p_encuesta: e, p_dispositivo: disp })),
       cerrarEncuesta: (e, c, disp) => q(sb.rpc('cerrar_encuesta', { p_encuesta: e, p_cerrada: c, p_dispositivo: disp || '' })),
       borrarEncuesta: (e, disp) => q(sb.rpc('borrar_encuesta', { p_encuesta: e, p_dispositivo: disp || '' })),
-      sugerir: (texto, nombre, disp) => q(sb.rpc('enviar_sugerencia', { p_texto: texto, p_nombre: nombre || '', p_dispositivo: disp })),
+      sugerir: (texto, nombre, disp, equipo) => q(sb.rpc('enviar_sugerencia', { p_texto: texto, p_nombre: nombre || '', p_dispositivo: disp, p_equipo: equipo || '' })),
       quienSoy: (disp) => sb.rpc('quien_soy', { p_dispositivo: disp }).then((r) => r.data || null, () => null),
       registrar: (nombre, accion, disp, equipo) => sb.rpc('registrar', { p_nombre: nombre, p_accion: accion, p_dispositivo: disp, p_equipo: equipo }).then(() => {}, () => {}),
       async sesion() {
@@ -109,6 +111,8 @@
         estado: (p, e) => q(sb.rpc('estado_juego', { p_partido: p, p_estado: e })),
         tercerSigue: (p, s) => q(sb.rpc('tercer_tiempo_sigue', { p_partido: p, p_sigue: s })),
         sugLeida: (id, l) => q(sb.from('sugerencias').update({ leida: l }).eq('id', id)),
+        borrarCelular: (d) => q(sb.rpc('borrar_celular', { p_dispositivo: d })),
+        borrarJugador: (j) => q(sb.rpc('borrar_jugador', { p_jugador: j })),
         sugBorrar: (id) => q(sb.from('sugerencias').delete().eq('id', id)),
         cambiar: (p, j) => q(sb.rpc('cambiar_de_equipo', { p_partido: p, p_jugador: j })),
         comida: (p, nombre, j, si) => q(sb.rpc('comida_admin', { p_partido: p, p_nombre: nombre || null, p_jugador: j || null, p_si: si })),
@@ -283,7 +287,11 @@
               encuestas: E.map(({ dispositivo, ...e }) => e),
               votos: DB.votos.filter((v) => ids.includes(v.encuesta_id)).map(({ dispositivo, ...v }) => v),
               mis: { votos: mv, creadas: DB.encuestas.filter((e) => e.dispositivo === disp).map((e) => e.id) },
-              sugerencias: logueado ? [...DB.sugerencias].sort((x, y) => y.id - x.id).map(({ dispositivo, ...s }) => s) : []
+              sugerencias: logueado ? [...DB.sugerencias].sort((x, y) => y.id - x.id).map(({ dispositivo, ...s }) => {
+                const c = DB.celulares[dispositivo] || {}, regs = (DB.registros || []).filter((r) => r.dispositivo === dispositivo && r.accion !== 'amigo');
+                const nn = [...new Set(regs.map((r) => (DB.jugadores.find((j) => j.id === r.jugador_id) || {}).nombre).filter(Boolean))];
+                return { ...s, cel_disp: dispositivo || '', cel_etiqueta: c.etiqueta || null, cel_dueno: c.jugador_id ? (DB.jugadores.find((j) => j.id === c.jugador_id) || {}).nombre : null, cel_nombres: nn.join(', ') || null };
+              }) : []
             };
           })()
         });
@@ -361,9 +369,9 @@
         const e = DB.encuestas.find((x) => x.id === eid); if (!e || !(logueado || (disp && e.dispositivo === disp))) throw new Error('Solo quien la creó o el organizador');
         DB.encuestas = DB.encuestas.filter((x) => x.id !== eid); DB.votos = DB.votos.filter((v) => v.encuesta_id !== eid);
       }),
-      sugerir: (texto, nombre, disp) => run(() => {
+      sugerir: (texto, nombre, disp, equipo) => run(() => {
         const t = String(texto || '').trim(); if (t.length < 3) throw new Error('Escribí tu sugerencia');
-        DB.sugerencias.push({ id: ++DB.seq, texto: t.slice(0, 500), nombre: String(nombre || '').trim().slice(0, 40), dispositivo: disp, leida: false, creado: new Date().toISOString() });
+        DB.sugerencias.push({ id: ++DB.seq, texto: t.slice(0, 500), nombre: String(nombre || '').trim().slice(0, 40), dispositivo: disp, equipo: String(equipo || '').slice(0, 80), leida: false, creado: new Date().toISOString() });
       }),
       agregarGasto: (pagador, monto, detalle, disp) => run(() => {
         const pid = partidoComida(), m = Math.round(+monto);
@@ -376,6 +384,13 @@
         const g = DB.gastos.find((x) => x.id === id);
         if (!g || !(logueado || (disp && g.dispositivo === disp))) throw new Error('Solo quien cargó ese gasto o el organizador lo puede borrar.');
         DB.gastos = DB.gastos.filter((x) => x.id !== id);
+      }),
+      avisarPago: (nombre, clave, si) => run(() => {
+        const j = (DB.jugadores.find((x) => x.nombre.toLowerCase() === String(nombre).trim().toLowerCase()) || {}).id;
+        const P = DB.partidos.filter((p) => p.estado !== 'cancelado' && (p.estado === 'abierto' || window.reciente(p))).sort((x, y) => y.id - x.id)[0];
+        const i = P && j && DB.ins.find((x) => x.partido_id === P.id && x.jugador_id === j);
+        if (!i || i.estado !== 'anotado' || i.pago) throw new Error('No estás anotado o ya figura como pagado');
+        i.aviso_pago = si;
       }),
       comer: (nombre, si, clave) => run(() => {
         const pid = partidoComida(), yo = identificar(nombre, clave);
@@ -423,6 +438,15 @@
         borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
         estado: (pid, e) => adm(() => { const p = part(pid); p.comida_sigue = null; if (e === 'suspendido') p.estado = 'cancelado'; else { p.estado = 'abierto'; p.juego = e; } }),
         sugLeida: (id, l) => adm(() => { const s = DB.sugerencias.find((x) => x.id === id); if (s) s.leida = l; }),
+        borrarCelular: (d) => adm(() => { delete DB.celulares[d]; DB.registros = (DB.registros || []).filter((r) => r.dispositivo !== d); }),
+        borrarJugador: (j) => adm(() => {
+          if (!DB.jugadores.some((x) => x.id === j)) throw new Error('Ese nombre ya no existe');
+          DB.jugadores = DB.jugadores.filter((x) => x.id !== j); DB.ins = DB.ins.filter((x) => x.jugador_id !== j); DB.bajas = DB.bajas.filter((x) => x.jugador_id !== j);
+          DB.comida = DB.comida.filter((x) => x.jugador_id !== j); DB.gastos = (DB.gastos || []).filter((x) => x.jugador_id !== j); DB.votos = (DB.votos || []).filter((x) => x.jugador_id !== j);
+          DB.registros = (DB.registros || []).filter((x) => x.jugador_id !== j); [DB.ins, DB.comida].forEach((L) => L.forEach((x) => { if (x.invitado_por === j) x.invitado_por = null; }));
+          Object.values(DB.celulares).forEach((c) => { if (c.jugador_id === j) c.jugador_id = null; }); (DB.encuestas || []).forEach((e) => { if (e.creado_por === j) e.creado_por = null; });
+          if (DB.claves) delete DB.claves[j];
+        }),
         sugBorrar: (id) => adm(() => { DB.sugerencias = DB.sugerencias.filter((x) => x.id !== id); }),
         tercerSigue: (pid, s) => adm(() => { const p = part(pid); if (p.estado !== 'cancelado') throw new Error('Primero suspendé el partido'); p.comida_sigue = s; }),
         resultado: (pid, r) => adm(() => { const p = part(pid); if (r && !p.equipos) throw new Error('Primero tienen que estar armados los equipos'); p.resultado = r || null; }),
