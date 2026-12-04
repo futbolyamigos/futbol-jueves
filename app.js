@@ -197,7 +197,7 @@ function cabecera() {
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
     <div class="wfecha"><b>${esc(DIAS[dObj(p.fecha).getDay()][0].toUpperCase() + DIAS[dObj(p.fecha).getDay()].slice(1))}</b><span>${dObj(p.fecha).getDate()} de ${MESES[dObj(p.fecha).getMonth()]}</span><span>${esc(hs(p.hora))}</span></div></div>
-    <div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${ej === 'suspendido' ? (D.esActual || D.reciente ? `<div class="wtercer t-${tercerSusp()}">${TERCER_TXT[tercerSusp()]}</div>` : '') : ej === 'jugado' ? '' : climaWidget()}
+    <div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${ej === 'suspendido' ? (D.esActual || D.reciente ? `<div class="wtercer t-${tercerSusp()}"><span>${TERCER_TXT[tercerSusp()]}</span></div>` : '') : ej === 'jugado' ? '' : climaWidget()}
   </section></div>`;
 }
 
@@ -684,7 +684,12 @@ async function imagenEstado() {
   // Anotados
   const linea = ej === 'suspendido' ? ({ sigue: '🍖🍺 El tercer tiempo sigue en pie.', no: 'Sin tercer tiempo. Atentos al grupo.', confirmar: 'Tercer tiempo a confirmar. Atentos al grupo.' }[tercerSusp()] || 'Atentos al grupo por si lo pasamos a otro día.') : 'Vamos ' + tit.length + ' de ' + p.cupo + (p.cupo - tit.length > 0 ? ' · faltan ' + (p.cupo - tit.length) : ' · cupo completo');
   let tl = 46; do { g.font = '700 ' + tl + 'px ' + F; tl -= 2; } while (tl > 26 && g.measureText(linea).width > W - 160);
-  g.globalAlpha = 0.95; g.fillText(cortar(g, linea, W - 160), 80, 830);
+  if (ej === 'suspendido' && tercerSusp() === 'sigue') {
+    g.font = '800 ' + (tl + 2) + 'px ' + F; const wl = Math.min(g.measureText(linea).width, W - 220);
+    rrect(g, 80, 830 - tl - 14, wl + 60, tl + 44, 24);
+    const gt = g.createLinearGradient(80, 0, 140 + wl, 0); gt.addColorStop(0, '#03bfb5'); gt.addColorStop(1, '#018076');
+    g.fillStyle = gt; g.fill(); g.fillStyle = '#ffffff'; g.fillText(cortar(g, linea, W - 220), 110, 830);
+  } else { g.globalAlpha = 0.95; g.fillText(cortar(g, linea, W - 160), 80, 830); }
   g.globalAlpha = 1;
   // Link
   rrect(g, 80, 880, W - 160, 130, 30); g.fillStyle = ej === 'consultando' ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.16)'; g.fill();

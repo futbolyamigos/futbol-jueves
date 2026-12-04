@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol de los jueves</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026120117">
+<link rel="manifest" href="manifest.webmanifest?v=2026120114">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,7 +33,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:
   radial-gradient(60vmax 40vmax at 50% 108%,rgb(3 191 181/.16),transparent 62%),
   linear-gradient(180deg,var(--bg1),var(--bg2))}
 h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro",Inter,system-ui,sans-serif;font-optical-sizing:auto;font-variation-settings:"opsz" 32;margin:0;line-height:1.1;text-wrap:balance;letter-spacing:-.022em}
-button,input,select,textarea{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid rgb(1 128 118/.55);outline-offset:2px}
 .demo{margin:0;padding:8px 16px;text-align:center;font-size:13px;color:var(--mut)}
 .nav{padding:max(16px,env(safe-area-inset-top)) max(5vw,16px) 6px}
@@ -92,31 +92,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tt-susp{margin-top:12px;padding:12px;border-radius:16px;background:var(--fill)}.tt-susp.pide{box-shadow:inset 0 0 0 2px #e86214}
 .tt-aviso{margin:0 0 12px;padding:10px 12px;border-radius:14px;font-weight:600;font-size:14px;background:linear-gradient(135deg,#ffe0c2,#fff1b8);color:#4a2a00}
 .tt-aviso.no{background:linear-gradient(135deg,#ffd6d1,#ffe3c9);color:#6b1208}.tt-aviso.si{background:linear-gradient(135deg,#03bfb5,#018076);color:#fff;font-weight:800}
-.widget.con-dos{grid-template-columns:minmax(0,1fr);gap:14px}
-.wdos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;position:relative;z-index:1}
-.wbox{display:grid;align-content:start;gap:6px;padding:12px 14px;border-radius:18px;background:rgb(255 255 255/.16);box-shadow:inset 0 0 0 1px rgb(255 255 255/.28);min-width:0}
-.wbox small{font-size:13px;font-weight:700;opacity:.95;line-height:1.2}
-.wbox b{font-size:24px;font-weight:900;line-height:1.02;letter-spacing:-.01em;min-width:0;overflow-wrap:normal}
-.wb-t.t-sigue{background:linear-gradient(135deg,#03bfb5,#018076);box-shadow:inset 0 1px 0 rgb(255 255 255/.35),0 4px 14px rgb(0 65 70/.35)}
-.wb-t.t-no{background:rgb(90 0 0/.28)}
-.enc{padding:14px 0;border-top:1px solid var(--sep)}.enc:first-of-type{border-top:0;padding-top:4px}
-.enc-q{margin:0;font-weight:800;font-size:18px;line-height:1.25}.enc-meta{margin:2px 0 10px;font-size:13px;color:var(--mut)}
-.opcs{display:grid;gap:8px}
-.opc{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;width:100%;min-height:50px;padding:10px 14px;border:0;border-radius:14px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);text-align:left;cursor:pointer}
-.opc .bar{position:absolute;inset:0 auto 0 0;background:rgb(3 191 181/.2);border-radius:14px 0 0 14px;transition:width .4s}
-.opc>*:not(.bar){position:relative}.opc .ot{font-weight:700;min-width:0;overflow-wrap:anywhere}.opc .oc{font-weight:700;font-size:14px;color:var(--tint);white-space:nowrap}
-.opc .ov{grid-column:1/-1;font-size:12.5px;color:var(--mut);line-height:1.3}
-.opc.mia{box-shadow:inset 0 0 0 2px #03bfb5}.opc.mia .bar{background:rgb(3 191 181/.32)}
-.opc.gana .ot::after{content:" 🏆"}.opc:disabled{cursor:default;opacity:1}
-.enc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.enc-acts .btn{flex:0 1 auto}
-.enc.cerrada .enc-q{opacity:.85}
-.enc-nom{margin:0 0 6px}.enc-nueva{margin-top:6px;border-top:1px solid var(--sep);padding-top:4px}.enc-op input{min-height:44px}
-.btnpill{border:0;cursor:pointer;font-weight:600}
-.sugs li{align-items:flex-start;flex-wrap:wrap}.sugs .sg{flex:1 1 200px;min-width:0}.sugs .sg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.sugs .sg small{color:var(--mut)}
-.sugs li.nueva .sg p{font-weight:700}.sugs li.nueva{box-shadow:inset 3px 0 0 #03bfb5;padding-left:10px}
-.cuenta.nuevo b{color:#fff;background:#e86214;border-radius:99px;padding:0 8px}
-.aviso-sug{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0 0 14px;padding:14px 16px;border:0;border-radius:18px;font-weight:800;font-size:16px;color:#fff;background:linear-gradient(135deg,#03bfb5,#018076);box-shadow:0 6px 18px rgb(1 128 118/.3);cursor:pointer;text-align:left}
-.wcuenta{justify-self:start;margin-top:2px;padding:3px 10px;border-radius:99px;background:rgb(255 255 255/.22);font-size:13px;font-weight:800;white-space:nowrap}
 @media(max-width:360px){.wleft{flex-wrap:wrap;gap:12px}.wfecha{border-left:0;padding-left:0;display:flex;flex-wrap:wrap;gap:4px 8px;width:100%}}
 .plata{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:8px;font-size:15px;opacity:.95}
 .plata b{font-weight:700}
@@ -124,8 +99,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .bar h2{margin:0}
 .row{display:flex;gap:8px}
 .row input,.row select{flex:1}
-input:not([type=checkbox]),select,textarea{display:block;width:100%;font-size:17px;min-height:48px;padding:10px 14px;border:0;border-radius:14px;background:var(--fill);box-shadow:inset 0 1px 2px rgb(0 0 0/.06),inset 0 0 0 1px var(--sep)}
-input::placeholder,textarea::placeholder{color:var(--mut)}textarea{resize:vertical;line-height:1.4;min-height:96px}
+input:not([type=checkbox]),select{display:block;width:100%;font-size:17px;min-height:48px;padding:10px 14px;border:0;border-radius:14px;background:var(--fill);box-shadow:inset 0 1px 2px rgb(0 0 0/.06),inset 0 0 0 1px var(--sep)}
+input::placeholder{color:var(--mut)}
 label{display:block;font-weight:600;font-size:13px;color:var(--mut);margin-bottom:12px}
 label input,label select{margin-top:6px;font-weight:400;color:var(--ink)}
 /* Interruptor */
@@ -287,8 +262,8 @@ td.gan{color:var(--tint);font-weight:600}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026120117"></script>
-<script src="api.js?v=2026120117"></script>
-<script src="app.js?v=2026120117"></script>
+<script src="config.js?v=2026120114"></script>
+<script src="api.js?v=2026120114"></script>
+<script src="app.js?v=2026120114"></script>
 </body>
 </html>
