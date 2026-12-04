@@ -127,10 +127,26 @@ function climaDemo(f) {
   } });
   return CLIMA_DEMO;
 }
-function climaClave() { const p = D.partido; if (!p) return ''; const [la, lo] = coordsCancha(); return p.fecha + '|' + p.hora + '|' + la.toFixed(2) + ',' + lo.toFixed(2); }
+function climaObjetivo() {
+  const p = D && D.partido;
+  if (p && D.esActual && p.estado !== 'cancelado' && !window.terminado(p)) return { fecha: p.fecha, hora: p.hora, prox: false };
+  const hora = (D && D.config && D.config.hora) || '21:00';
+  const dia = p ? new Date(p.fecha + 'T12:00:00Z').getUTCDay() : 4;
+  let f = window.hoyAR();
+  for (let k = 0; k < 8; k++) {
+    const d = sumaDia(window.hoyAR(), k);
+    if (new Date(d + 'T12:00:00Z').getUTCDay() !== dia) continue;
+    if (k === 0 && window.terminado({ fecha: d, hora })) continue;
+    if (p && d <= p.fecha && window.terminado(p)) continue;
+    f = d; break;
+  }
+  return { fecha: f, hora, prox: true };
+}
+const climaTitulo = () => { const o = climaObjetivo(); return o.prox ? `Clima para el próximo ${DIAS[new Date(o.fecha + 'T12:00:00Z').getUTCDay()]}` : 'Clima a la hora del partido'; };
+function climaClave() { const p = climaObjetivo(); if (!p) return ''; const [la, lo] = coordsCancha(); return p.fecha + '|' + p.hora + '|' + la.toFixed(2) + ',' + lo.toFixed(2); }
 function pedirClima() {
-  const p = D.partido;
-  if (!p || !D.esActual || p.estado === 'cancelado' || window.terminado(p)) return;
+  if (!D) return;
+  const p = climaObjetivo();
   const k = climaClave(), C = S.clima;
   if (C && C.k === k && (C.cargando || Date.now() - C.t < 30 * 60e3)) return;
   const dias = Math.round((new Date(p.fecha + 'T12:00:00Z') - new Date(window.hoyAR() + 'T12:00:00Z')) / 864e5);
@@ -149,36 +165,37 @@ function climaHora(f, h) {
   const [emo, cielo] = CIELO(H.weather_code[i], H.is_day ? H.is_day[i] : (h >= 7 && h < 20));
   return { h, emo, cielo, t: Math.round(H.temperature_2m[i]), st: Math.round(H.apparent_temperature[i]), ll: Math.round(H.precipitation_probability[i] || 0), v: Math.round(H.wind_speed_10m[i] || 0) };
 }
-function climaPartido() { const p = D.partido; if (!p) return null; const { f, h } = horaPartido(p); return climaHora(f, h); }
+function climaPartido() { const { f, h } = horaPartido(climaObjetivo()); return climaHora(f, h); }
 const climaLinea = (c) => `${c.t}° · 💧 ${c.ll}% de lluvia · ${vientoTxt(c.v)}`;
 function climaWidget() {
   const c = climaPartido(); if (!c) return '';
   const v = vientoTxt(c.v).replace('viento ', '');
-  return `<div class="wclima" aria-label="Clima a las ${esc(hs(D.partido.hora))}: ${esc(c.cielo)}, ${c.t} grados, ${c.ll}% de lluvia, viento ${v}">
+  const o = climaObjetivo(), cuandoC = o.prox ? `Próximo ${DIAS[new Date(o.fecha + 'T12:00:00Z').getUTCDay()]} ${hs(o.hora)}` : `${c.cielo} a las ${hs(o.hora)}`;
+  return `<div class="wclima" aria-label="${esc(cuandoC)}: ${esc(c.cielo)}, ${c.t} grados, ${c.ll}% de lluvia, viento ${v}">
     <span class="ce" aria-hidden="true">${c.emo}</span><span class="ct">${c.t}°</span>
-    <div class="cd"><b>${esc(c.cielo)} a las ${esc(hs(D.partido.hora))}</b>
+    <div class="cd"><b>${esc(o.prox ? cuandoC + ' · ' + c.cielo : cuandoC)}</b>
       <div class="cchips"><span>💧 Lluvia ${c.ll}%</span><span>💨 Viento ${esc(v)}</span></div></div></div>`;
 }
 function climaHoras() {
-  const p = D.partido, { f, h } = horaPartido(p), horas = [];
+  const p = climaObjetivo(), { f, h } = horaPartido(p), horas = [];
   for (let d = -1; d <= 2; d++) { let hh = h + d, ff = f; if (hh < 0) { hh += 24; ff = sumaDia(f, -1); } if (hh > 23) { hh -= 24; ff = sumaDia(f, 1); } const x = climaHora(ff, hh); if (x) horas.push(x); }
   return `<div class="horas">${horas.map((x) => `<div class="hora${x.h === h ? ' ya' : ''}${x.ll >= 50 ? ' moja' : ''}"><small>${x.h} hs${x.h === h ? ' ⚽' : ''}</small><span aria-hidden="true">${x.emo}</span><b>${x.t}°</b><small>💧 ${x.ll}%</small></div>`).join('')}</div>`;
 }
 function climaPublico() {
-  const p = D.partido; if (!p || p.estado === 'cancelado' || !D.esActual) return '';
+  const p = climaObjetivo();
   const c = climaPartido(); if (!c) return '';
   const lluvia = c.ll >= 50 || /Tormenta/.test(c.cielo);
-  return `<section class="card" id="climaJ"><h2>Clima a la hora del partido</h2>${climaHoras()}
-    <p class="hint" style="margin:10px 0 0">${lluvia ? `☔ Hay ${c.ll}% de chance de ${/Tormenta/.test(c.cielo) ? 'tormenta' : 'lluvia'} a las ${esc(hs(p.hora))}. Si se suspende, lo vas a ver arriba de todo.` : `Se siente como ${c.st}°. ${c.ll < 20 ? 'Pinta bien para jugar.' : 'Hay alguna chance de lluvia, ojo.'}`}</p></section>`;
+  return `<section class="card" id="climaJ"><h2>${esc(climaTitulo())}</h2>${climaHoras()}
+    <p class="hint" style="margin:10px 0 0">${lluvia ? `☔ Hay ${c.ll}% de chance de ${/Tormenta/.test(c.cielo) ? 'tormenta' : 'lluvia'} a las ${esc(hs(p.hora))}. ${p.prox ? '' : 'Si se suspende, lo vas a ver arriba de todo.'}` : `Se siente como ${c.st}°. ${c.ll < 20 ? 'Pinta bien para jugar.' : 'Hay alguna chance de lluvia, ojo.'}`}</p></section>`;
 }
 function climaAdmin() {
-  const p = D.partido; if (!p || p.estado === 'cancelado' || !D.esActual) return '';
+  const p = D.partido || {}, o = climaObjetivo();
   const C = S.clima;
   if (C && C.k === climaClave() && C.lejos) return '<p class="hint clima-h">🌤️ El pronóstico del clima aparece cuando falten menos de dos semanas.</p>';
   const c = climaPartido(); if (!c) return '';
   const ej = p.juego || 'se_juega', lluvia = c.ll >= 50 || /Tormenta/.test(c.cielo);
-  return `<div class="clima"><p class="clima-t">Clima a la hora del partido</p>${climaHoras()}
-    ${lluvia ? `<div class="alerta-lluvia"><p>⚠️ Hay ${c.ll}% de chance de ${/Tormenta/.test(c.cielo) ? 'tormenta' : 'lluvia'} a las ${esc(hs(p.hora))}. Este aviso lo ves solo vos.</p>${ej === 'se_juega' ? '<button class="btn" data-act="estadoJuego" data-e="consultando">Pasar a "Consultando a la cancha"</button>' : ''}</div>` : `<p class="hint" style="margin:8px 0 0">Se siente como ${c.st}°. ${c.ll < 20 ? 'Pinta bien para jugar.' : 'Hay alguna chance de lluvia, ojo.'}</p>`}</div>`;
+  return `<div class="clima"><p class="clima-t">${esc(climaTitulo())}</p>${climaHoras()}
+    ${lluvia ? `<div class="alerta-lluvia"><p>⚠️ Hay ${c.ll}% de chance de ${/Tormenta/.test(c.cielo) ? 'tormenta' : 'lluvia'} a las ${esc(hs(o.hora))}. Este aviso lo ves solo vos.</p>${ej === 'se_juega' && !o.prox ? '<button class="btn" data-act="estadoJuego" data-e="consultando">Pasar a "Consultando a la cancha"</button>' : ''}</div>` : `<p class="hint" style="margin:8px 0 0">Se siente como ${c.st}°. ${c.ll < 20 ? 'Pinta bien para jugar.' : 'Hay alguna chance de lluvia, ojo.'}</p>`}</div>`;
 }
 
 /* ---------- Encuestas ---------- */
@@ -278,8 +295,8 @@ function cabecera() {
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
     <div class="wfecha"><b>${esc(DIAS[dObj(p.fecha).getDay()][0].toUpperCase() + DIAS[dObj(p.fecha).getDay()].slice(1))}</b><span>${dObj(p.fecha).getDate()} de ${MESES[dObj(p.fecha).getMonth()]}</span><span>${esc(hs(p.hora))}</span></div></div>
-    ${dos ? `<div class="wdos"><div class="wbox wb-p"><small>⚽ Partido</small><b>SUSPENDIDO</b></div><div class="wbox wb-t t-${ts}"><small>🍖🍺 Tercer tiempo</small><b>${TERCER_CORTO[ts]}</b>${ts === 'sigue' ? `<span class="wcuenta">${(D.comida || []).length === 1 ? '1 anotado' : (D.comida || []).length + ' anotados'}</span>` : ''}</div></div>`
-      : `<div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${ej === 'suspendido' || ej === 'jugado' ? '' : climaWidget()}`}
+    ${dos ? `<div class="wdos"><div class="wbox wb-p"><small>⚽ Partido</small><b>SUSPENDIDO</b></div><div class="wbox wb-t t-${ts}"><small>🍖🍺 Tercer tiempo</small><b>${TERCER_CORTO[ts]}</b>${ts === 'sigue' ? `<span class="wcuenta">${(D.comida || []).length === 1 ? '1 anotado' : (D.comida || []).length + ' anotados'}</span>` : ''}</div></div>${climaWidget()}`
+      : `<div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${climaWidget()}`}
   </section></div>`;
 }
 
@@ -533,6 +550,28 @@ function estadisticas() {
     </tbody></table><p class="hint sm-only">J jugó · G ganó · P perdió · % presencia</p></section>`;
 }
 
+/* ---------- Editar y reiniciar estadísticas (solo el organizador) ---------- */
+function statsAdmin() {
+  const J = [...D.jugadores].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
+  if (!J.length) return '';
+  const sel = J.some((j) => j.id === S.statJ) ? S.statJ : J[0].id;
+  const s = (D.stats || []).find((x) => x.id === sel) || {};
+  const val = (k) => +(s[k] || 0), aj = +(s.aj_jugados || 0) || +(s.aj_ganados || 0) || +(s.aj_perdidos || 0);
+  const desde = D.config.stats_desde;
+  return `<section class="card" id="statsAdm"><h2>✏️ Editar estadísticas</h2>
+    <p class="hint" style="margin:0 0 10px">Corregí lo que cuenta la app, por ejemplo partidos que se jugaron antes de usarla.</p>
+    <form id="fStat"><label>Jugador<select id="statSel" name="jugador">${J.map((j) => `<option value="${j.id}" ${j.id === sel ? 'selected' : ''}>${esc(j.nombre)}</option>`).join('')}</select></label>
+      <div class="grid3"><label>Jugó<input type="number" name="j" min="0" max="999" inputmode="numeric" value="${val('jugados')}" required></label>
+      <label>Ganó<input type="number" name="g" min="0" max="999" inputmode="numeric" value="${val('ganados')}" required></label>
+      <label>Perdió<input type="number" name="p" min="0" max="999" inputmode="numeric" value="${val('perdidos')}" required></label></div>
+      ${aj ? `<p class="hint" style="margin:6px 0 0">Tiene cambios a mano. <button type="button" class="link" data-act="statSinAjuste" data-id="${sel}">Volver a lo que cuenta la app</button></p>` : ''}
+      <button class="btn full" type="submit" style="margin-top:10px">Guardar</button></form>
+    <div class="sep"></div>
+    <h3 class="sub">🔄 Reiniciar</h3>
+    <p class="hint" style="margin:0 0 10px">${desde ? `Ahora cuentan los partidos desde el <b>${esc(fechaLarga(desde).toLowerCase())}</b>.` : 'Ahora cuentan todos los partidos.'} Reiniciar pone todo en cero y cuenta desde hoy. No se borra nada: podés deshacerlo.</p>
+    <div class="share"><button class="btn warn" data-act="reiniciarStats">Reiniciar estadísticas</button>${desde ? '<button class="btn ghost" data-act="statsTodo">Volver a contar todos los partidos</button>' : ''}</div></section>`;
+}
+
 /* ---------- Vista de los jugadores ---------- */
 async function sumarmeComida(n) {
   try { const r = await API.comer(n, true, claveDe(n)); setYo(n, (r && r.clave) || claveDe(n)); await registrar(n, 'come'); } catch (e) { toast('Quedaste anotado para jugar, pero no se pudo sumar al tercer tiempo: ' + e.message); }
@@ -644,7 +683,7 @@ function vAdmin() {
     ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>'
   };
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
-  const cuerpo = { partido: () => avisoPagos() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + sugerenciasAdmin(), ajustes: tAjustes }[S.tab]();
+  const cuerpo = { partido: () => avisoPagos() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes }[S.tab]();
   return cabecera() + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
@@ -931,7 +970,7 @@ function estadoCard() {
   const op = pasado
     ? [['se_juega', '✅ Se jugó'], ['suspendido', '❌ No se jugó (suspendido)']]
     : [['se_juega', '✅ Se juega'], ['consultando', '⏳ Consultando a la cancha si se juega'], ['suspendido', '❌ Suspendido']];
-  return `<section class="card" id="estado"><h2>${pasado ? '¿Se jugó?' : '¿Se juega?'}</h2><p class="hint" style="margin:0 0 10px">${pasado ? 'Si al final no se jugó, marcalo acá: no cuenta para las estadísticas.' : 'Lo que elijas aparece en grande en el recuadro de arriba.'}</p>${pasado ? '' : climaAdmin()}
+  return `<section class="card" id="estado"><h2>${pasado ? '¿Se jugó?' : '¿Se juega?'}</h2><p class="hint" style="margin:0 0 10px">${pasado ? 'Si al final no se jugó, marcalo acá: no cuenta para las estadísticas.' : 'Lo que elijas aparece en grande en el recuadro de arriba.'}</p>${climaAdmin()}
     <div class="share">${op.map(([k, l]) => `<button class="btn ${ej === k ? '' : 'ghost'}" data-act="estadoJuego" data-e="${k}" aria-pressed="${ej === k}">${l}</button>`).join('')}</div>
     ${ej === 'suspendido' ? `<div class="tt-susp${tercerSusp() === 'confirmar' ? ' pide' : ''}"><p class="clima-t">¿Y el tercer tiempo?</p>
       <div class="dos"><button class="btn ${tercerSusp() === 'sigue' ? '' : 'ghost'}" data-act="tercerSigue" data-s="1" aria-pressed="${tercerSusp() === 'sigue'}">🍖🍺 Sigue en pie</button>
@@ -1079,7 +1118,7 @@ let tt;
 function toast(m, deshacer) {
   const el = $('#toast');
   el.innerHTML = `<span>${esc(m)}</span>${deshacer ? '<button type="button" id="undo">Deshacer</button>' : ''}`;
-  el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 5000);
+  el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), deshacer ? 10000 : 5000);
   if (deshacer) $('#undo').onclick = () => { el.classList.remove('on'); hacer(deshacer); };
 }
 
@@ -1139,6 +1178,7 @@ async function guardarFoto(id, url) {
     else if (pid) await API.admin.editar(pid, { foto_url: url });
   }, url ? 'Foto guardada' : 'Foto quitada');
 }
+document.addEventListener('change', (e) => { if (e.target.id === 'statSel') { S.statJ = Number(e.target.value); render(); } });
 document.addEventListener('change', async (e) => {
   const inp = e.target; if (!inp.dataset || !inp.dataset.foto || !inp.files || !inp.files[0]) return;
   const id = inp.dataset.foto, hidden = document.getElementById(id), prev = document.getElementById(id + 'Prev');
@@ -1175,6 +1215,13 @@ document.addEventListener('click', (e) => {
     case 'avisoPago': { const si = b.dataset.s === '1'; hacer(async () => { const r = getYo(); await API.avisarPago(r.nombre, r.clave || claveDe(r.nombre), si); }, si ? 'Listo, le avisamos al organizador' : 'Aviso quitado'); break; }
     case 'irLista': { const l = document.getElementById('lista'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'borrarCel': if (confirm('¿Borrar los datos de este celular? Se borra su nombre, a quién pertenece y desde dónde se anotó. Ese celular va a poder anotarse de nuevo.')) hacer(() => API.admin.borrarCelular(b.dataset.disp), () => { S.editCel = null; return 'Datos del celular borrados'; }); break;
+    case 'statSinAjuste': { const j = id, s = (D.stats || []).find((x) => x.id === j) || {}, antes = { j: +(s.aj_jugados || 0), g: +(s.aj_ganados || 0), p: +(s.aj_perdidos || 0) };
+      hacer(() => API.admin.ajustarStats(j, { j: 0, g: 0, p: 0 }), 'Volvió a lo que cuenta la app', () => API.admin.ajustarStats(j, antes)); break; }
+    case 'reiniciarStats': {
+      if (!confirm('¿Reiniciar las estadísticas? Todo queda en cero y se cuenta desde hoy. Lo podés deshacer.')) break;
+      let copia; hacer(async () => { copia = await API.admin.reiniciarStats(); }, 'Estadísticas reiniciadas', () => API.admin.restaurarStats(copia)); break;
+    }
+    case 'statsTodo': { const antes = D.config.stats_desde; hacer(() => API.admin.restaurarStats({ desde: null, ajustes: null }), 'Ahora cuentan todos los partidos', () => API.admin.restaurarStats({ desde: antes, ajustes: null })); break; }
     case 'noSoy': olvidarYo(); S.amigoForm = false; render(); break;
     case 'amigoForm': S.amigoForm = !S.amigoForm; render(); if (S.amigoForm) { const el = document.getElementById('amNom'); if (el) el.focus(); } break;
     case 'como': hacer(async () => { const r = await API.comer(yo.nombre, true, yo.clave); setYo(yo.nombre, r && r.clave); await registrar(yo.nombre, 'come'); }, 'Te sumaste al tercer tiempo'); break;
@@ -1213,15 +1260,15 @@ document.addEventListener('click', (e) => {
     }
     case 'sugLeida': hacer(() => API.admin.sugLeida(+b.dataset.id, b.dataset.l === '1'), b.dataset.l === '1' ? 'Marcada como leída' : 'Marcada como no leída'); break;
     case 'sugBorrar': if (confirm('¿Borrar esta sugerencia?')) hacer(() => API.admin.sugBorrar(+b.dataset.id), 'Sugerencia borrada'); break;
-    case 'tercerSigue': { const s = b.dataset.s === '1'; hacer(() => API.admin.tercerSigue(D.partido.id, s), s ? 'El tercer tiempo sigue en pie' : 'Tercer tiempo suspendido'); break; }
+    case 'tercerSigue': { const s = b.dataset.s === '1', antes = D.partido.comida_sigue; hacer(() => API.admin.tercerSigue(D.partido.id, s), s ? 'El tercer tiempo sigue en pie' : 'Tercer tiempo suspendido', antes == null ? null : () => API.admin.tercerSigue(D.partido.id, antes)); break; }
     case 'compartirEquipos': compartirEquipos(); break;
-    case 'resultado': { const r = b.dataset.r || null; hacer(() => API.admin.resultado(pid, r), r ? (r === 'empate' ? 'Cargado: empate' : 'Cargado: ganó ' + (r === 'a' ? 'Pecheras' : 'Sin pechera')) : 'Resultado borrado'); break; }
+    case 'resultado': { const r = b.dataset.r || null, rAntes = D.partido.resultado || null; hacer(() => API.admin.resultado(pid, r), r ? (r === 'empate' ? 'Cargado: empate' : 'Cargado: ganó ' + (r === 'a' ? 'Pecheras' : 'Sin pechera')) : 'Resultado borrado', rAntes === r ? null : () => API.admin.resultado(pid, rAntes)); break; }
     case 'borrarEquipos':
       if (S.confirmar !== 'equipos') { S.confirmar = 'equipos'; render(); }
       else { S.confirmar = null; hacer(() => API.admin.borrarEquipos(pid), 'Equipos borrados. Tocá Armar ahora cuando quieras sortear.'); }
       break;
     case 'cambiar': hacer(() => API.admin.cambiar(pid, id), nombre(id) + ' cambió de equipo'); break;
-    case 'pago': { const i = D.inscripciones.find((x) => x.jugador_id === id); hacer(() => API.admin.pago(pid, id, !i.pago)); break; }
+    case 'pago': { const i = D.inscripciones.find((x) => x.jugador_id === id), v = !i.pago; hacer(() => API.admin.pago(pid, id, v), v ? nombre(id) + ' pagó' : nombre(id) + ': pago quitado', () => API.admin.pago(pid, id, !v)); break; }
     case 'bajar': hacer(() => API.admin.bajar(pid, id), nombre(id) + ' se bajó', () => API.admin.volver(pid, id)); break;
     case 'volver': hacer(() => API.admin.volver(pid, id), nombre(id) + ' volvió a la lista'); break;
     case 'quitar':
@@ -1258,6 +1305,16 @@ document.addEventListener('submit', (e) => {
     const j = dn ? jugadorPorNombre(dn) : null;
     if (dn && !j) { toast('No hay ningún jugador llamado ' + dn + '. Agregalo primero o elegilo de la lista.'); return; }
     hacer(async () => { await API.admin.nombreCelular(f.dataset.disp, etq, j ? j.id : null); S.editCel = null; limpiar(); }, j ? 'Celular asignado a ' + j.nombre : 'Celular guardado');
+    return;
+  }
+  if (f.id === 'fStat') {
+    const jid = Number(f.elements.jugador.value), s = (D.stats || []).find((x) => x.id === jid) || {};
+    const n = (k) => Math.max(0, Math.round(+f.elements[k].value || 0));
+    const antes = { j: +(s.aj_jugados || 0), g: +(s.aj_ganados || 0), p: +(s.aj_perdidos || 0) };
+    const base = { j: +(s.jugados || 0) - antes.j, g: +(s.ganados || 0) - antes.g, p: +(s.perdidos || 0) - antes.p };
+    const nuevo = { j: n('j') - base.j, g: n('g') - base.g, p: n('p') - base.p };
+    if (n('g') + n('p') > n('j')) { toast('Ganó + Perdió no puede ser más que Jugó'); return; }
+    hacer(() => API.admin.ajustarStats(jid, nuevo), 'Estadísticas de ' + nombre(jid) + ' guardadas', () => API.admin.ajustarStats(jid, antes));
     return;
   }
   if (f.id === 'fBorrarNom') {
