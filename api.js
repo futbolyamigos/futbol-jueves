@@ -92,6 +92,7 @@
         borrarEquipos: (p) => q(sb.rpc('borrar_equipos', { p_partido: p })),
         resultado: (p, r) => q(sb.rpc('cargar_resultado', { p_partido: p, p_resultado: r || null })),
         estado: (p, e) => q(sb.rpc('estado_juego', { p_partido: p, p_estado: e })),
+        tercerSigue: (p, s) => q(sb.rpc('tercer_tiempo_sigue', { p_partido: p, p_sigue: s })),
         cambiar: (p, j) => q(sb.rpc('cambiar_de_equipo', { p_partido: p, p_jugador: j })),
         comida: (p, nombre, j, si) => q(sb.rpc('comida_admin', { p_partido: p, p_nombre: nombre || null, p_jugador: j || null, p_si: si })),
         liberar: (j) => q(sb.rpc('liberar_celular', { p_jugador: j })),
@@ -125,7 +126,7 @@
     // Tercer tiempo: el partido abierto o el último jugado hace menos de 2 días
     function partidoComida() {
       const a = actual(); if (a) return a.id;
-      const r = DB.partidos.filter((p) => p.estado !== 'cancelado' && window.reciente(p)).sort((x, y) => y.fecha.localeCompare(x.fecha) || y.id - x.id)[0];
+      const r = DB.partidos.filter((p) => (p.estado !== 'cancelado' || p.comida_sigue === true) && window.reciente(p)).sort((x, y) => y.fecha.localeCompare(x.fecha) || y.id - x.id)[0];
       if (!r) throw new Error('No hay un tercer tiempo abierto');
       return r.id;
     }
@@ -354,7 +355,8 @@
         pago: (pid, j, v) => adm(() => { const i = insDe(pid, j); if (i) i.pago = v; }),
         sortear: (pid) => adm(() => sortearI(pid)),
         borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
-        estado: (pid, e) => adm(() => { const p = part(pid); if (e === 'suspendido') p.estado = 'cancelado'; else { p.estado = 'abierto'; p.juego = e; } }),
+        estado: (pid, e) => adm(() => { const p = part(pid); p.comida_sigue = null; if (e === 'suspendido') p.estado = 'cancelado'; else { p.estado = 'abierto'; p.juego = e; } }),
+        tercerSigue: (pid, s) => adm(() => { const p = part(pid); if (p.estado !== 'cancelado') throw new Error('Primero suspendé el partido'); p.comida_sigue = s; }),
         resultado: (pid, r) => adm(() => { const p = part(pid); if (r && !p.equipos) throw new Error('Primero tienen que estar armados los equipos'); p.resultado = r || null; }),
         cambiar: (pid, j) => adm(() => {
           const e = part(pid).equipos; if (!e) return;

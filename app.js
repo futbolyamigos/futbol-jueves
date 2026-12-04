@@ -197,7 +197,7 @@ function cabecera() {
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
     <div class="wfecha"><b>${esc(DIAS[dObj(p.fecha).getDay()][0].toUpperCase() + DIAS[dObj(p.fecha).getDay()].slice(1))}</b><span>${dObj(p.fecha).getDate()} de ${MESES[dObj(p.fecha).getMonth()]}</span><span>${esc(hs(p.hora))}</span></div></div>
-    <div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${ej === 'suspendido' || ej === 'jugado' ? '' : climaWidget()}
+    <div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${ej === 'suspendido' ? (D.esActual || D.reciente ? `<div class="wtercer t-${tercerSusp()}">${TERCER_TXT[tercerSusp()]}</div>` : '') : ej === 'jugado' ? '' : climaWidget()}
   </section></div>`;
 }
 
@@ -329,7 +329,10 @@ function lineaCelular(jid, cel) {
 const datalist = () => `<datalist id="jl">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
 
 // El tercer tiempo queda abierto mientras se ve el partido (hasta 2 días después)
-const comidaAbierta = () => !!D.partido && D.partido.estado !== 'cancelado' && (D.esActual || D.reciente);
+const comidaAbierta = () => !!D.partido && (D.partido.estado !== 'cancelado' || D.partido.comida_sigue === true) && (D.esActual || D.reciente);
+// Si el partido se suspendió: 'sigue', 'no' o 'confirmar' para el tercer tiempo
+const tercerSusp = () => { const p = D.partido; return !p || p.estado !== 'cancelado' ? '' : p.comida_sigue === true ? 'sigue' : p.comida_sigue === false ? 'no' : 'confirmar'; };
+const TERCER_TXT = { sigue: '🍖🍺 El tercer tiempo sigue en pie', no: '🍖 El tercer tiempo también se suspende', confirmar: '🍖 Tercer tiempo: a confirmar' };
 const MIS_GASTOS = 'futbol-mis-gastos';
 const misGastos = () => { try { return JSON.parse(localStorage.getItem(MIS_GASTOS)) || []; } catch (e) { return []; } };
 const guardarMiGasto = (id) => { try { const m = misGastos(); m.push(id); localStorage.setItem(MIS_GASTOS, JSON.stringify(m.slice(-50))); } catch (e) {} };
@@ -362,7 +365,7 @@ function tercerTiempo(admin) {
   const yoN = getYo().nombre || '', mios = misGastos(), k = cuentas();
   let h = `<section class="card" id="comida"><p class="emo" aria-hidden="true">🥩 🌭 🍖 🍺 🥃</p>
     <div class="ttop"><h2>Tercer tiempo</h2><span class="cuenta"><b>${C.length}</b> ${C.length === 1 ? 'se queda' : 'se quedan'}</span></div>
-    <p class="hint" style="margin:0 0 12px">Después del partido. Anotate si te quedás a comer y tomar.</p>
+    ${tercerSusp() === 'no' ? '<p class="tt-aviso no">El partido se suspendió y el tercer tiempo también.</p>' : tercerSusp() === 'confirmar' ? '<p class="tt-aviso">El partido se suspendió. El tercer tiempo está a confirmar.</p>' : tercerSusp() === 'sigue' ? '<p class="tt-aviso si">El partido se suspendió, pero el tercer tiempo sigue en pie. Anotate si venís.</p>' : '<p class="hint" style="margin:0 0 12px">Después del partido. Anotate si te quedás a comer y tomar.</p>'}
     <datalist id="jlc">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
   if (C.length) {
     h += admin && ab
@@ -679,8 +682,9 @@ async function imagenEstado() {
   let y = 560 - (lineas.length - 1) * tam * 0.5;
   lineas.forEach((l) => { g.fillText(cortar(g, l, W - 160), 80, y); y += tam * 1.02; });
   // Anotados
-  g.font = '700 46px ' + F; g.globalAlpha = 0.95;
-  g.fillText(ej === 'suspendido' ? 'Esta semana no hay partido.' : 'Vamos ' + tit.length + ' de ' + p.cupo + (p.cupo - tit.length > 0 ? ' · faltan ' + (p.cupo - tit.length) : ' · cupo completo'), 80, 830);
+  const linea = ej === 'suspendido' ? ({ sigue: '🍖🍺 El tercer tiempo sigue en pie.', no: 'Sin tercer tiempo. Atentos al grupo.', confirmar: 'Tercer tiempo a confirmar. Atentos al grupo.' }[tercerSusp()] || 'Atentos al grupo por si lo pasamos a otro día.') : 'Vamos ' + tit.length + ' de ' + p.cupo + (p.cupo - tit.length > 0 ? ' · faltan ' + (p.cupo - tit.length) : ' · cupo completo');
+  let tl = 46; do { g.font = '700 ' + tl + 'px ' + F; tl -= 2; } while (tl > 26 && g.measureText(linea).width > W - 160);
+  g.globalAlpha = 0.95; g.fillText(cortar(g, linea, W - 160), 80, 830);
   g.globalAlpha = 1;
   // Link
   rrect(g, 80, 880, W - 160, 130, 30); g.fillStyle = ej === 'consultando' ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.16)'; g.fill();
@@ -734,7 +738,7 @@ const compartirEquipos = () => compartirImagen(imagenEquipos, mensajeEquipos(), 
 function mensajeEstado() {
   const p = D.partido, { tit } = grupos(), ej = estadoJuego(p);
   const cl = ej === 'suspendido' ? null : climaPartido();
-  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}${cl ? '\n' + cl.emo + ' ' + climaLinea(cl) : ''}\n${ESTADOS[ej].join(' ')}${ej === 'suspendido' ? '' : '\nVamos ' + tit.length + ' de ' + p.cupo + '. Anotate acá:'}\n${urlPublica()}`;
+  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}${cl ? '\n' + cl.emo + ' ' + climaLinea(cl) : ''}\n${ESTADOS[ej].join(' ')}${ej === 'suspendido' ? '\n' + TERCER_TXT[tercerSusp()] : '\nVamos ' + tit.length + ' de ' + p.cupo + '. Anotate acá:'}\n${urlPublica()}`;
 }
 async function compartirImagen(armar, texto, archivo) {
   let blob;
@@ -780,6 +784,10 @@ function estadoCard() {
   const op = [['se_juega', '✅ Se juega'], ['consultando', '⏳ Consultando a la cancha si se juega'], ['suspendido', '❌ Suspendido']];
   return `<section class="card" id="estado"><h2>¿Se juega?</h2><p class="hint" style="margin:0 0 10px">Lo que elijas aparece en grande en el recuadro de arriba.</p>${climaAdmin()}
     <div class="share">${op.map(([k, l]) => `<button class="btn ${ej === k ? '' : 'ghost'}" data-act="estadoJuego" data-e="${k}" aria-pressed="${ej === k}">${l}</button>`).join('')}</div>
+    ${ej === 'suspendido' ? `<div class="tt-susp${tercerSusp() === 'confirmar' ? ' pide' : ''}"><p class="clima-t">¿Y el tercer tiempo?</p>
+      <div class="dos"><button class="btn ${tercerSusp() === 'sigue' ? '' : 'ghost'}" data-act="tercerSigue" data-s="1" aria-pressed="${tercerSusp() === 'sigue'}">🍖🍺 Sigue en pie</button>
+      <button class="btn ${tercerSusp() === 'no' ? '' : 'ghost'}" data-act="tercerSigue" data-s="0" aria-pressed="${tercerSusp() === 'no'}">❌ También se suspende</button></div>
+      <p class="hint" style="margin:8px 0 0">${tercerSusp() === 'confirmar' ? 'Elegí una opción: los jugadores ven "a confirmar" hasta que lo hagas.' : tercerSusp() === 'sigue' ? 'Se pueden seguir anotando para comer y cargar gastos.' : 'Los jugadores ven que no hay tercer tiempo.'}</p></div>` : ''}
     <button class="btn full" style="margin-top:12px" data-act="compartirEstado">📣 Compartir estado en WhatsApp</button></section>`;
 }
 
@@ -1014,6 +1022,7 @@ document.addEventListener('click', (e) => {
     case 'compartirLista': compartirLista(); break;
     case 'estadoJuego': { const e = b.dataset.e; hacer(() => API.admin.estado(pid, e), 'Estado: ' + ESTADOS[e].join(' ').toLowerCase()); break; }
     case 'compartirEstado': compartirEstado(); break;
+    case 'tercerSigue': { const s = b.dataset.s === '1'; hacer(() => API.admin.tercerSigue(D.partido.id, s), s ? 'El tercer tiempo sigue en pie' : 'Tercer tiempo suspendido'); break; }
     case 'compartirEquipos': compartirEquipos(); break;
     case 'resultado': { const r = b.dataset.r || null; hacer(() => API.admin.resultado(pid, r), r ? (r === 'empate' ? 'Cargado: empate' : 'Cargado: ganó ' + (r === 'a' ? 'Pecheras' : 'Sin pechera')) : 'Resultado borrado'); break; }
     case 'borrarEquipos':
