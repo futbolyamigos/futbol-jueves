@@ -50,7 +50,16 @@
             sb.from('gastos').select('id,jugador_id,monto,detalle,creado').eq('partido_id', partido.id).order('creado').then((r) => r.data || [], () => [])
           ]);
         }
-        return { config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length };
+        // Encuestas (abiertas o cerradas hace menos de 3 días) y sugerencias (estas solo le llegan al organizador)
+        const disp = (window.miDispositivo && window.miDispositivo()) || '';
+        const hace3 = new Date(Date.now() - 3 * 864e5).toISOString();
+        const encuestas = await sb.from('encuestas').select('id,pregunta,opciones,creado_por,cerrada,cerrada_en,creado').or('cerrada.eq.false,cerrada_en.gt.' + hace3).order('creado', { ascending: false }).limit(10).then((r) => r.data || [], () => []);
+        const [votos, mis, sugerencias] = await Promise.all([
+          encuestas.length ? sb.from('votos').select('encuesta_id,jugador_id,opcion,creado').in('encuesta_id', encuestas.map((e) => e.id)).order('creado').then((r) => r.data || [], () => []) : [],
+          sb.rpc('mis_encuestas', { p_dispositivo: disp }).then((r) => r.data || { votos: {}, creadas: [] }, () => ({ votos: {}, creadas: [] })),
+          sb.from('sugerencias').select('id,texto,nombre,leida,creado').order('creado', { ascending: false }).limit(100).then((r) => r.data || [], () => [])
+        ]);
+        return { config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias };
       },
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
@@ -59,6 +68,12 @@
       sumarAComida: (nombre) => q(sb.rpc('sumar_a_comida', { p_nombre: nombre })),
       agregarGasto: (pagador, monto, detalle, disp) => q(sb.rpc('agregar_gasto', { p_pagador: pagador, p_monto: monto, p_detalle: detalle || '', p_dispositivo: disp })),
       borrarGasto: (id, disp) => q(sb.rpc('borrar_gasto', { p_gasto: id, p_dispositivo: disp })),
+      crearEncuesta: (preg, ops, nombre, disp) => q(sb.rpc('crear_encuesta', { p_pregunta: preg, p_opciones: ops, p_nombre: nombre || '', p_dispositivo: disp })),
+      votar: (e, op, nombre, disp) => q(sb.rpc('votar', { p_encuesta: e, p_opcion: op, p_nombre: nombre, p_dispositivo: disp })),
+      quitarVoto: (e, disp) => q(sb.rpc('quitar_voto', { p_encuesta: e, p_dispositivo: disp })),
+      cerrarEncuesta: (e, c, disp) => q(sb.rpc('cerrar_encuesta', { p_encuesta: e, p_cerrada: c, p_dispositivo: disp || '' })),
+      borrarEncuesta: (e, disp) => q(sb.rpc('borrar_encuesta', { p_encuesta: e, p_dispositivo: disp || '' })),
+      sugerir: (texto, nombre, disp) => q(sb.rpc('enviar_sugerencia', { p_texto: texto, p_nombre: nombre || '', p_dispositivo: disp })),
       quienSoy: (disp) => sb.rpc('quien_soy', { p_dispositivo: disp }).then((r) => r.data || null, () => null),
       registrar: (nombre, accion, disp, equipo) => sb.rpc('registrar', { p_nombre: nombre, p_accion: accion, p_dispositivo: disp, p_equipo: equipo }).then(() => {}, () => {}),
       async sesion() {
@@ -93,6 +108,8 @@
         resultado: (p, r) => q(sb.rpc('cargar_resultado', { p_partido: p, p_resultado: r || null })),
         estado: (p, e) => q(sb.rpc('estado_juego', { p_partido: p, p_estado: e })),
         tercerSigue: (p, s) => q(sb.rpc('tercer_tiempo_sigue', { p_partido: p, p_sigue: s })),
+        sugLeida: (id, l) => q(sb.from('sugerencias').update({ leida: l }).eq('id', id)),
+        sugBorrar: (id) => q(sb.from('sugerencias').delete().eq('id', id)),
         cambiar: (p, j) => q(sb.rpc('cambiar_de_equipo', { p_partido: p, p_jugador: j })),
         comida: (p, nombre, j, si) => q(sb.rpc('comida_admin', { p_partido: p, p_nombre: nombre || null, p_jugador: j || null, p_si: si })),
         liberar: (j) => q(sb.rpc('liberar_celular', { p_jugador: j })),
@@ -206,9 +223,19 @@
       save();
     }
     if (!DB || !DB.partidos || !DB.claves) semilla();
-    if (!DB.registros) DB.registros = [];
-    if (!DB.celulares) DB.celulares = {};
-    if (!DB.gastos) DB.gastos = [];
+    function completar() {
+      if (!DB.registros) DB.registros = [];
+      if (!DB.celulares) DB.celulares = {};
+      if (!DB.gastos) DB.gastos = [];
+      if (!DB.encuestas) {
+        DB.encuestas = []; DB.votos = []; DB.sugerencias = [];
+        const e = { id: ++DB.seq, pregunta: '¿Qué comemos en el tercer tiempo?', opciones: ['Asado', 'Pizza', 'Hamburguesas', 'Empanadas'], creado_por: (DB.jugadores[0] || {}).id || null, dispositivo: 'demo-otro', cerrada: false, cerrada_en: null, creado: sello() };
+        DB.encuestas.push(e);
+        DB.jugadores.slice(0, 6).forEach((j, k) => DB.votos.push({ encuesta_id: e.id, dispositivo: 'demo-' + j.id, jugador_id: j.id, opcion: [0, 0, 1, 0, 3, 1][k], creado: sello() }));
+        DB.sugerencias.push({ id: ++DB.seq, texto: 'Estaría bueno comprar pecheras nuevas, las naranjas ya están rotas.', nombre: (DB.jugadores[1] || {}).nombre || '', dispositivo: 'demo-otro', leida: false, creado: new Date(Date.now() - 5 * 3600e3).toISOString() });
+      }
+    }
+    completar();
     Object.keys(DB.celulares).forEach((k) => { if (typeof DB.celulares[k] === 'string') DB.celulares[k] = { etiqueta: DB.celulares[k], jugador_id: null }; });
     const nombreNorm = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -246,7 +273,19 @@
           gastos: partido ? DB.gastos.filter((g) => g.partido_id === partido.id).map(({ dispositivo, ...g }) => g) : [],
           registros: partido && logueado ? DB.registros.filter((r) => r.partido_id === partido.id) : [],
           celulares: logueado ? Object.entries(DB.celulares).map(([dispositivo, c]) => ({ dispositivo, etiqueta: c.etiqueta || '', jugador_id: c.jugador_id || null })) : [],
-          totalJugados: DB.partidos.filter((p) => p.estado !== 'cancelado' && window.terminado(p)).length
+          totalJugados: DB.partidos.filter((p) => p.estado !== 'cancelado' && window.terminado(p)).length,
+          ...(() => {
+            const disp = (window.miDispositivo && window.miDispositivo()) || '', lim = Date.now() - 3 * 864e5;
+            const E = DB.encuestas.filter((e) => !e.cerrada || new Date(e.cerrada_en).getTime() > lim).sort((x, y) => y.id - x.id).slice(0, 10);
+            const ids = E.map((e) => e.id), mv = {};
+            DB.votos.filter((v) => v.dispositivo === disp).forEach((v) => (mv[v.encuesta_id] = v.opcion));
+            return {
+              encuestas: E.map(({ dispositivo, ...e }) => e),
+              votos: DB.votos.filter((v) => ids.includes(v.encuesta_id)).map(({ dispositivo, ...v }) => v),
+              mis: { votos: mv, creadas: DB.encuestas.filter((e) => e.dispositivo === disp).map((e) => e.id) },
+              sugerencias: logueado ? [...DB.sugerencias].sort((x, y) => y.id - x.id).map(({ dispositivo, ...s }) => s) : []
+            };
+          })()
         });
       },
       responder: (nombre, respuesta, clave, disp, equipo) => run(() => {
@@ -299,6 +338,33 @@
         return {};
       }),
       sumarAComida: (nombre) => run(() => { const pid = partidoComida(); sumarComida(pid, jugadorPorNombre(nombre), null); }),
+      crearEncuesta: (preg, ops, nombre, disp) => run(() => {
+        const q = String(preg || '').trim(); if (q.length < 3) throw new Error('Escribí la pregunta');
+        const o = (ops || []).map((x) => String(x).trim().slice(0, 60)).filter(Boolean);
+        if (o.length < 2) throw new Error('Poné al menos 2 opciones'); if (o.length > 8) throw new Error('Máximo 8 opciones');
+        if (DB.encuestas.filter((e) => !e.cerrada).length >= 10) throw new Error('Hay muchas encuestas abiertas. Cerrá alguna primero.');
+        const e = { id: ++DB.seq, pregunta: q.slice(0, 120), opciones: o, creado_por: String(nombre || '').trim().length >= 2 ? jugadorPorNombre(nombre) : null, dispositivo: disp, cerrada: false, cerrada_en: null, creado: sello() };
+        DB.encuestas.push(e); return e.id;
+      }),
+      votar: (eid, op, nombre, disp) => run(() => {
+        const e = DB.encuestas.find((x) => x.id === eid); if (!e) throw new Error('Esa encuesta ya no existe');
+        if (e.cerrada) throw new Error('La encuesta está cerrada'); if (!(op >= 0 && op < e.opciones.length)) throw new Error('Opción inválida');
+        const j = jugadorPorNombre(nombre), v = DB.votos.find((x) => x.encuesta_id === eid && x.dispositivo === disp);
+        if (v) Object.assign(v, { opcion: op, jugador_id: j, creado: sello() }); else DB.votos.push({ encuesta_id: eid, dispositivo: disp, jugador_id: j, opcion: op, creado: sello() });
+      }),
+      quitarVoto: (eid, disp) => run(() => { const e = DB.encuestas.find((x) => x.id === eid); if (e && !e.cerrada) DB.votos = DB.votos.filter((v) => !(v.encuesta_id === eid && v.dispositivo === disp)); }),
+      cerrarEncuesta: (eid, c, disp) => run(() => {
+        const e = DB.encuestas.find((x) => x.id === eid); if (!e || !(logueado || (disp && e.dispositivo === disp))) throw new Error('Solo quien la creó o el organizador');
+        e.cerrada = c; e.cerrada_en = c ? new Date().toISOString() : null;
+      }),
+      borrarEncuesta: (eid, disp) => run(() => {
+        const e = DB.encuestas.find((x) => x.id === eid); if (!e || !(logueado || (disp && e.dispositivo === disp))) throw new Error('Solo quien la creó o el organizador');
+        DB.encuestas = DB.encuestas.filter((x) => x.id !== eid); DB.votos = DB.votos.filter((v) => v.encuesta_id !== eid);
+      }),
+      sugerir: (texto, nombre, disp) => run(() => {
+        const t = String(texto || '').trim(); if (t.length < 3) throw new Error('Escribí tu sugerencia');
+        DB.sugerencias.push({ id: ++DB.seq, texto: t.slice(0, 500), nombre: String(nombre || '').trim().slice(0, 40), dispositivo: disp, leida: false, creado: new Date().toISOString() });
+      }),
       agregarGasto: (pagador, monto, detalle, disp) => run(() => {
         const pid = partidoComida(), m = Math.round(+monto);
         if (!(m >= 1 && m <= 10000000)) throw new Error('Poné un monto válido');
@@ -338,7 +404,7 @@
         return this.sesion();
       },
       salir() { logueado = false; try { localStorage.removeItem(KEY + '-s'); } catch (e) {} return ok(); },
-      reiniciar() { semilla(); return ok(); },
+      reiniciar() { semilla(); completar(); save(); return ok(); },
       subirFoto: (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('No se pudo leer la foto')); r.readAsDataURL(blob); }),
       admin: {
         nuevo: (fecha, hora) => adm(() => { const c = DB.config; const p = { id: ++DB.seq, fecha, hora: hora || c.hora, lugar: c.lugar, direccion: c.direccion, maps_url: c.maps_url, foto_url: c.foto_url, comida_nota: '', cupo: c.cupo, precio: c.precio, estado: 'abierto', equipos: null }; DB.partidos.push(p); return p.id; }),
@@ -356,6 +422,8 @@
         sortear: (pid) => adm(() => sortearI(pid)),
         borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
         estado: (pid, e) => adm(() => { const p = part(pid); p.comida_sigue = null; if (e === 'suspendido') p.estado = 'cancelado'; else { p.estado = 'abierto'; p.juego = e; } }),
+        sugLeida: (id, l) => adm(() => { const s = DB.sugerencias.find((x) => x.id === id); if (s) s.leida = l; }),
+        sugBorrar: (id) => adm(() => { DB.sugerencias = DB.sugerencias.filter((x) => x.id !== id); }),
         tercerSigue: (pid, s) => adm(() => { const p = part(pid); if (p.estado !== 'cancelado') throw new Error('Primero suspendé el partido'); p.comida_sigue = s; }),
         resultado: (pid, r) => adm(() => { const p = part(pid); if (r && !p.equipos) throw new Error('Primero tienen que estar armados los equipos'); p.resultado = r || null; }),
         cambiar: (pid, j) => adm(() => {

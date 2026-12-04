@@ -181,6 +181,75 @@ function climaAdmin() {
     ${lluvia ? `<div class="alerta-lluvia"><p>⚠️ Hay ${c.ll}% de chance de ${/Tormenta/.test(c.cielo) ? 'tormenta' : 'lluvia'} a las ${esc(hs(p.hora))}. Este aviso lo ves solo vos.</p>${ej === 'se_juega' ? '<button class="btn" data-act="estadoJuego" data-e="consultando">Pasar a "Consultando a la cancha"</button>' : ''}</div>` : `<p class="hint" style="margin:8px 0 0">Se siente como ${c.st}°. ${c.ll < 20 ? 'Pinta bien para jugar.' : 'Hay alguna chance de lluvia, ojo.'}</p>`}</div>`;
 }
 
+/* ---------- Encuestas ---------- */
+const PLANTILLAS = {
+  comida: ['¿Qué comemos en el tercer tiempo?', ['Asado', 'Pizza', 'Hamburguesas', 'Empanadas']],
+  dia: ['¿Qué día jugamos esta semana?', ['Martes', 'Miércoles', 'Jueves', 'Viernes']],
+  hora: ['¿A qué hora jugamos?', ['20 hs', '21 hs', '22 hs']],
+  sino: ['', ['Sí', 'No']]
+};
+function encuestas(admin) {
+  const E = D.encuestas || [], V = D.votos || [], mis = D.mis || { votos: {}, creadas: [] }, yoN = getYo().nombre || '';
+  const n = S.encOps || 3;
+  let h = `<section class="card" id="encuestas"><div class="ttop"><h2>📊 Encuestas</h2>${E.length ? `<span class="cuenta"><b>${E.filter((e) => !e.cerrada).length}</b> abiertas</span>` : ''}</div>`;
+  if (!E.length) h += '<p class="hint" style="margin:0 0 12px">Armá una votación: qué comemos, qué día jugamos o lo que se te ocurra. Después mandala al grupo.</p>';
+  if (E.length && !yoN) h += `<label class="enc-nom">Tu nombre para votar<input id="encNombre" data-keep maxlength="30" autocomplete="off" list="jlcE" placeholder="Tu nombre"></label>`;
+  E.forEach((e) => {
+    const vs = V.filter((v) => v.encuesta_id === e.id), tot = vs.length, mio = mis.votos[e.id] ?? mis.votos[String(e.id)];
+    const maneja = admin || (mis.creadas || []).includes(e.id), max = Math.max(0, ...e.opciones.map((_, k) => vs.filter((v) => v.opcion === k).length));
+    h += `<div class="enc${e.cerrada ? ' cerrada' : ''}" id="enc-${e.id}"><p class="enc-q">${esc(e.pregunta)}</p>
+      <p class="enc-meta">${e.creado_por ? 'Por ' + esc(nombre(e.creado_por)) + ' · ' : ''}${tot === 1 ? '1 voto' : tot + ' votos'}${e.cerrada ? ' · 🔒 Cerrada' : ''}</p>
+      <div class="opcs">${e.opciones.map((o, k) => {
+        const quien = vs.filter((v) => v.opcion === k), c = quien.length, pct = tot ? Math.round((c / tot) * 100) : 0;
+        return `<button class="opc${mio === k ? ' mia' : ''}${e.cerrada && c && c === max ? ' gana' : ''}" data-act="votar" data-e="${e.id}" data-o="${k}" ${e.cerrada ? 'disabled' : ''} aria-pressed="${mio === k}">
+          <span class="bar" style="width:${pct}%"></span><span class="ot">${mio === k ? '✓ ' : ''}${esc(o)}</span><span class="oc">${c ? pct + '% · ' + c : '0'}</span>
+          ${c ? `<small class="ov">${quien.map((v) => esc(nombre(v.jugador_id))).join(', ')}</small>` : ''}</button>`;
+      }).join('')}</div>
+      <div class="enc-acts"><a class="btn sm" href="${esc(wa(mensajeEncuesta(e)))}" target="_blank" rel="noopener">📲 Mandar al grupo</a>
+        ${mio !== undefined && !e.cerrada ? `<button class="btn sm ghost" data-act="quitarVoto" data-e="${e.id}">Quitar mi voto</button>` : ''}
+        ${maneja ? `<button class="btn sm ghost" data-act="cerrarEnc" data-e="${e.id}" data-c="${e.cerrada ? 0 : 1}">${e.cerrada ? 'Reabrir' : 'Cerrar'}</button><button class="btn sm warn" data-act="borrarEnc" data-e="${e.id}">Borrar</button>` : ''}</div></div>`;
+  });
+  h += `<datalist id="jlcE">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
+    <details id="dEnc" class="enc-nueva"><summary>➕ Nueva encuesta</summary>
+    <p class="lbl" style="margin-top:10px">Ideas rápidas</p>
+    <div class="chips izq">${[['comida', '🍖 Qué comemos'], ['dia', '📅 Qué día'], ['hora', '🕘 A qué hora'], ['sino', '👍 Sí / No']].map(([k, l]) => `<button class="pill btnpill" data-act="encPlantilla" data-k="${k}">${l}</button>`).join('')}</div>
+    <form id="fEnc" style="margin-top:10px"><label>Pregunta<input id="encPreg" name="pregunta" data-keep maxlength="120" placeholder="¿Qué comemos el jueves?" required></label>
+      ${Array.from({ length: n }, (_, k) => `<label class="enc-op">Opción ${k + 1}<input id="encOp${k}" name="op${k}" data-keep maxlength="60" placeholder="${['Asado', 'Pizza', 'Empanadas', 'Hamburguesas', 'Choripán', 'Sushi', 'Milanesas', 'Otra'][k]}"></label>`).join('')}
+      ${n < 8 ? '<button type="button" class="link" data-act="encMasOp">+ Agregar opción</button>' : ''}
+      ${!yoN ? '<label>Tu nombre (opcional)<input id="encAutor" name="autor" data-keep maxlength="30" autocomplete="off" list="jlcE"></label>' : ''}
+      <button class="btn full" type="submit" style="margin-top:10px">Crear encuesta</button></form></details></section>`;
+  return h;
+}
+function mensajeEncuesta(e) {
+  const vs = (D.votos || []).filter((v) => v.encuesta_id === e.id);
+  return `📊 ${e.pregunta}${e.cerrada ? ' (cerrada)' : ''}\n\n${e.opciones.map((o, k) => { const c = vs.filter((v) => v.opcion === k).length; return `${k + 1}. ${o}${c ? ' — ' + c + (c === 1 ? ' voto' : ' votos') : ''}`; }).join('\n')}\n\n${e.cerrada ? 'Mirá el resultado' : 'Votá acá'} 👇\n${urlPublica()}`;
+}
+
+/* ---------- Sugerencias ---------- */
+function sugerir() {
+  const yoN = getYo().nombre || '';
+  return `<section class="card" id="sugerencias"><h2>💡 Sugerencias</h2>
+    <p class="hint" style="margin:0 0 10px">¿Qué agregarías o cambiarías? Solo lo lee el organizador.</p>
+    <form id="fSug"><textarea id="sugTxt" name="texto" data-keep maxlength="500" rows="3" placeholder="Estaría bueno que…" required></textarea>
+      <input id="sugNom" name="nombre" data-keep maxlength="40" autocomplete="off" value="${esc(yoN)}" placeholder="Tu nombre (opcional)" aria-label="Tu nombre (opcional)" style="margin-top:8px">
+      <button class="btn full" type="submit" style="margin-top:10px">Enviar al organizador</button></form></section>`;
+}
+const cuando = (t) => { try {
+  const P = {}; new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Cordoba', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).forEach((x) => (P[x.type] = x.value));
+  return `${P.day} de ${P.month}, ${P.hour}:${P.minute} hs`; } catch (e) { return ''; } };
+function sugerenciasAdmin() {
+  const L = D.sugerencias || [], nuevas = L.filter((s) => !s.leida).length;
+  return `<section class="card" id="buzon"><div class="ttop"><h2>📬 Sugerencias</h2>${nuevas ? `<span class="cuenta nuevo"><b>${nuevas}</b> ${nuevas === 1 ? 'nueva' : 'nuevas'}</span>` : ''}</div>
+    <p class="hint" style="margin:0 0 10px">Lo que mandan desde la página de jugadores. Solo lo ves vos.</p>
+    ${L.length ? `<ul class="lista sugs">${L.map((s) => `<li class="${s.leida ? '' : 'nueva'}"><div class="sg"><p>${esc(s.texto)}</p><small>${s.nombre ? esc(s.nombre) : 'Anónimo'} · ${esc(cuando(s.creado))}</small></div>
+      <span class="acts"><button class="btn sm ghost" data-act="sugLeida" data-id="${s.id}" data-l="${s.leida ? 0 : 1}">${s.leida ? 'No leída' : 'Leída'}</button><button class="btn sm warn" data-act="sugBorrar" data-id="${s.id}">Borrar</button></span></li>`).join('')}</ul>`
+      : '<p class="empty">Todavía no llegó ninguna.</p>'}</section>`;
+}
+function avisoSugerencias() {
+  const n = (D.sugerencias || []).filter((s) => !s.leida).length;
+  return n ? `<button class="aviso-sug" data-act="tab" data-t="stats">📬 Tenés ${n === 1 ? '1 sugerencia nueva' : n + ' sugerencias nuevas'} <span aria-hidden="true">›</span></button>` : '';
+}
+
 /* ---------- Piezas comunes ---------- */
 function cabecera() {
   const c = D.config, p = D.partido, { tit } = grupos();
@@ -192,12 +261,14 @@ function cabecera() {
   if (limpio()) return nav;
   const R = 44, L = 2 * Math.PI * R, frac = Math.min(n / cupo, 1);
   const ej = estadoJuego(p);
-  return nav + `<div class="wrap top"><section class="card widget lift e-${ej}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}">
+  const dos = ej === 'suspendido' && (D.esActual || D.reciente), ts = tercerSusp();
+  return nav + `<div class="wrap top"><section class="card widget lift e-${ej}${dos ? ' con-dos' : ''}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}${dos ? '. ' + TERCER_TXT[ts].replace(/^\S+\s/, '') : ''}">
     <div class="wleft"><svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
     <div class="wfecha"><b>${esc(DIAS[dObj(p.fecha).getDay()][0].toUpperCase() + DIAS[dObj(p.fecha).getDay()].slice(1))}</b><span>${dObj(p.fecha).getDate()} de ${MESES[dObj(p.fecha).getMonth()]}</span><span>${esc(hs(p.hora))}</span></div></div>
-    <div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${ej === 'suspendido' ? (D.esActual || D.reciente ? `<div class="wtercer t-${tercerSusp()}"><span>${TERCER_TXT[tercerSusp()]}</span></div>` : '') : ej === 'jugado' ? '' : climaWidget()}
+    ${dos ? `<div class="wdos"><div class="wbox wb-p"><small>⚽ Partido</small><b>SUSPENDIDO</b></div><div class="wbox wb-t t-${ts}"><small>🍖🍺 Tercer tiempo</small><b>${TERCER_CORTO[ts]}</b>${ts === 'sigue' ? `<span class="wcuenta">${(D.comida || []).length === 1 ? '1 anotado' : (D.comida || []).length + ' anotados'}</span>` : ''}</div></div>`
+      : `<div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${ej === 'suspendido' || ej === 'jugado' ? '' : climaWidget()}`}
   </section></div>`;
 }
 
@@ -332,6 +403,7 @@ const datalist = () => `<datalist id="jl">${D.jugadores.map((x) => `<option valu
 const comidaAbierta = () => !!D.partido && (D.partido.estado !== 'cancelado' || D.partido.comida_sigue === true) && (D.esActual || D.reciente);
 // Si el partido se suspendió: 'sigue', 'no' o 'confirmar' para el tercer tiempo
 const tercerSusp = () => { const p = D.partido; return !p || p.estado !== 'cancelado' ? '' : p.comida_sigue === true ? 'sigue' : p.comida_sigue === false ? 'no' : 'confirmar'; };
+const TERCER_CORTO = { sigue: 'SIGUE EN PIE', no: 'SUSPENDIDO', confirmar: 'A CONFIRMAR' };
 const TERCER_TXT = { sigue: '🍖🍺 El tercer tiempo sigue en pie', no: '🍖 El tercer tiempo también se suspende', confirmar: '🍖 Tercer tiempo: a confirmar' };
 const MIS_GASTOS = 'futbol-mis-gastos';
 const misGastos = () => { try { return JSON.parse(localStorage.getItem(MIS_GASTOS)) || []; } catch (e) { return []; } };
@@ -514,14 +586,14 @@ function amigos() {
 
 function vPublica() {
   let h = cabecera();
-  if (limpio()) return h + `<div class="wrap"><p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${estadisticas()}</div>` + pie(false);
+  if (limpio()) return h + `<div class="wrap"><p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${encuestas(false)}${estadisticas()}${sugerir()}</div>` + pie(false);
   h += '<div class="wrap">' + lugar(false) + respuesta() + climaPublico();
   h += D.partido.equipos ? equipos(false) + lista(false) + pagar(false) : lista(false) + pagar(false) + equipos(false);
   h += `<section class="card" id="compartirJ"><h2>Compartir en WhatsApp</h2><div class="share">
       <button class="btn" data-act="compartirLista">📸 Lista de jugadores (imagen)</button>
       ${hayEquipos() ? '<button class="btn" data-act="compartirEquipos">👕 Equipos (imagen)</button>' : ''}</div>
       <p class="hint">La imagen va con el link para anotarse.</p></section>`;
-  return h + amigos() + tercerTiempo(false) + estadisticas() + '</div>' + pie(false);
+  return h + encuestas(false) + amigos() + tercerTiempo(false) + estadisticas() + sugerir() + '</div>' + pie(false);
 }
 
 const pie = (admin) => `<footer>${admin ? '<a href="#jugadores">Ver la página de los jugadores</a>' : '<a href="#admin">Soy el organizador</a>'}</footer>`;
@@ -542,7 +614,7 @@ function vAdmin() {
     ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>'
   };
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
-  const cuerpo = { partido: tPartido, stats: () => estadisticas(), ajustes: tAjustes }[S.tab]();
+  const cuerpo = { partido: () => avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + sugerenciasAdmin(), ajustes: tAjustes }[S.tab]();
   return cabecera() + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
@@ -560,7 +632,8 @@ const wa = (txt) => 'https://wa.me/?text=' + encodeURIComponent(txt);
 function mensajeLista() {
   const p = D.partido, { tit } = grupos(), faltan = p.cupo - tit.length;
   const cl = climaPartido();
-  const nc = (D.comida || []).length;
+  const nc = (D.comida || []).length, tsM = tercerSusp();
+  if (tsM) return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}\n❌ Partido suspendido\n${TERCER_TXT[tsM]}${tsM === 'sigue' ? ' (' + nc + (nc === 1 ? ' anotado' : ' anotados') + ')' : ''}\n${urlPublica()}`;
   return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}${cl ? '\n' + cl.emo + ' ' + climaLinea(cl) : ''}\nVamos ${tit.length} de ${p.cupo}${faltan > 0 ? ' (faltan ' + faltan + ')' : ' · cupo completo'}.${nc ? ' 🍖🍺 Tercer tiempo: ' + nc + '.' : ''} Anotate acá:\n${urlPublica()}`;
 }
 function cortar(g, txt, max) {
@@ -606,9 +679,21 @@ async function imagenLista() {
   const wN = g.measureText(String(tit.length)).width;
   g.font = '600 70px ' + F; g.globalAlpha = 0.75; g.fillText('/' + p.cupo, 66 + wN, 350); g.globalAlpha = 1;
   const faltan = p.cupo - tit.length;
-  g.font = '700 46px ' + F; g.textAlign = 'right';
-  g.fillText(faltan > 0 ? 'Faltan ' + faltan : 'Cupo completo', W - 60, 345);
-  g.font = '800 40px ' + F; g.fillText(ESTADOS[estadoJuego(p)].join(' '), W - 60, 280); g.textAlign = 'left';
+  const tsL = tercerSusp();
+  g.textAlign = 'right';
+  if (tsL) {
+    g.font = '900 54px ' + F; g.fillText('SUSPENDIDO', W - 60, 270);
+    const txt = { sigue: '🍖🍺 Tercer tiempo sigue · ' + (D.comida || []).length, no: 'Sin tercer tiempo', confirmar: 'Tercer tiempo a confirmar' }[tsL];
+    g.font = '800 34px ' + F; const wt = Math.min(g.measureText(txt).width, 560);
+    rrect(g, W - 60 - wt - 48, 300, wt + 48, 64, 32);
+    if (tsL === 'sigue') { const gt = g.createLinearGradient(W - 108 - wt, 0, W - 60, 0); gt.addColorStop(0, '#03bfb5'); gt.addColorStop(1, '#018076'); g.fillStyle = gt; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 2; g.stroke(); }
+    else { g.fillStyle = 'rgba(255,255,255,0.2)'; g.fill(); }
+    g.fillStyle = '#ffffff'; g.fillText(cortar(g, txt, 560), W - 84, 344);
+  } else {
+    g.font = '700 46px ' + F; g.fillText(faltan > 0 ? 'Faltan ' + faltan : 'Cupo completo', W - 60, 345);
+    g.font = '800 40px ' + F; g.fillText(ESTADOS[estadoJuego(p)].join(' '), W - 60, 280);
+  }
+  g.textAlign = 'left';
   // Lista en dos columnas
   const colW = (W - 60 * 2 - 24) / 2;
   for (let k = 0; k < cupo; k++) {
@@ -633,7 +718,7 @@ async function imagenLista() {
   }
   if (comen.length) {
     rrect(g, 60, y + 20, W - 120, comH - 20, 32); g.fillStyle = '#ffffff'; g.fill(); g.strokeStyle = 'rgba(0,65,70,0.10)'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = '#004146'; g.font = '800 40px ' + F; g.fillText('🍖🍺 Tercer tiempo · ' + comen.length, 96, y + 84);
+    g.fillStyle = '#004146'; g.font = '800 40px ' + F; g.fillText(cortar(g, '🍖🍺 Tercer tiempo · ' + comen.length + (tsL === 'sigue' ? ' · sigue en pie' : tsL === 'no' ? ' · suspendido' : ''), W - 192), 96, y + 84);
     g.font = '600 32px ' + F;
     filasCom.forEach((f, r) => {
       let x = 96; const yy = y + 110 + r * (pastH + pastG);
@@ -650,7 +735,7 @@ async function imagenLista() {
   rrect(g, 60, y + 20, W - 120, 160, 32);
   const gp = g.createLinearGradient(60, 0, W - 60, 0); gp.addColorStop(0, '#018076'); gp.addColorStop(1, '#004146');
   g.fillStyle = gp; g.fill();
-  g.fillStyle = '#ffffff'; g.font = '700 38px ' + F; g.fillText('Anotate acá 👇', 100, y + 88);
+  g.fillStyle = '#ffffff'; g.font = '700 38px ' + F; g.fillText(tsL ? 'Más info 👇' : 'Anotate acá 👇', 100, y + 88);
   g.font = '500 32px ' + F; g.globalAlpha = 0.92;
   g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 200), 100, y + 140); g.globalAlpha = 1;
   return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo armar la imagen'))), 'image/png'));
@@ -673,6 +758,32 @@ async function imagenEstado() {
   g.fillText(cortar(g, fechaLarga(p.fecha) + ' · ' + hs(p.hora), W - 160), 80, 225);
   if (p.lugar || c.lugar) g.fillText(cortar(g, '📍 ' + (p.lugar || c.lugar), W - 160), 80, 285);
   g.globalAlpha = 1;
+  if (ej === 'suspendido') {
+    const ts = tercerSusp(), bw = (W - 160 - 30) / 2, by = 350, bh = 420;
+    const partir = (valor, t) => { g.font = '900 ' + t + 'px ' + F; const ls = []; valor.split(' ').forEach((w) => { const u = ls[ls.length - 1]; if (u && g.measureText(u + ' ' + w).width <= bw - 72) ls[ls.length - 1] = u + ' ' + w; else ls.push(w); }); return ls; };
+    const medir = (valor) => { let t = 96; while (t > 36) { const ls = partir(valor, t); if (Math.max(...ls.map((l) => g.measureText(l).width)) <= bw - 72 && ls.length * t * 1.05 <= bh - 250) break; t -= 4; } return t; };
+    const tt = Math.min(medir('SUSPENDIDO'), medir(TERCER_CORTO[ts]));
+    const caja = (x, fondo, titulo, valor, extra) => {
+      rrect(g, x, by, bw, bh, 36);
+      if (fondo === 'teal') { const gt = g.createLinearGradient(x, by, x + bw, by + bh); gt.addColorStop(0, '#03bfb5'); gt.addColorStop(1, '#018076'); g.fillStyle = gt; }
+      else g.fillStyle = fondo;
+      g.fill(); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 3; g.stroke();
+      g.fillStyle = '#ffffff'; g.font = '700 38px ' + F; g.fillText(cortar(g, titulo, bw - 70), x + 36, by + 76);
+      const t = tt, lineasV = partir(valor, t); g.font = '900 ' + t + 'px ' + F;
+      let yy = by + 120 + ((bh - 230) - lineasV.length * t * 1.05) / 2 + t * 0.85;
+      lineasV.forEach((l) => { g.fillText(l, x + 36, yy); yy += t * 1.05; });
+      if (extra) { rrect(g, x + 28, by + bh - 92, bw - 56, 64, 32); g.fillStyle = 'rgba(255,255,255,0.22)'; g.fill(); g.fillStyle = '#ffffff'; g.font = '800 36px ' + F; g.textAlign = 'center'; g.fillText(cortar(g, extra, bw - 90), x + bw / 2, by + bh - 47); g.textAlign = 'left'; }
+    };
+    caja(80, 'rgba(255,255,255,0.16)', '⚽ Partido', 'SUSPENDIDO');
+    const nc = (D.comida || []).length;
+    caja(80 + bw + 30, ts === 'sigue' ? 'teal' : ts === 'no' ? 'rgba(90,0,0,0.30)' : 'rgba(255,255,255,0.16)', '🍖🍺 Tercer tiempo', TERCER_CORTO[ts], ts === 'sigue' ? (nc === 1 ? '1 anotado' : nc + ' anotados') : '');
+    g.font = '700 40px ' + F; g.globalAlpha = 0.95; g.fillText(cortar(g, 'Atentos al grupo por novedades.', W - 160), 80, 840); g.globalAlpha = 1;
+    rrect(g, 80, 880, W - 160, 130, 30); g.fillStyle = 'rgba(255,255,255,0.16)'; g.fill();
+    g.fillStyle = '#ffffff'; g.font = '700 36px ' + F; g.fillText('Más info 👇', 120, 935);
+    g.font = '500 32px ' + F; g.globalAlpha = 0.92;
+    g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 240), 120, 985); g.globalAlpha = 1;
+    return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo armar la imagen'))), 'image/png'));
+  }
   // Estado en grande
   const lineas = ESTADOS[ej];
   let tam = lineas.length > 1 ? 130 : 180;
@@ -743,7 +854,7 @@ const compartirEquipos = () => compartirImagen(imagenEquipos, mensajeEquipos(), 
 function mensajeEstado() {
   const p = D.partido, { tit } = grupos(), ej = estadoJuego(p);
   const cl = ej === 'suspendido' ? null : climaPartido();
-  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}${cl ? '\n' + cl.emo + ' ' + climaLinea(cl) : ''}\n${ESTADOS[ej].join(' ')}${ej === 'suspendido' ? '\n' + TERCER_TXT[tercerSusp()] : '\nVamos ' + tit.length + ' de ' + p.cupo + '. Anotate acá:'}\n${urlPublica()}`;
+  return `⚽ ${D.config.nombre} · ${fechaLarga(p.fecha)} · ${hs(p.hora)}${cl ? '\n' + cl.emo + ' ' + climaLinea(cl) : ''}\n${ESTADOS[ej].join(' ')}${ej === 'suspendido' ? '\n' + TERCER_TXT[tercerSusp()] + (tercerSusp() === 'sigue' ? ' (' + (D.comida || []).length + ((D.comida || []).length === 1 ? ' anotado)' : ' anotados)') : '') : '\nVamos ' + tit.length + ' de ' + p.cupo + '. Anotate acá:'}\n${urlPublica()}`;
 }
 async function compartirImagen(armar, texto, archivo) {
   let blob;
@@ -793,7 +904,8 @@ function estadoCard() {
       <div class="dos"><button class="btn ${tercerSusp() === 'sigue' ? '' : 'ghost'}" data-act="tercerSigue" data-s="1" aria-pressed="${tercerSusp() === 'sigue'}">🍖🍺 Sigue en pie</button>
       <button class="btn ${tercerSusp() === 'no' ? '' : 'ghost'}" data-act="tercerSigue" data-s="0" aria-pressed="${tercerSusp() === 'no'}">❌ También se suspende</button></div>
       <p class="hint" style="margin:8px 0 0">${tercerSusp() === 'confirmar' ? 'Elegí una opción: los jugadores ven "a confirmar" hasta que lo hagas.' : tercerSusp() === 'sigue' ? 'Se pueden seguir anotando para comer y cargar gastos.' : 'Los jugadores ven que no hay tercer tiempo.'}</p></div>` : ''}
-    <button class="btn full" style="margin-top:12px" data-act="compartirEstado">📣 Compartir estado en WhatsApp</button></section>`;
+    <button class="btn full" style="margin-top:12px" data-act="compartirEstado">📣 Compartir estado en WhatsApp</button>
+    ${ej === 'suspendido' && !D.esActual ? '<button class="btn full ghost" style="margin-top:10px" data-act="compartirLista">📸 Compartir lista (imagen)</button>' : ''}</section>`;
 }
 
 function resultadoCard() {
@@ -819,7 +931,7 @@ function tPartido() {
     <form id="fNuevo"><div class="grid2"><label>Día<input type="date" name="fecha" id="nFecha" data-keep value="${proxJueves(p && p.fecha)}" min="${window.hoyAR()}" required></label>
     <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
     <p class="hint">Viene con el jueves que sigue, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
-    (D.reciente && p.estado === 'cancelado' ? estadoCard() : '') +
+    (D.reciente && p.estado === 'cancelado' ? estadoCard() + (p.comida_sigue === true ? tercerTiempo(true) : '') : '') +
     (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${resultadoCard()}${lista(true)}${pagar(true)}${tercerTiempo(true)}${equipos(false)}` : '');
   const cancel = p.estado === 'cancelado';
   return `${estadoCard()}<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿No se juega el jueves? Cambialo acá y avisá por WhatsApp.</p>
@@ -907,6 +1019,10 @@ function ajustarEstado() {
     while (t > 14 && b.scrollWidth > b.clientWidth + 1) { t -= 1; b.style.fontSize = t + 'px'; }
     return t;
   };
+  document.querySelectorAll('.wdos').forEach((d) => {
+    const bs = [...d.querySelectorAll('.wbox b')], t = Math.min(...bs.map(achicar));
+    bs.forEach((b) => (b.style.fontSize = t + 'px'));
+  });
   document.querySelectorAll('.widget').forEach((w) => {
     const b = w.querySelector('.westado b'); if (!b) return;
     w.classList.remove('apilado');
@@ -935,11 +1051,11 @@ function toast(m, deshacer) {
 
 async function hacer(fn, msg, deshacer) {
   if (ocupado) return false; ocupado = true;
-  document.querySelectorAll('#app button').forEach((b) => (b.disabled = true));
+  document.querySelectorAll('#app button:not([disabled])').forEach((b) => { b.disabled = true; b.dataset.trabado = '1'; });
   let bien = false;
   try { await fn(); await recargar(); if (msg) toast(typeof msg === 'function' ? msg() : msg, deshacer); bien = true; }
   catch (e) { render(); toast(e.message || 'Algo salió mal'); }
-  finally { ocupado = false; document.querySelectorAll('#app button').forEach((b) => (b.disabled = false)); }
+  finally { ocupado = false; document.querySelectorAll('#app button[data-trabado]').forEach((b) => { b.disabled = false; delete b.dataset.trabado; }); }
   return bien;
 }
 
@@ -1027,6 +1143,28 @@ document.addEventListener('click', (e) => {
     case 'compartirLista': compartirLista(); break;
     case 'estadoJuego': { const e = b.dataset.e; hacer(() => API.admin.estado(pid, e), 'Estado: ' + ESTADOS[e].join(' ').toLowerCase()); break; }
     case 'compartirEstado': compartirEstado(); break;
+    case 'votar': {
+      const e = +b.dataset.e, o = +b.dataset.o, inp = document.getElementById('encNombre');
+      const n = (getYo().nombre || (inp && inp.value) || '').trim();
+      if (n.length < 2) { toast('Poné tu nombre para votar'); if (inp) inp.focus(); break; }
+      if (!getYo().nombre) setYo(n, claveDe(n));
+      if (inp) delete inp.dataset.dirty;
+      hacer(() => API.votar(e, o, n, miDispositivo()), 'Votaste: ' + ((D.encuestas || []).find((x) => x.id === e) || { opciones: [] }).opciones[o]); break;
+    }
+    case 'quitarVoto': hacer(() => API.quitarVoto(+b.dataset.e, miDispositivo()), 'Voto quitado'); break;
+    case 'cerrarEnc': { const c = b.dataset.c === '1'; hacer(() => API.cerrarEncuesta(+b.dataset.e, c, miDispositivo()), c ? 'Encuesta cerrada' : 'Encuesta reabierta'); break; }
+    case 'borrarEnc': if (confirm('¿Borrar la encuesta y sus votos?')) hacer(() => API.borrarEncuesta(+b.dataset.e, miDispositivo()), 'Encuesta borrada'); break;
+    case 'encMasOp': S.encOps = Math.min((S.encOps || 3) + 1, 8); render(); { const x = document.getElementById('encOp' + (S.encOps - 1)); if (x) x.focus(); } break;
+    case 'encPlantilla': {
+      const [preg, ops] = PLANTILLAS[b.dataset.k]; S.encOps = Math.max(ops.length, 2); render();
+      const set = (id, v) => { const x = document.getElementById(id); if (x) { x.value = v; x.dataset.dirty = '1'; } };
+      if (preg) set('encPreg', preg);
+      for (let k = 0; k < S.encOps; k++) set('encOp' + k, ops[k] || '');
+      const f = document.getElementById(preg ? 'encOp0' : 'encPreg'); if (f) f.focus();
+      break;
+    }
+    case 'sugLeida': hacer(() => API.admin.sugLeida(+b.dataset.id, b.dataset.l === '1'), b.dataset.l === '1' ? 'Marcada como leída' : 'Marcada como no leída'); break;
+    case 'sugBorrar': if (confirm('¿Borrar esta sugerencia?')) hacer(() => API.admin.sugBorrar(+b.dataset.id), 'Sugerencia borrada'); break;
     case 'tercerSigue': { const s = b.dataset.s === '1'; hacer(() => API.admin.tercerSigue(D.partido.id, s), s ? 'El tercer tiempo sigue en pie' : 'Tercer tiempo suspendido'); break; }
     case 'compartirEquipos': compartirEquipos(); break;
     case 'resultado': { const r = b.dataset.r || null; hacer(() => API.admin.resultado(pid, r), r ? (r === 'empate' ? 'Cargado: empate' : 'Cargado: ganó ' + (r === 'a' ? 'Pecheras' : 'Sin pechera')) : 'Resultado borrado'); break; }
@@ -1095,6 +1233,15 @@ document.addEventListener('submit', (e) => {
   } else if (f.id === 'fSumaComida') {
     const n = v('nombre'); if (!n) return;
     hacer(async () => { await API.sumarAComida(n); limpiar(); f.elements.nombre.value = ''; }, n + ' se suma al tercer tiempo');
+  } else if (f.id === 'fEnc') {
+    const preg = v('pregunta'), ops = []; for (let k = 0; k < (S.encOps || 3); k++) { const x = f.elements['op' + k]; if (x && x.value.trim()) ops.push(x.value.trim()); }
+    if (ops.length < 2) { toast('Poné al menos 2 opciones'); return; }
+    const autor = getYo().nombre || (f.elements.autor ? f.elements.autor.value.trim() : '');
+    hacer(async () => { await API.crearEncuesta(preg, ops, autor, miDispositivo()); limpiar(); S.encOps = 3; const d = document.getElementById('dEnc'); if (d) d.open = false; }, 'Encuesta creada. Mandala al grupo con 📲');
+  } else if (f.id === 'fSug') {
+    const t = v('texto');
+    if (t.length < 3) { toast('Escribí tu sugerencia'); return; }
+    hacer(async () => { await API.sugerir(t, v('nombre'), miDispositivo()); limpiar(); f.elements.texto.value = ''; }, '¡Gracias! Le llegó al organizador.');
   } else if (f.id === 'fComida') {
     const n = v('nombre'); if (!n) { toast('Escribí tu nombre'); return; }
     hacer(async () => { const r = await API.comer(n, true, claveDe(n)); setYo(n, r && r.clave); await registrar(n, 'come'); limpiar(); }, n + ' se suma al tercer tiempo');
