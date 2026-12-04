@@ -340,7 +340,8 @@ function equipos(admin) {
   return `<section class="card" id="equipos"><div class="bar"><h2>Equipos</h2>${admin ? `<span class="acts"><button class="btn sm ghost" data-act="sortear">Sortear de nuevo</button><button class="btn sm warn" data-act="borrarEquipos">${S.confirmar === 'equipos' ? '¿Seguro?' : 'Borrar equipos'}</button></span>` : ''}</div>
     ${p.resultado ? `<p class="ganador">${p.resultado === 'empate' ? '🤝 Empataron' : '🏆 Ganó ' + (p.resultado === 'a' ? 'Pecheras' : 'Sin pechera')}</p>` : ''}
     ${admin ? '<p class="hint" style="margin:0 0 10px">Tocá un jugador para pasarlo al otro equipo.</p>' : ''}
-    <div class="pitch">${mitad('a', 'Pecheras')}${mitad('b', 'Sin pechera')}</div></section>`;
+    <div class="pitch">${mitad('a', 'Pecheras')}${mitad('b', 'Sin pechera')}</div>
+    <button class="btn full wa-btn" style="margin-top:12px" data-act="compartirEquipos">👕 Compartir equipos en WhatsApp</button></section>`;
 }
 
 function lista(admin) {
@@ -368,7 +369,7 @@ function lista(admin) {
       <div class="lr-n"><b>${tit.length}</b><span>/${p.cupo}</span></div>
       <div class="lr-t"><b>${tit.length === 1 ? 'anotado' : 'anotados'}</b><span>${faltan ? (faltan === 1 ? 'Falta 1' : 'Faltan ' + faltan) : 'Cupo completo'}${sup.length ? ' · ' + sup.length + (sup.length === 1 ? ' suplente' : ' suplentes') : ''}</span>
       ${pos >= 0 ? `<span class="lr-yo">✓ Estás en la lista (N° ${pos + 1})</span>` : ps >= 0 ? `<span class="lr-yo">Sos suplente N° ${ps + 1}</span>` : ''}</div></div>
-      <button class="btn full" data-act="verLista" aria-expanded="false">👀 Ver quiénes están anotados</button></section>`;
+      <button class="btn full" data-act="verLista" aria-expanded="false">👀 Ver quiénes están anotados</button><button class="btn ghost full wa-btn" style="margin-top:10px" data-act="compartirLista">📸 Compartir lista en WhatsApp</button></section>`;
   }
   let h = `<section class="card" id="lista"><div class="ttop"><h2>Van</h2>${!admin ? '<button class="link" data-act="verLista" aria-expanded="true">Ocultar</button>' : ''}</div><ol class="lista">${slots}</ol>`;
   if (sup.length) h += `<h3 class="sub">Suplentes</h3><ol class="lista">${sup.map((i, k) => fila(i, k + 1)).join('')}</ol><p class="hint" style="margin-top:4px">Si alguien se baja, entra el primero de la lista.</p>`;
@@ -380,6 +381,7 @@ function lista(admin) {
   } else {
     h += resumen('No van', nov, false) + resumen('Se bajaron', baj, true);
   }
+  if (!admin) h += '<button class="btn ghost full wa-btn" style="margin-top:10px" data-act="compartirLista">📸 Compartir lista en WhatsApp</button>';
   return h + '</section>';
 }
 
@@ -619,11 +621,8 @@ function vPublica() {
   let h = cabecera();
   if (limpio()) return h + `<div class="wrap"><p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${encuestas(false)}${estadisticas()}${sugerir()}</div>` + pie(false);
   h += '<div class="wrap">' + lugar(false) + respuesta() + climaPublico();
-  h += D.partido.equipos ? equipos(false) + lista(false) + tercerTiempo(false) + pagar(false) : lista(false) + tercerTiempo(false) + pagar(false) + equipos(false);
-  h += `<section class="card" id="compartirJ"><h2>Compartir en WhatsApp</h2><div class="share">
-      <button class="btn" data-act="compartirLista">📸 Lista de jugadores (imagen)</button>
-      ${hayEquipos() ? '<button class="btn" data-act="compartirEquipos">👕 Equipos (imagen)</button>' : ''}</div>
-      <p class="hint">La imagen va con el link para anotarse.</p></section>`;
+  h += lista(false) + equipos(false) + tercerTiempo(false) + pagar(false);
+
   return h + amigos() + encuestas(false) + estadisticas() + sugerir() + '</div>' + pie(false);
 }
 
@@ -927,9 +926,12 @@ async function compartirLista() {
 
 function estadoCard() {
   const p = D.partido; if (!p) return '';
-  const ej = p.estado === 'cancelado' ? 'suspendido' : (p.juego || 'se_juega');
-  const op = [['se_juega', '✅ Se juega'], ['consultando', '⏳ Consultando a la cancha si se juega'], ['suspendido', '❌ Suspendido']];
-  return `<section class="card" id="estado"><h2>¿Se juega?</h2><p class="hint" style="margin:0 0 10px">Lo que elijas aparece en grande en el recuadro de arriba.</p>${climaAdmin()}
+  const pasado = window.terminado(p);
+  const ej = p.estado === 'cancelado' ? 'suspendido' : pasado ? 'se_juega' : (p.juego || 'se_juega');
+  const op = pasado
+    ? [['se_juega', '✅ Se jugó'], ['suspendido', '❌ No se jugó (suspendido)']]
+    : [['se_juega', '✅ Se juega'], ['consultando', '⏳ Consultando a la cancha si se juega'], ['suspendido', '❌ Suspendido']];
+  return `<section class="card" id="estado"><h2>${pasado ? '¿Se jugó?' : '¿Se juega?'}</h2><p class="hint" style="margin:0 0 10px">${pasado ? 'Si al final no se jugó, marcalo acá: no cuenta para las estadísticas.' : 'Lo que elijas aparece en grande en el recuadro de arriba.'}</p>${pasado ? '' : climaAdmin()}
     <div class="share">${op.map(([k, l]) => `<button class="btn ${ej === k ? '' : 'ghost'}" data-act="estadoJuego" data-e="${k}" aria-pressed="${ej === k}">${l}</button>`).join('')}</div>
     ${ej === 'suspendido' ? `<div class="tt-susp${tercerSusp() === 'confirmar' ? ' pide' : ''}"><p class="clima-t">¿Y el tercer tiempo?</p>
       <div class="dos"><button class="btn ${tercerSusp() === 'sigue' ? '' : 'ghost'}" data-act="tercerSigue" data-s="1" aria-pressed="${tercerSusp() === 'sigue'}">🍖🍺 Sigue en pie</button>
@@ -963,7 +965,7 @@ function tPartido() {
     <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
     <p class="hint">Viene con el jueves que sigue, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
     (D.reciente && p.estado === 'cancelado' ? estadoCard() + (p.comida_sigue === true ? tercerTiempo(true) : '') : '') +
-    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${equipos(false)}` : '');
+    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${estadoCard()}${resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${equipos(false)}` : '');
   const cancel = p.estado === 'cancelado';
   return `${estadoCard()}<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿No se juega el jueves? Cambialo acá y avisá por WhatsApp.</p>
       <form id="fDiaHora"><div class="grid2"><label>Día<input type="date" name="fecha" data-keep id="dFecha" value="${esc(p.fecha)}" required></label>
@@ -973,7 +975,6 @@ function tPartido() {
       <a class="btn" href="${esc(wa(mensajeInvitacion()))}" target="_blank" rel="noopener">Mandar link por WhatsApp</a>
       ${p.equipos && p.equipos.a.length ? `<a class="btn" href="${esc(wa(mensajeEquipos()))}" target="_blank" rel="noopener">Mandar equipos por WhatsApp</a>` : ''}
       <button class="btn" data-act="compartirLista">📸 Compartir lista (imagen)</button>
-      ${hayEquipos() ? '<button class="btn" data-act="compartirEquipos">👕 Compartir equipos (imagen)</button>' : ''}
       <button class="btn" data-act="compartirEstado">📣 Compartir estado (imagen)</button>
       <button class="btn ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar link</button></div></section>
     ${cancel ? '<p class="empty">Este partido está suspendido. Los jugadores lo ven así en el link.</p>' : ''}
@@ -1183,7 +1184,12 @@ document.addEventListener('click', (e) => {
     case 'reiniciar': olvidarYo(); hacer(() => API.reiniciar(), 'Datos de ejemplo reiniciados'); break;
     case 'sortear': hacer(() => API.admin.sortear(pid), 'Equipos sorteados de nuevo'); break;
     case 'compartirLista': compartirLista(); break;
-    case 'estadoJuego': { const e = b.dataset.e; hacer(() => API.admin.estado(pid, e), 'Estado: ' + ESTADOS[e].join(' ').toLowerCase()); break; }
+    case 'estadoJuego': {
+      const e = b.dataset.e, P = D.partido, antes = P.estado === 'cancelado' ? 'suspendido' : (P.juego || 'se_juega'), ts = P.comida_sigue;
+      const txt = window.terminado(P) ? (e === 'suspendido' ? 'Marcado como no jugado' : 'Marcado como jugado') : 'Estado: ' + ESTADOS[e].join(' ').toLowerCase();
+      hacer(() => API.admin.estado(pid, e), txt, antes === e ? null : async () => { await API.admin.estado(pid, antes); if (antes === 'suspendido' && ts != null) await API.admin.tercerSigue(pid, ts); });
+      break;
+    }
     case 'compartirEstado': compartirEstado(); break;
     case 'votar': {
       const e = +b.dataset.e, o = +b.dataset.o, inp = document.getElementById('encNombre');
