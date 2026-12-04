@@ -23,6 +23,9 @@
       demo: false,
       async cargar() {
         const hoy = window.hoyAR();
+        // El grupo de este link (sin la actualización 12, sigue andando como un solo grupo)
+        const grupo = await sb.rpc('mi_grupo').then((r) => (r.error ? null : r.data), () => null);
+        if (grupo && !grupo.slug) return { sinGrupo: true, grupo };
         const [config, actualId, jugadores, stats, pasados] = await Promise.all([
           q(sb.from('config').select('*').eq('id', 1).single()),
           q(sb.rpc('partido_actual')),
@@ -60,7 +63,7 @@
           sb.rpc('mis_encuestas', { p_dispositivo: disp }).then((r) => r.data || { votos: {}, creadas: [] }, () => ({ votos: {}, creadas: [] })),
           sb.rpc('sugerencias_admin').then((r) => (r.error ? sb.from('sugerencias').select('id,texto,nombre,leida,creado').order('creado', { ascending: false }).limit(100).then((x) => x.data || [], () => []) : r.data || []), () => [])
         ]);
-        return { config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias };
+        return { grupo, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias };
       },
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
@@ -82,8 +85,17 @@
         const { data } = await sb.auth.getSession();
         if (!data.session) return null;
         const admin = await q(sb.rpc('es_admin'));
-        return { email: data.session.user.email, admin: !!admin };
+        const g = await sb.rpc('mi_grupo').then((r) => (r.error ? null : r.data), () => null);
+        return { email: data.session.user.email, admin: !!admin, mio: g ? g.mio : null, multi: !!g };
       },
+      async registrarse(email, pass) {
+        const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: location.href.split('#')[0] + '#admin' } });
+        if (error) throw new Error(/registered|exists/i.test(error.message) ? 'Ese mail ya tiene cuenta. Entrá con tu contraseña.' : /password/i.test(error.message) ? 'La contraseña tiene que tener al menos 6 caracteres.' : 'No se pudo crear la cuenta: ' + error.message);
+        if (!data.session) return { confirmar: true };
+        return this.sesion();
+      },
+      crearGrupo: (slug, nombre) => q(sb.rpc('crear_grupo', { p_slug: slug, p_nombre: nombre })),
+      slugLibre: (slug) => q(sb.rpc('slug_libre', { p_slug: slug })),
       async entrar(email, pass) {
         const { error } = await sb.auth.signInWithPassword({ email, password: pass });
         if (error) throw new Error('Mail o contraseña incorrectos');
@@ -278,6 +290,7 @@
         const esActual = !!partido;
         if (!partido) partido = [...DB.partidos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id)[0] || null;
         return ok({
+          grupo: { slug: 'demo', nombre: DB.config.nombre, activo: true, admin: logueado, mio: logueado ? 'demo' : null },
           config: DB.config, partido, esActual, reciente: !esActual && !!partido && window.reciente(partido), jugadores: DB.jugadores, stats: stats(),
           inscripciones: partido ? DB.ins.filter((i) => i.partido_id === partido.id).sort(porLlegada) : [],
           comida: partido ? DB.comida.filter((c) => c.partido_id === partido.id) : [],
@@ -419,7 +432,10 @@
         const j = DB.jugadores.find((x) => x.nombre.toLowerCase() === String(nombre || '').trim().replace(/\s+/g, ' ').toLowerCase());
         if (j) DB.registros.push({ partido_id: p.id, jugador_id: j.id, dispositivo: disp, equipo: equipo || '', accion, creado: new Date().toISOString() });
       }).catch(() => {}),
-      sesion: () => ok(logueado ? { email: 'demo@ejemplo.com', admin: true } : null),
+      sesion: () => ok(logueado ? { email: 'demo@ejemplo.com', admin: true, mio: 'demo', multi: true } : null),
+      registrarse: () => ok({ confirmar: true }),
+      crearGrupo: (slug) => ok(slug),
+      slugLibre: () => ok(true),
       entrar(email, pass) {
         if (!email || !pass) return Promise.reject(new Error('Completá mail y contraseña'));
         logueado = true; try { localStorage.setItem(KEY + '-s', '1'); } catch (e) {}

@@ -26,10 +26,15 @@ let API = null, D = null, ocupado = false;
 const S = { sesion: null, tab: 'partido', error: null, confirmar: null, amigoForm: false, editCel: null, editNom: null };
 
 /* ---------- Identidad del celular ---------- */
-const YO = 'futbol-yo-v2';
+// El grupo de este link (?g=los-del-martes). Sin nada: el grupo de siempre.
+const GRUPO = (new URLSearchParams(location.search).get('g') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+const SUF = GRUPO ? ':' + GRUPO : '';
+const slugDe = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const linkGrupo = (slug) => location.origin + location.pathname + '?g=' + slug;
+const YO = 'futbol-yo-v2' + SUF;
 const getYo = () => { try { return JSON.parse(localStorage.getItem(YO)) || {}; } catch (e) { return {}; } };
 // Las claves de cada nombre quedan guardadas en el celular aunque toquen "No soy..."
-const CLAVES = 'futbol-claves';
+const CLAVES = 'futbol-claves' + SUF;
 const getClaves = () => { try { return JSON.parse(localStorage.getItem(CLAVES)) || {}; } catch (e) { return {}; } };
 const claveDe = (nombre) => getClaves()[String(nombre || '').trim().toLowerCase()] || null;
 const setYo = (nombre, clave) => {
@@ -445,7 +450,7 @@ const comidaAbierta = () => !!D.partido && (D.partido.estado !== 'cancelado' || 
 const tercerSusp = () => { const p = D.partido; return !p || p.estado !== 'cancelado' ? '' : p.comida_sigue === true ? 'sigue' : p.comida_sigue === false ? 'no' : 'confirmar'; };
 const TERCER_CORTO = { sigue: 'SIGUE EN PIE', no: 'SUSPENDIDO', confirmar: 'A CONFIRMAR' };
 const TERCER_TXT = { sigue: '🍖🍺 El tercer tiempo sigue en pie', no: '🍖 El tercer tiempo también se suspende', confirmar: '🍖 Tercer tiempo: a confirmar' };
-const MIS_GASTOS = 'futbol-mis-gastos';
+const MIS_GASTOS = 'futbol-mis-gastos' + SUF;
 const misGastos = () => { try { return JSON.parse(localStorage.getItem(MIS_GASTOS)) || []; } catch (e) { return []; } };
 const guardarMiGasto = (id) => { try { const m = misGastos(); m.push(id); localStorage.setItem(MIS_GASTOS, JSON.stringify(m.slice(-50))); } catch (e) {} };
 
@@ -669,14 +674,44 @@ const pie = (admin) => `<footer>${admin ? '<a href="#jugadores">Ver la página d
 
 /* ---------- Panel del organizador ---------- */
 function login() {
-  return `<div class="wrap"><section class="card"><h2>Panel del organizador</h2>
+  const reg = !!S.registro;
+  return `<div class="wrap"><section class="card"><h2>${reg ? 'Creá tu cuenta de organizador' : 'Panel del organizador'}</h2>
     ${API.demo ? '<p class="yo">Modo demo: entrá con cualquier mail y contraseña.</p>' : ''}
-    <form id="fLogin"><label>Mail<input name="email" type="email" autocomplete="username" required></label><label>Contraseña<input name="pass" type="password" autocomplete="current-password" required></label><button class="btn full" type="submit">Entrar</button></form></section></div>${pie(true)}`;
+    ${S.confirmarMail ? '<p class="tt-aviso si">Te mandamos un mail para confirmar la cuenta. Abrilo, tocá el link y después entrá acá con tu mail y contraseña.</p>' : ''}
+    ${reg ? `<form id="fRegistro"><label>Mail<input name="email" type="email" autocomplete="username" required></label>
+      <label>Contraseña<input name="pass" type="password" autocomplete="new-password" minlength="6" required></label>
+      <label>Repetí la contraseña<input name="pass2" type="password" autocomplete="new-password" minlength="6" required></label>
+      <button class="btn full" type="submit">Crear cuenta</button></form>
+      <p class="hint" style="margin-top:12px">¿Ya tenés cuenta? <button class="link" data-act="modoLogin" data-r="0">Entrar</button></p>`
+    : `<form id="fLogin"><label>Mail<input name="email" type="email" autocomplete="username" required></label><label>Contraseña<input name="pass" type="password" autocomplete="current-password" required></label><button class="btn full" type="submit">Entrar</button></form>
+      <p class="hint" style="margin-top:12px">¿Querés armar tu propio grupo? <button class="link" data-act="modoLogin" data-r="1">Creá tu cuenta</button></p>`}
+    </section></div>${pie(true)}`;
+}
+
+// Entró con su cuenta pero no es el organizador de este link
+function sinPermiso() {
+  const s = S.sesion;
+  if (s.multi && s.mio) {
+    return `<div class="wrap"><section class="card"><h2>Este no es tu grupo</h2><p>Con ${esc(s.email)} manejás otro grupo.</p>
+      <a class="btn full" style="margin-top:12px" href="${esc(linkGrupo(s.mio))}#admin">Ir a mi grupo</a>
+      <button class="btn ghost full" style="margin-top:10px" data-act="salir">Salir</button></section></div>`;
+  }
+  if (s.multi) {
+    const sug = S.slugSug || '';
+    return `<div class="wrap"><section class="card"><h2>Armá tu grupo</h2>
+      <p class="hint" style="margin:0 0 12px">Entraste como ${esc(s.email)}. Con este mail podés tener un grupo.</p>
+      <form id="fCrearGrupo"><label>Nombre del grupo<input id="cgNombre" name="nombre" data-keep maxlength="40" placeholder="Los del martes" required></label>
+      <label>Link del grupo<input id="cgSlug" name="slug" data-keep maxlength="40" placeholder="${esc(sug || 'los-del-martes')}" autocapitalize="off" autocomplete="off"></label>
+      <p class="hint" style="margin:-4px 0 12px">Solo letras, números y guiones. Si lo dejás vacío, se arma con el nombre.</p>
+      <button class="btn full" type="submit">Crear grupo</button></form>
+      <button class="btn ghost full" style="margin-top:10px" data-act="salir">Salir</button></section></div>`;
+  }
+  return `<div class="wrap"><section class="card"><h2>Falta un paso</h2><p>Entraste como ${esc(s.email)}, pero todavía no figurás como organizador. Ejecutá en Supabase la última línea del archivo de la base de datos con tu mail.</p><button class="btn ghost" data-act="salir">Salir</button></section></div>`;
 }
 
 function vAdmin() {
-  if (!S.sesion) return cabecera() + login();
-  if (!S.sesion.admin) return `<div class="wrap"><section class="card"><h2>Falta un paso</h2><p>Entraste como ${esc(S.sesion.email)}, pero todavía no figurás como organizador. Ejecutá en Supabase la última línea del archivo de la base de datos con tu mail.</p><button class="btn ghost" data-act="salir">Salir</button></section></div>`;
+  if (!S.sesion) return (D.sinGrupo ? '' : cabecera()) + login();
+  if (!S.sesion.admin || D.sinGrupo) return sinPermiso();
   const ic = {
     partido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="currentColor"/><path d="M12 3v4.5M15.6 10.1l4.9-1.3M14.2 14.3l3 4M9.8 14.3l-3 4M8.4 10.1L3.5 8.8"/></svg>',
     stats: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="12" width="4" height="8.5" rx="1.2"/><rect x="10" y="7" width="4" height="13.5" rx="1.2"/><rect x="16.5" y="3.5" width="4" height="17" rx="1.2"/></svg>',
@@ -1068,6 +1103,12 @@ function render() {
     app.innerHTML = S.error ? `<div class="wrap"><p class="empty">${esc(S.error)}</p><button class="btn" data-act="reintentar">Reintentar</button></div>` : '<p style="text-align:center;padding:40px">Cargando…</p>';
     return;
   }
+  if (D.sinGrupo) {
+    document.title = 'Fútbol con amigos';
+    app.innerHTML = esAdminVista() ? vAdmin() : `<div class="wrap" style="padding-top:60px"><section class="card"><h2>Este grupo no existe</h2><p>Revisá que el link esté completo, o pedile al organizador que te lo mande de nuevo.</p></section></div>`;
+    document.body.classList.toggle('contab', false);
+    return;
+  }
   document.title = D.config.nombre;
   app.innerHTML = (API.demo ? '<p class="demo">Modo demo: datos de ejemplo guardados solo en este navegador.</p>' : '') + (esAdminVista() ? vAdmin() : vPublica());
   document.body.classList.toggle('contab', !!app.querySelector('.tabbar'));
@@ -1227,6 +1268,7 @@ document.addEventListener('click', (e) => {
     case 'como': hacer(async () => { const r = await API.comer(yo.nombre, true, yo.clave); setYo(yo.nombre, r && r.clave); await registrar(yo.nombre, 'come'); }, 'Te sumaste al tercer tiempo'); break;
     case 'noCome': case 'noComo': hacer(() => API.comer(yo.nombre, false, yo.clave), 'Listo, no te quedás'); break;
     case 'amigo': hacer(() => API.amigo(yo.nombre, yo.clave, id, b.dataset.a), 'Listo'); break;
+    case 'modoLogin': S.registro = b.dataset.r === '1'; S.confirmarMail = false; render(); break;
     case 'salir': hacer(async () => { await API.salir(); S.sesion = null; }, 'Sesión cerrada'); break;
     case 'reiniciar': olvidarYo(); hacer(() => API.reiniciar(), 'Datos de ejemplo reiniciados'); break;
     case 'sortear': hacer(() => API.admin.sortear(pid), 'Equipos sorteados de nuevo'); break;
@@ -1363,6 +1405,21 @@ document.addEventListener('submit', (e) => {
     const n = v('amigo'), juega = f.elements.juega.checked, come = f.elements.come.checked;
     if (!n) return;
     hacer(async () => { const r = await API.sumarAmigo(yo.nombre, yo.clave, n, juega, come, miDispositivo(), await miEquipo()); setYo(yo.nombre, r && r.clave); limpiar(); S.amigoForm = false; }, n + ' quedó sumado como tu amigo');
+  } else if (f.id === 'fRegistro') {
+    if (f.elements.pass.value !== f.elements.pass2.value) { toast('Las contraseñas no coinciden'); return; }
+    hacer(async () => {
+      const r = await API.registrarse(v('email'), f.elements.pass.value);
+      if (r && r.confirmar) { S.confirmarMail = true; S.registro = false; } else S.sesion = r;
+    }, () => (S.confirmarMail ? 'Revisá tu mail para confirmar la cuenta' : 'Cuenta creada'));
+  } else if (f.id === 'fCrearGrupo') {
+    const nombre = v('nombre'), slug = slugDe(v('slug') || nombre);
+    if (slug.length < 3) { toast('El link tiene que tener al menos 3 letras'); return; }
+    hacer(async () => {
+      const s = await API.crearGrupo(slug, nombre);
+      limpiar();
+      if (API.demo) return;
+      location.href = linkGrupo(s) + '#admin';
+    }, 'Grupo creado');
   } else if (f.id === 'fLogin') {
     hacer(async () => { S.sesion = await API.entrar(v('email'), f.elements.pass.value); });
   } else if (f.id === 'fAgregar') {
@@ -1422,7 +1479,7 @@ try { if ('serviceWorker' in navigator && location.protocol === 'https:') naviga
   try {
     if (cfg.supabaseUrl && cfg.supabaseKey) {
       await cargarScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.0/dist/umd/supabase.js');
-      API = window.crearApiSupabase(window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey));
+      API = window.crearApiSupabase(window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, GRUPO ? { global: { headers: { 'x-grupo': GRUPO } } } : {}));
     } else {
       API = window.crearApiDemo();
     }
