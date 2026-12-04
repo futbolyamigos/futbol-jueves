@@ -29,6 +29,11 @@ const S = { sesion: null, tab: 'partido', error: null, confirmar: null, amigoFor
 // El grupo de este link (?g=los-del-martes). Sin nada: el grupo de siempre.
 const GRUPO = (new URLSearchParams(location.search).get('g') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
 const SUF = GRUPO ? ':' + GRUPO : '';
+// Vuelta desde Mercado Pago (?g=grupo&pago=1&payment_id=...&status=...)
+const QS = new URLSearchParams(location.search);
+const VOLVIO_PAGO = QS.has('pago') ? { pago: (QS.get('payment_id') || QS.get('collection_id') || '').replace(/\D/g, ''), fallo: QS.has('fallo') || /rejected|failure/.test(QS.get('status') || QS.get('collection_status') || '') } : null;
+if (VOLVIO_PAGO) history.replaceState(null, '', location.pathname + (GRUPO ? '?g=' + GRUPO : '') + '#admin');
+S.pago = VOLVIO_PAGO;
 const slugDe = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const linkGrupo = (slug) => location.origin + location.pathname + '?g=' + slug;
 // Colores de la app (cada organizador elige en Ajustes)
@@ -714,6 +719,41 @@ function login() {
     </section></div>${pie(true)}`;
 }
 
+// Grupo creado pero sin pagar: pantalla para activarlo
+function vPago() {
+  const g = D.grupo || {}, email = S.sesion.email;
+  if (g.pagado) return `<div class="wrap" style="padding-top:40px"><section class="card"><h2>Tu grupo está pausado</h2><p>El administrador de la app pausó este grupo. Si creés que es un error, comunicate con él.</p><button class="btn ghost full" data-act="salir">Salir</button></section></div>`;
+  if (S.pago && !S.pago.fallo && !S.pago.auto) { S.pago.auto = true; setTimeout(() => revisarPago(false), 300); }
+  const fallo = S.pago && S.pago.fallo, esperando = S.pago && !fallo;
+  return `<div class="wrap" style="padding-top:28px"><section class="card pagoapp">
+    <p class="kick">Último paso</p><h2>Activá tu grupo</h2>
+    <p class="pa-grupo"><b>${esc(g.nombre || D.config.nombre)}</b><span>${esc(linkGrupo(g.slug || GRUPO).replace(/^https?:\/\//, ''))}</span></p>
+    <div class="pa-precio"><b>${pesos(PRECIO_APP)}</b><span>Pago único · sin cuotas</span></div>
+    <ul class="pa-lista"><li>Tus jugadores se anotan con un link, sin instalar nada</li><li>Lista, equipos, tercer tiempo, encuestas y estadísticas</li><li>Clima del partido, cobro de la cancha y colores a elección</li></ul>
+    <p class="tt-aviso">⚠️ <b>Un pago por mail.</b> Con ${esc(email)} podés tener un solo grupo. Para armar otro grupo hace falta otro mail.</p>
+    ${fallo ? '<p class="tt-aviso no">El pago no se completó. Podés probar de nuevo.</p>' : ''}
+    ${esperando ? `<p class="tt-aviso si">${S.revisando ? '⏳ Revisando tu pago…' : 'Si ya pagaste, se activa solo en unos segundos. Si pagaste en efectivo, puede tardar un poco más.'}</p>` : ''}
+    <button class="btn full btn-mp" data-act="pagar"${S.yendoMP ? ' disabled' : ''}><span>${S.yendoMP ? 'Abriendo' : 'Pagar con'}</span><img src="mercadopago.png" alt="Mercado Pago" width="111" height="30"></button>
+    <button class="btn ghost full" style="margin-top:10px" data-act="revisarPago"${S.revisando ? ' disabled' : ''}>Ya pagué, revisar</button>
+    <p class="hint" style="margin:12px 0 0;text-align:center">Con tarjeta, dinero en Mercado Pago o efectivo.</p>
+    <p style="text-align:center;margin:8px 0 0"><button class="link" data-act="salir">Salir</button></p>
+  </section></div>`;
+}
+async function revisarPago(manual) {
+  if (S.revisando) return;
+  S.revisando = true; render();
+  try {
+    for (let i = 0; i < (manual ? 1 : 6); i++) {
+      if (await API.verificarPago(S.pago && S.pago.pago)) {
+        S.pago = null; S.revisando = false; await recargar(); toast('¡Listo! Tu grupo ya está activo 🎉'); return;
+      }
+      if (!manual) await new Promise((r) => setTimeout(r, 4000));
+    }
+    if (manual) toast('Todavía no llegó la confirmación de Mercado Pago. Si pagaste en efectivo, puede tardar.');
+  } catch (e) { toast(e.message || 'No se pudo revisar el pago'); }
+  S.revisando = false; render();
+}
+
 // Entró con su cuenta pero no es el organizador de este link
 function sinPermiso() {
   const s = S.sesion;
@@ -738,6 +778,7 @@ function sinPermiso() {
 function vAdmin() {
   if (!S.sesion) return (D.sinGrupo ? '' : cabecera()) + login();
   if (!S.sesion.admin || D.sinGrupo) return sinPermiso();
+  if (D.grupo && D.grupo.activo === false && D.grupo.admin) return vPago();
   const ic = {
     partido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="currentColor"/><path d="M12 3v4.5M15.6 10.1l4.9-1.3M14.2 14.3l3 4M9.8 14.3l-3 4M8.4 10.1L3.5 8.8"/></svg>',
     stats: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="12" width="4" height="8.5" rx="1.2"/><rect x="10" y="7" width="4" height="13.5" rx="1.2"/><rect x="16.5" y="3.5" width="4" height="17" rx="1.2"/></svg>',
@@ -1180,7 +1221,9 @@ function render() {
   }
   if (D.sinGrupo) {
     document.title = 'Fútbol con amigos';
-    app.innerHTML = esAdminVista() ? vAdmin() : `<div class="wrap" style="padding-top:60px"><section class="card"><h2>Este grupo no existe</h2><p>Revisá que el link esté completo, o pedile al organizador que te lo mande de nuevo.</p></section></div>`;
+    app.innerHTML = esAdminVista() ? vAdmin() : (D.grupo && D.grupo.pendiente)
+      ? `<div class="wrap" style="padding-top:60px"><section class="card"><h2>${esc(D.grupo.nombre)}</h2><p>Este grupo todavía no está activo. Cuando el organizador termine de activarlo, vas a poder anotarte acá con este mismo link.</p></section></div>`
+      : `<div class="wrap" style="padding-top:60px"><section class="card"><h2>Este grupo no existe</h2><p>Revisá que el link esté completo, o pedile al organizador que te lo mande de nuevo.</p></section></div>`;
     document.body.classList.toggle('contab', false);
     return;
   }
@@ -1324,6 +1367,11 @@ document.addEventListener('click', (e) => {
         async () => { await API.admin.config({ tema: antes }); });
       break;
     }
+    case 'pagar':
+      S.yendoMP = true; render();
+      API.pagar().then((u) => { location.href = u; }).catch((e) => { S.yendoMP = false; render(); toast(e.message); });
+      break;
+    case 'revisarPago': revisarPago(true); break;
     case 'duenoCargar': cargarDueno(); break;
     case 'duenoFiltro': S.duenoFiltro = b.dataset.f; render(); break;
     case 'duenoPago': {

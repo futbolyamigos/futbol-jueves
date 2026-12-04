@@ -1754,6 +1754,56 @@ alter table config add column if not exists tema text not null default 'verde';
 select arreglar_duenos();
 
 
+-- ============================================================
+-- Actualización 15: cobro único con Mercado Pago.
+-- Los grupos nuevos arrancan sin activar hasta que pagan.
+-- Los grupos que ya existen no cambian.
+-- Se puede correr más de una vez.
+-- ============================================================
+
+alter table grupos alter column activo set default false;
+alter table grupos add column if not exists mp_pago text;
+
+-- Registro de pagos que avisa Mercado Pago (solo lo escriben las funciones de Supabase)
+create table if not exists pagos_app (
+  id        bigint generated always as identity primary key,
+  mp_pago   text not null unique,
+  grupo_id  bigint references grupos(id) on delete set null,
+  estado    text,
+  monto     numeric,
+  email     text,
+  creado    timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+alter table pagos_app enable row level security;
+revoke all on pagos_app from anon, authenticated;
+
+-- Datos del grupo de este link. Si el grupo existe pero no está activo, lo avisa (pendiente).
+drop function if exists mi_grupo();
+create function mi_grupo() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare g grupos; h json; s text; mio text;
+begin
+  mio := (select slug from grupos where owner = public.yo());
+  select * into g from grupos where id = grupo_actual();
+  if found then
+    return json_build_object('slug', g.slug, 'nombre', g.nombre, 'activo', g.activo, 'pagado', g.pagado_en is not null,
+                             'admin', public.yo() is not null and g.owner = public.yo(), 'mio', mio);
+  end if;
+  begin h := nullif(current_setting('request.headers', true), '')::json; exception when others then h := null; end;
+  s := lower(nullif(trim(h ->> 'x-grupo'), ''));
+  if s is not null and exists (select 1 from grupos where slug = s) then
+    return json_build_object('slug', null, 'pendiente', true, 'nombre', (select nombre from grupos where slug = s),
+                             'activo', false, 'admin', false, 'mio', mio);
+  end if;
+  return json_build_object('slug', null, 'nombre', null, 'activo', false, 'admin', false, 'mio', mio);
+end $$;
+revoke execute on function mi_grupo() from public;
+grant execute on function mi_grupo() to anon, authenticated;
+
+select arreglar_duenos();
+
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --

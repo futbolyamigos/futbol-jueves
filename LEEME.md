@@ -76,6 +76,19 @@ La app ya maneja varios grupos con una sola base de datos. Cada grupo tiene sus 
 - En Supabase, **Authentication → Sign In / Providers → Email** tiene que estar activado (lo está por defecto) para que se puedan registrar.
 - Cada vez que corras una actualización nueva de la base, al final va `select arreglar_duenos();` (ya viene incluido).
 
+## Cobro con Mercado Pago (actualización 15)
+Los grupos nuevos arrancan **sin activar**. El organizador ve la pantalla "Activá tu grupo" ($20.000, pago único, un grupo por mail) y paga con Mercado Pago. Cuando el pago queda aprobado, el grupo se activa solo y aparece como "Pagó" en el panel del dueño. Mientras no paga, sus jugadores ven "Este grupo todavía no está activo".
+
+Las dos funciones de Supabase están en la carpeta `supabase-funciones`:
+- `pagar-grupo`: arma el pago y revisa si ya pagó.
+- `aviso-mp`: recibe el aviso de Mercado Pago (tiene que tener **Verify JWT desactivado**).
+
+Secretos en Supabase → Edge Functions → Secrets:
+- `MP_ACCESS_TOKEN` (obligatorio): Access Token de producción de la aplicación de Mercado Pago.
+- `PRECIO_GRUPO` (opcional): para probar con un monto chico. Si no está, cobra 20000.
+
+Cada pago se revisa directamente con Mercado Pago antes de activar el grupo. Si se devuelve la plata o hay contracargo, el grupo vuelve a quedar sin activar.
+
 ## Panel del dueño (actualización 14)
 Si entrás como organizador con tu cuenta (la que está en `admins`), aparece la pestaña **Dueño**. Ahí ves todos los grupos, el mail de quien lo creó, cuántos jugadores y partidos tiene y si pagó. Podés **marcar pagado**, **quitar el pago** y **desactivar** o **activar** un grupo. Cuando se conecte Mercado Pago, el pago se va a marcar solo.
 
@@ -95,7 +108,7 @@ En la tarjeta **La cancha** de tu panel cambiás entre cuántos se divide (− /
 - Desde cada celular se anota una sola persona por partido, y puede sumar un solo amigo. Si alguien trae más, lo agregás vos desde tu panel.
 - En tu panel, debajo de cada nombre ves desde qué celular se anotó (modelo y un código). Con "Ponerle nombre" le agregás, por ejemplo, el número de teléfono, y queda guardado para los próximos partidos. Si alguien borra los datos del navegador o usa modo incógnito, el celular aparece con otro código: lo vas a notar porque se repite el modelo.
 
-## Tercer tiempo sin jugar 
+## Tercer tiempo sin jugar
 El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y toca "Me quedo a comer y tomar".
 
 ## Bueno saber

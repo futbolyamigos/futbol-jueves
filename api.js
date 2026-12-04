@@ -18,6 +18,18 @@
 
   /* ---------------- Supabase ---------------- */
   window.crearApiSupabase = function (sb) {
+    // Llama a una función de Supabase (Edge Function) y devuelve un mensaje claro si falla
+    async function funcion(nombre, body) {
+      const { data, error } = await sb.functions.invoke(nombre, { body });
+      if (error) {
+        let m = '';
+        try { m = (await error.context.json()).error; } catch (e) { /* sin detalle */ }
+        if (!m) m = 'No se pudo conectar con el cobro. Probá de nuevo en un rato.';
+        throw new Error(m);
+      }
+      if (data && data.error) throw new Error(data.error);
+      return data || {};
+    }
     const q = async (pr) => { const { data, error } = await pr; if (error) throw new Error(error.message); return data; };
     return {
       demo: false,
@@ -98,6 +110,8 @@
         return this.sesion();
       },
       crearGrupo: (slug, nombre) => q(sb.rpc('crear_grupo', { p_slug: slug, p_nombre: nombre })),
+      async pagar() { return (await funcion('pagar-grupo', { accion: 'crear', volver: location.origin + location.pathname })).url; },
+      async verificarPago(pago) { return !!(await funcion('pagar-grupo', { accion: 'verificar', pago: pago || '' })).activo; },
       duenoGrupos: async () => (await q(sb.rpc('dueno_grupos'))) || [],
       duenoGrupo: (id, activo, pagado) => q(sb.rpc('dueno_grupo', { p_id: id, p_activo: activo, p_pagado: pagado })),
       slugLibre: (slug) => q(sb.rpc('slug_libre', { p_slug: slug })),
@@ -453,6 +467,8 @@
         return ok(null);
       },
       registrarse: () => ok({ confirmar: true }),
+      pagar: () => Promise.reject(new Error('En el modo demo no se cobra nada.')),
+      verificarPago: () => ok(true),
       crearGrupo: (slug) => ok(slug),
       slugLibre: () => ok(true),
       entrar(email, pass) {
