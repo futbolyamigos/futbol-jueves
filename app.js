@@ -611,8 +611,16 @@ function statsAdmin() {
 
 /* ---------- Vista de los jugadores ---------- */
 async function sumarmeComida(n) {
-  try { const r = await API.comer(n, true, claveDe(n)); setYo(n, (r && r.clave) || claveDe(n)); await registrar(n, 'come'); } catch (e) { toast('Quedaste anotado para jugar, pero no se pudo sumar al tercer tiempo: ' + e.message); }
+  try { const r = await API.comer(n, true, claveDe(n), miDispositivo()); setYo(n, (r && r.clave) || claveDe(n)); await registrar(n, 'come'); } catch (e) { toast('Quedaste anotado para jugar, pero no se pudo sumar al tercer tiempo: ' + e.message); }
 }
+// Explica cómo funciona el cupo y los suplentes (se muestra antes de anotarse)
+function reglaCupo() {
+  const p = D.partido, { tit, sup } = grupos(), lleno = tit.length >= p.cupo, faltan = p.cupo - tit.length;
+  return lleno
+    ? `<p class="regla lleno">🔁 <b>Ya son ${p.cupo}, cupo completo.</b> Si te anotás, quedás de <b>suplente N° ${sup.length + 1}</b>. Si alguien se baja, el primer suplente entra solo en su lugar (y en su equipo), y así en orden.</p>`
+    : `<p class="regla">ℹ️ Juegan <b>${p.cupo}</b> (${faltan === 1 ? 'falta 1' : 'faltan ' + faltan}). Al completarse se arman los equipos solos. Los que se anoten después quedan de <b>suplentes</b> y entran en orden si alguien se baja.</p>`;
+}
+const textoVoy = () => (grupos().tit.length >= D.partido.cupo ? 'Voy de suplente' : 'Voy');
 function respuesta() {
   const p = D.partido;
   if (!abierto()) return `<p class="empty">${p.estado === 'cancelado' ? 'Este partido se suspendió.' : 'Este partido ya se jugó. Si todavía no pagaste la cancha, transferí ' + pesos(division().cu) + (D.config.alias_pago ? ' a ' + esc(D.config.alias_pago) : '') + '. Cuando el organizador abra el próximo, te vas a poder anotar acá.'}</p>`;
@@ -621,13 +629,13 @@ function respuesta() {
     return `<section class="card" id="resp"><h2>¿Vas el ${esc(fechaLarga(p.fecha).split(' ')[0].toLowerCase())}?</h2>
       <form id="fResp"><input id="nom" data-keep name="nombre" list="jl" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
       ${comidaAbierta() ? '<label class="tt-check"><input type="checkbox" id="ttVoy" name="tercer" data-keep> 🍖🍺 Si voy, me quedo al tercer tiempo</label>' : ''}
-      <div class="dos"><button class="btn" type="submit" name="r" value="voy">Voy</button><button class="btn ghost" type="submit" name="r" value="no_voy">No voy</button></div></form>
-      ${datalist()}<p class="hint">Poné tu nombre real: desde cada celular se anota una sola persona.</p></section>`;
+      <div class="dos"><button class="btn" type="submit" name="r" value="voy">${textoVoy()}</button><button class="btn ghost" type="submit" name="r" value="no_voy">No voy</button></div></form>
+      ${datalist()}${reglaCupo()}<p class="hint">Poné tu nombre real: desde cada celular se anota una sola persona.</p></section>`;
   }
   const e = ins ? ins.estado : null;
   const textos = {
     anotado: `Estás anotado.${yo && equipoDe(yo.id) ? ` Jugás en <b>${equipoDe(yo.id)}</b>.` : ''}`,
-    suplente: `Estás de suplente N° ${grupos().sup.findIndex((i) => i.jugador_id === (yo && yo.id)) + 1}. Si alguien se baja, entrás.`,
+    suplente: `Estás de <b>suplente N° ${grupos().sup.findIndex((i) => i.jugador_id === (yo && yo.id)) + 1}</b>. Si alguien se baja, entrás solo en su lugar, sin hacer nada. Los suplentes entran en el orden en que se anotaron.`,
     no_va: 'Dijiste que no vas.',
     bajado: 'Te bajaste de este partido.'
   };
@@ -636,7 +644,7 @@ function respuesta() {
   if (e === 'anotado' || e === 'suplente') {
     botones = `<button class="btn warn full" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Cuenta como baja' : '¿Seguro?') : 'Me bajo'}</button>`;
   } else {
-    botones = `${comidaAbierta() ? '<label class="tt-check"><input type="checkbox" id="ttVoy" name="tercer" data-keep> 🍖🍺 Si voy, me quedo al tercer tiempo</label>' : ''}<div class="dos"><button class="btn" data-act="responder" data-r="voy">Voy</button>${e === 'no_va' || e === 'bajado' ? '' : '<button class="btn ghost" data-act="responder" data-r="no_voy">No voy</button>'}</div>`;
+    botones = `${comidaAbierta() ? '<label class="tt-check"><input type="checkbox" id="ttVoy" name="tercer" data-keep> 🍖🍺 Si voy, me quedo al tercer tiempo</label>' : ''}<div class="dos"><button class="btn" data-act="responder" data-r="voy">${textoVoy()}</button>${e === 'no_va' || e === 'bajado' ? '' : '<button class="btn ghost" data-act="responder" data-r="no_voy">No voy</button>'}</div>${reglaCupo()}`;
   }
   const juega = e === 'anotado' || e === 'suplente';
   const yaSumoAmigo = !!yo && (D.inscripciones.some((i) => i.invitado_por === yo.id) || (D.comida || []).some((c) => c.invitado_por === yo.id));
@@ -1301,7 +1309,7 @@ async function responderYo(n, r) {
   setYo(n, res && res.clave);
   return res;
 }
-const textoEstado = { anotado: 'Listo, estás anotado. Transferí lo de la cancha y compartí la lista en el grupo', suplente: 'Quedaste de suplente', no_va: 'Anotamos que no vas', bajado: 'Te bajaste. Gracias por avisar' };
+const textoEstado = { anotado: 'Listo, estás anotado. Transferí lo de la cancha y compartí la lista en el grupo', suplente: 'Quedaste de suplente: si alguien se baja, entrás solo en su lugar', no_va: 'Anotamos que no vas', bajado: 'Te bajaste. Gracias por avisar' };
 
 document.addEventListener('input', (e) => { if (e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
 document.addEventListener('change', (e) => { if (e.target.type === 'checkbox' && e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
@@ -1412,8 +1420,8 @@ document.addEventListener('click', (e) => {
     case 'statsTodo': { const antes = D.config.stats_desde; hacer(() => API.admin.restaurarStats({ desde: null, ajustes: null }), 'Ahora cuentan todos los partidos', () => API.admin.restaurarStats({ desde: antes, ajustes: null })); break; }
     case 'noSoy': olvidarYo(); S.amigoForm = false; render(); break;
     case 'amigoForm': S.amigoForm = !S.amigoForm; render(); if (S.amigoForm) { const el = document.getElementById('amNom'); if (el) el.focus(); } break;
-    case 'como': hacer(async () => { const r = await API.comer(yo.nombre, true, yo.clave); setYo(yo.nombre, r && r.clave); await registrar(yo.nombre, 'come'); }, 'Te sumaste al tercer tiempo'); break;
-    case 'noCome': case 'noComo': hacer(() => API.comer(yo.nombre, false, yo.clave), 'Listo, no te quedás'); break;
+    case 'como': hacer(async () => { const r = await API.comer(yo.nombre, true, yo.clave, miDispositivo()); setYo(yo.nombre, r && r.clave); await registrar(yo.nombre, 'come'); }, 'Te sumaste al tercer tiempo'); break;
+    case 'noCome': case 'noComo': hacer(async () => { const r = await API.comer(yo.nombre, false, yo.clave, miDispositivo()); if (r && r.clave) setYo(yo.nombre, r.clave); }, 'Listo, no te quedás'); break;
     case 'amigo': hacer(() => API.amigo(yo.nombre, yo.clave, id, b.dataset.a), 'Listo'); break;
     case 'modoLogin': S.registro = b.dataset.r === '1'; S.confirmarMail = false; render(); break;
     case 'salir': hacer(async () => { await API.salir(); S.sesion = null; S.duenoGrupos = undefined; }, 'Sesión cerrada'); break;
@@ -1547,7 +1555,7 @@ document.addEventListener('submit', (e) => {
     hacer(async () => { await API.sugerir(t, v('nombre'), miDispositivo(), await miEquipo()); limpiar(); f.elements.texto.value = ''; }, '¡Gracias! Le llegó al organizador.');
   } else if (f.id === 'fComida') {
     const n = v('nombre'); if (!n) { toast('Escribí tu nombre'); return; }
-    hacer(async () => { const r = await API.comer(n, true, claveDe(n)); setYo(n, r && r.clave); await registrar(n, 'come'); limpiar(); }, n + ' se suma al tercer tiempo');
+    hacer(async () => { const r = await API.comer(n, true, claveDe(n), miDispositivo()); setYo(n, r && r.clave); await registrar(n, 'come'); limpiar(); }, n + ' se suma al tercer tiempo');
   } else if (f.id === 'fAmigo') {
     const n = v('amigo'), juega = f.elements.juega.checked, come = f.elements.come.checked;
     if (!n) return;

@@ -80,7 +80,13 @@
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
       amigo: (nombre, clave, amigoId, accion) => q(sb.rpc('gestionar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigoId, p_accion: accion })),
-      comer: (nombre, si, clave) => q(sb.rpc('comer', { p_nombre: nombre, p_si: si, p_clave: clave || null })),
+      // Con el celular (actualización 16); si la base todavía no la tiene, usa la versión anterior
+      comer: async (nombre, si, clave, disp) => {
+        const r = await sb.rpc('comer_cel', { p_nombre: nombre, p_si: si, p_clave: clave || null, p_dispositivo: disp || '' });
+        if (r.error && /comer_cel/.test(r.error.message || '')) return q(sb.rpc('comer', { p_nombre: nombre, p_si: si, p_clave: clave || null }));
+        if (r.error) throw new Error(r.error.message);
+        return r.data;
+      },
       avisarPago: (nombre, clave, si) => q(sb.rpc('avisar_pago', { p_nombre: nombre, p_clave: clave || null, p_si: si })),
       sumarAComida: (nombre) => q(sb.rpc('sumar_a_comida', { p_nombre: nombre })),
       agregarGasto: (pagador, monto, detalle, disp) => q(sb.rpc('agregar_gasto', { p_pagador: pagador, p_monto: monto, p_detalle: detalle || '', p_dispositivo: disp })),
