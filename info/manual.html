@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manual del organizador · Fútbol con amigos</title>
+<meta name="description" content="Paso a paso para organizar el partido de tu grupo con Fútbol con amigos.">
+<meta name="theme-color" content="#018076">
+<link rel="icon" href="icono.png">
+<style>
+:root{--ink:#004146;--mut:#4f7579;--c1:#03bfb5;--c2:#018076;--c3:#004146;--bg1:#eff5f9;--bg2:#e4e9ed;
+  --grad:linear-gradient(135deg,#03bfb5 0%,#018076 52%,#004146 100%)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;background:var(--bg2)}
+body{margin:0;color:var(--ink);font:16.5px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(70vmax 45vmax at 0% -5%,rgb(3 191 181/.24),transparent 62%),linear-gradient(180deg,var(--bg1),var(--bg2)) fixed}
+h1,h2,h3{margin:0;line-height:1.12;letter-spacing:-.02em}
+p{margin:0 0 10px}
+a{color:var(--c2)}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px}
+.top{position:sticky;top:0;z-index:5;padding:10px 0;background:rgb(239 245 249/.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid rgb(0 65 70/.08)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.marca{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;color:var(--ink)}
+.marca img{width:32px;height:32px;border-radius:50%}
+.pdf{font-size:14px;font-weight:800;text-decoration:none;color:#fff;padding:9px 15px;border-radius:999px;background:var(--grad);white-space:nowrap}
+header.port{padding:40px 0 24px}
+.kick{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--c2);margin-bottom:8px}
+header.port h1{font-size:clamp(34px,7vw,50px);font-weight:900}
+header.port p{margin-top:12px;color:var(--mut);font-size:18px;max-width:34em}
+.indice{margin:22px 0 8px;padding:18px 20px;border-radius:22px;background:rgb(255 255 255/.7);box-shadow:inset 0 0 0 1px rgb(255 255 255/.8),0 10px 26px rgb(0 40 43/.08)}
+.indice b{display:block;margin-bottom:8px}
+.indice ol{margin:0;padding-left:22px;columns:2;column-gap:28px}
+.indice li{margin:3px 0;break-inside:avoid}
+.indice a{text-decoration:none;font-weight:600}
+.paso{display:grid;gap:18px;margin:18px 0;padding:24px;border-radius:26px;background:rgb(255 255 255/.72);box-shadow:inset 0 0 0 1px rgb(255 255 255/.8),0 12px 30px rgb(0 40 43/.08);break-inside:avoid;page-break-inside:avoid}
+.paso.con-img{grid-template-columns:minmax(0,1fr) 230px;align-items:start}
+.paso h2{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:850;margin-bottom:12px}
+.paso h2 .n{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:#fff;font-size:18px;font-weight:900;background:var(--grad)}
+.paso ul,.paso ol{margin:0 0 10px;padding-left:20px}
+.paso li{margin:5px 0}
+.paso .tip{margin-top:8px;padding:10px 14px;border-radius:14px;background:rgb(3 191 181/.12);font-size:15px}
+.paso .ojo{margin-top:8px;padding:10px 14px;border-radius:14px;background:linear-gradient(135deg,#ffe6cc,#fff3c4);color:#4a2a00;font-size:15px}
+.cap{display:grid;gap:10px;justify-items:center}
+.cap img{display:block;width:100%;border-radius:18px;box-shadow:0 10px 24px rgb(0 40 43/.18),0 0 0 1px rgb(0 65 70/.08)}
+.cap figcaption{font-size:12.5px;color:var(--mut);text-align:center}
+figure{margin:0}
+.b{display:inline-block;padding:1px 9px;border-radius:999px;font-weight:700;font-size:14.5px;background:rgb(1 128 118/.12);white-space:nowrap}
+code{font:600 14px ui-monospace,Menlo,monospace;background:rgb(0 65 70/.07);padding:1px 6px;border-radius:6px;word-break:break-all}
+.faq dt{font-weight:800;margin-top:12px}
+.faq dd{margin:4px 0 0;color:var(--mut)}
+footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
+@media(max-width:640px){.paso.con-img{grid-template-columns:1fr}.cap{max-width:280px;margin:0 auto}.indice ol{columns:1}}
+/* PDF / impresión */
+@page{size:A4;margin:14mm 12mm}
+@media print{
+  html,body{background:#fff}
+  .top,.solo-web{display:none!important}
+  header.port{padding:0 0 10px}
+  .paso{box-shadow:none;border:1px solid #d6e3e6;background:#fff;padding:16px 18px;margin:10px 0}
+  .paso.con-img{grid-template-columns:minmax(0,1fr) 190px}
+  .indice{box-shadow:none;border:1px solid #d6e3e6}
+  .cap img{box-shadow:0 0 0 1px #d6e3e6}
+  a{text-decoration:none}
+  footer{display:none}
+}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+  <a class="marca" href="./"><img src="icono.png" alt="">Fútbol con amigos</a>
+  <a class="pdf" href="manual-organizador.pdf" download>⬇ Bajar PDF</a>
+</div></div>
+
+<main class="wrap">
+<header class="port">
+  <p class="kick">Manual del organizador</p>
+  <h1>Cómo organizar el partido de tu grupo, paso a paso</h1>
+  <p>Todo lo que podés hacer con la app, desde que creás tu grupo hasta que se juega el partido y se pasan las cuentas del tercer tiempo.</p>
+  <div class="indice"><b>Contenido</b><ol>
+    <li><a href="#p1">Creá tu cuenta</a></li><li><a href="#p2">Armá tu grupo</a></li><li><a href="#p3">Activá tu grupo</a></li>
+    <li><a href="#p4">Configurá tu grupo</a></li><li><a href="#p5">Abrí el partido de la semana</a></li><li><a href="#p6">Pasá el link a tus jugadores</a></li>
+    <li><a href="#p7">Cómo se anotan los jugadores</a></li><li><a href="#p8">Cupo y suplentes</a></li><li><a href="#p9">Posiciones de juego</a></li>
+    <li><a href="#p10">Los equipos</a></li><li><a href="#p11">¿Se juega? y el clima</a></li><li><a href="#p12">El cobro de la cancha</a></li>
+    <li><a href="#p13">Tercer tiempo y cuentas</a></li><li><a href="#p14">Encuestas</a></li><li><a href="#p15">Después del partido y estadísticas</a></li>
+    <li><a href="#p16">Nombres, celulares y sugerencias</a></li><li><a href="#p17">Preguntas frecuentes</a></li>
+  </ol></div>
+</header>
+
+<section class="paso con-img" id="p1"><div>
+  <h2><span class="n">1</span>Creá tu cuenta</h2>
+  <ol>
+    <li>Entrá a <code>futbolyamigos.github.io/futbol-jueves/info</code> y tocá <span class="b">Crear mi grupo</span>.</li>
+    <li>Poné tu mail y una contraseña (de 6 letras o números como mínimo) y tocá <span class="b">Crear cuenta</span>.</li>
+    <li>Listo: entrás directo, sin tener que confirmar nada por mail.</li>
+  </ol>
+  <p class="tip">💡 Anotá bien tu mail y tu contraseña: con eso volvés a entrar a tu panel desde cualquier celular o compu, con el botón <span class="b">Entrar</span> de la página o agregando <code>#admin</code> al final del link de tu grupo.</p>
+</div><figure class="cap"><img src="manual/01-cuenta.jpg" alt="Pantalla para crear la cuenta de organizador"><figcaption>Crear la cuenta</figcaption></figure></section>
+
+<section class="paso con-img" id="p2"><div>
+  <h2><span class="n">2</span>Armá tu grupo</h2>
+  <ol>
+    <li>Escribí el <b>nombre del grupo</b>, por ejemplo "Los del martes".</li>
+    <li>Elegí el <b>link del grupo</b>: solo letras, números y guiones. Si lo dejás vacío, se arma solo con el nombre.</li>
+    <li>Tocá <span class="b">Crear grupo</span>.</li>
+  </ol>
+  <p>El link de tu grupo queda así: <code>futbolyamigos.github.io/futbol-jueves/?g=los-del-martes</code>. Es el que les vas a pasar a tus jugadores.</p>
+  <p class="ojo">⚠️ <b>Un mail = un grupo.</b> Con cada mail se puede tener un solo grupo. Para armar otro grupo hace falta otro mail.</p>
+</div><figure class="cap"><img src="manual/02-grupo.jpg" alt="Pantalla para armar el grupo"><figcaption>Nombre y link del grupo</figcaption></figure></section>
+
+<section class="paso con-img" id="p3"><div>
+  <h2><span class="n">3</span>Activá tu grupo</h2>
+  <ol>
+    <li>Te aparece la pantalla <b>Activá tu grupo</b>: <b>$20.000, pago único</b>, sin cuotas.</li>
+    <li>Tocá <span class="b">Pagar con Mercado Pago</span> y pagá con tarjeta, dinero en Mercado Pago o efectivo.</li>
+    <li>Cuando Mercado Pago aprueba el pago, volvés a la app y el grupo <b>se activa solo</b> en unos segundos.</li>
+  </ol>
+  <p>Si pagaste en efectivo, la aprobación puede tardar un poco más. Cuando se acredite, tocá <span class="b">Ya pagué, revisar</span>.</p>
+  <p class="tip">Mientras el grupo no está activo, tus jugadores que entren al link ven "Este grupo todavía no está activo". Vos sí podés ir configurando todo.</p>
+</div><figure class="cap"><img src="manual/03-pago.jpg" alt="Pantalla de pago para activar el grupo"><figcaption>Pago único con Mercado Pago</figcaption></figure></section>
+
+<section class="paso con-img" id="p4"><div>
+  <h2><span class="n">4</span>Configurá tu grupo</h2>
+  <p>En la pestaña <span class="b">Ajustes</span> de tu panel cargás lo que se usa en cada partido:</p>
+  <ul>
+    <li><b>Nombre del grupo</b>: aparece arriba de todo.</li>
+    <li><b>Lugar, dirección y link de Google Maps</b>: para el botón "Cómo llegar" y para el pronóstico del clima de esa zona.</li>
+    <li><b>Foto del lugar</b>: opcional, queda de fondo en la tarjeta de la cancha.</li>
+    <li><b>Hora, cupo y precio de la cancha</b>: el cupo es cuántos juegan (por ejemplo 14).</li>
+    <li><b>Alias para transferir</b>: el alias donde los jugadores te pasan la plata de la cancha.</li>
+  </ul>
+  <p>Tocá <span class="b">Guardar</span>. Más abajo, en <b>Colores de la app</b>, elegís entre 6 combinaciones. Las ven todos los de tu grupo, y también las imágenes que se comparten por WhatsApp.</p>
+</div><figure class="cap"><img src="manual/11-ajustes.jpg" alt="Pestaña Ajustes del panel"><img src="manual/12-colores.jpg" alt="Elección de colores"><figcaption>Ajustes y colores</figcaption></figure></section>
+
+<section class="paso" id="p5"><div>
+  <h2><span class="n">5</span>Abrí el partido de la semana</h2>
+  <ol>
+    <li>En la pestaña <span class="b">Partido</span>, en <b>Abrir el próximo partido</b>, ya viene puesto el mismo día de la semana que sigue. Podés cambiar el día y la hora.</li>
+    <li>Tocá abrir. El lugar, la foto, el cupo y el precio salen de Ajustes.</li>
+  </ol>
+  <p>Si después cambia algo (otro día, otra hora, otra cancha), lo modificás en <b>Día y hora</b> o en <b>Editar partido</b> y avisás por WhatsApp.</p>
+  <p class="tip">💡 Abrí el próximo partido apenas termina el anterior, así tus jugadores ya se pueden ir anotando.</p>
+</div></section>
+
+<section class="paso" id="p6"><div>
+  <h2><span class="n">6</span>Pasá el link a tus jugadores</h2>
+  <ul>
+    <li>En <b>Link para los jugadores</b> tocá <span class="b">Copiar link</span> y pegalo en el grupo de WhatsApp. Conviene fijar el mensaje.</li>
+    <li>También podés tocar <span class="b">📸 Compartir lista (imagen)</span> para mandar una imagen con quiénes van, y el link.</li>
+    <li>Tus jugadores no pagan ni instalan nada: entran con el link desde el celular. Si quieren tenerlo a mano, desde el navegador pueden usar "Agregar a pantalla de inicio".</li>
+  </ul>
+  <p class="tip">💡 El link es siempre el mismo todas las semanas. No hace falta mandar uno nuevo.</p>
+</div></section>
+
+<section class="paso con-img" id="p7"><div>
+  <h2><span class="n">7</span>Cómo se anotan los jugadores</h2>
+  <ol>
+    <li>Entran al link y ponen su <b>nombre</b>.</li>
+    <li>Si quieren, eligen <b>de qué juegan</b> (pueden marcar más de una posición). Eso lo ves solo vos.</li>
+    <li>Pueden marcar <b>"Si voy, me quedo al tercer tiempo"</b>.</li>
+    <li>Tocan <span class="b">Voy</span> o <span class="b">No voy</span>.</li>
+  </ol>
+  <ul>
+    <li><b>Desde cada celular se anota una sola persona.</b> Así nadie anota a otro con un nombre inventado.</li>
+    <li>Cada uno puede <b>sumar un amigo</b> (que juega, que come o las dos cosas).</li>
+    <li>Para <b>bajarse</b>, tienen que usar el mismo celular con el que se anotaron. Si no pueden, los bajás vos desde la lista.</li>
+  </ul>
+</div><figure class="cap"><img src="manual/06-anotarse.jpg" alt="Pantalla del jugador para anotarse"><figcaption>Lo que ve el jugador</figcaption></figure></section>
+
+<section class="paso con-img" id="p8"><div>
+  <h2><span class="n">8</span>Cupo y suplentes</h2>
+  <ul>
+    <li>Se puede anotar <b>todo el que quiera</b>.</li>
+    <li>Cuando se llega al cupo (por ejemplo 14), <b>se arman los equipos solos</b>.</li>
+    <li>Los que se anotan después quedan de <b>suplentes</b>, en el orden en que se anotaron. La app se lo explica antes de anotarse.</li>
+    <li>Si un titular se baja, <b>entra el primer suplente en su lugar y en su mismo equipo</b>, sin que tengas que hacer nada.</li>
+  </ul>
+  <p>En la lista <b>Van</b> de tu panel, al lado de cada jugador tenés:</p>
+  <ul>
+    <li><span class="b">Marcar pago</span>: cuando te llegó la plata de la cancha.</li>
+    <li><span class="b">Se bajó</span>: si avisó que no va (cuenta como baja).</li>
+    <li><span class="b">Quitar</span>: lo saca de la lista sin contarlo como baja.</li>
+  </ul>
+  <p>Abajo de la lista podés <b>agregar a alguien a mano</b>, por ejemplo a uno que no tiene celular.</p>
+</div><figure class="cap"><img src="manual/07-lista.jpg" alt="Lista de anotados en el panel"><figcaption>La lista en tu panel</figcaption></figure></section>
+
+<section class="paso con-img" id="p9"><div>
+  <h2><span class="n">9</span>Posiciones de juego</h2>
+  <ul>
+    <li>Las posiciones son: 🧤 <b>Arquero</b>, 🛡️ <b>Defensor</b>, ⚙️ <b>Mediocampista</b> y ⚡ <b>Delantero</b>.</li>
+    <li>Cada jugador elige las suyas al anotarse, y puede cambiarlas después.</li>
+    <li><b>Solo las ves vos.</b> Los demás jugadores no ven de qué juega cada uno.</li>
+    <li>En tu lista aparecen debajo de cada nombre. Con <span class="b">Cambiar</span> se las podés poner o corregir.</li>
+  </ul>
+  <p class="tip">💡 Sirven para que los equipos salgan parejos. Cuantos más jugadores tengan su posición cargada, mejor salen.</p>
+</div><figure class="cap"><img src="manual/07b-posicion.jpg" alt="Posiciones de un jugador en la lista"><figcaption>Cambiar las posiciones de un jugador</figcaption></figure></section>
+
+<section class="paso con-img" id="p10"><div>
+  <h2><span class="n">10</span>Los equipos</h2>
+  <p>Cuando se completa el cupo, la app arma <b>Pecheras</b> y <b>Sin pechera</b> <b>parejos</b>:</p>
+  <ul>
+    <li>Un <b>arquero</b> para cada lado (primero los que solo atajan).</li>
+    <li>Los <b>defensores, mediocampistas y delanteros</b> repartidos mitad y mitad.</li>
+    <li>Los que no eligieron posición completan los equipos.</li>
+  </ul>
+  <p>En tu panel:</p>
+  <ul>
+    <li><span class="b">Sortear de nuevo</span>: vuelve a armar los equipos.</li>
+    <li><span class="b">Borrar equipos</span>: los borra (se vuelven a armar al completarse el cupo, o con "Armar ahora").</li>
+    <li><b>Tocá un jugador</b> en la cancha y elegís:
+      <ul><li><span class="b">↔️ Pasarlo al otro equipo</span>.</li>
+      <li><span class="b">🔁 Sacarlo y que entre un suplente</span>: el suplente que elijas ocupa su lugar en ese equipo, y el que sale queda primero en la fila de suplentes.</li></ul></li>
+    <li><span class="b">👕 Compartir equipos en WhatsApp</span>: manda una imagen con los dos equipos.</li>
+  </ul>
+</div><figure class="cap"><img src="manual/08-equipos.jpg" alt="Equipos en el panel con opciones al tocar un jugador"><figcaption>Tocá un jugador para ver las opciones</figcaption></figure></section>
+
+<section class="paso con-img" id="p11"><div>
+  <h2><span class="n">11</span>¿Se juega? y el clima</h2>
+  <p>Arriba de todo, todos ven en grande el estado del partido. Vos lo cambiás en <b>¿Se juega?</b>:</p>
+  <ul>
+    <li>✅ <b>Se juega</b>.</li>
+    <li>⏳ <b>Consultando a la cancha si se juega</b>, por ejemplo si llueve.</li>
+    <li>❌ <b>Suspendido</b>. Ahí te pregunta qué pasa con el tercer tiempo: <b>sigue en pie</b>, <b>también se suspende</b> o <b>a confirmar</b>.</li>
+  </ul>
+  <p>Con <span class="b">📣 Compartir estado en WhatsApp</span> mandás una imagen con el estado. Si te equivocaste, lo volvés a cambiar o tocás <b>Deshacer</b> en el aviso de abajo.</p>
+  <p><b>Clima:</b> todos ven el pronóstico para el día y la hora del partido. Si hay chance de lluvia, a vos te aparece un aviso con un botón para pasar a "Consultando a la cancha".</p>
+</div><figure class="cap"><img src="manual/04-widget.jpg" alt="Estado del partido arriba de todo"><img src="manual/05-estado.jpg" alt="Opciones de estado del partido y clima"><figcaption>Estado del partido y clima</figcaption></figure></section>
+
+<section class="paso" id="p12"><div>
+  <h2><span class="n">12</span>El cobro de la cancha</h2>
+  <ul>
+    <li>La app divide el precio de la cancha entre el cupo y lo <b>redondea a la centena</b>. Por ejemplo, $95.000 entre 14 da $6.800 cada uno.</li>
+    <li>Cada jugador anotado ve tu alias, lo puede copiar y, cuando te transfiere, toca <span class="b">✅ Ya transferí</span>.</li>
+    <li>A vos te aparece un aviso arriba del panel y en la lista figura <b>⏳ Avisó que pagó</b>. Fijate en tu Mercado Pago y tocá <span class="b">Confirmar pago</span>.</li>
+    <li>Arriba de la lista ves cuántos pagaron y cuánta plata se juntó.</li>
+  </ul>
+  <p class="tip">💡 Como es una transferencia a tu alias, la app no puede ver tu cuenta. Por eso el pago lo confirmás vos.</p>
+</div></section>
+
+<section class="paso con-img" id="p13"><div>
+  <h2><span class="n">13</span>Tercer tiempo y cuentas</h2>
+  <ul>
+    <li>Cada uno se anota con <span class="b">Me quedo a comer y tomar</span> o con la casilla al anotarse para jugar. Se saca con <span class="b">Ya no</span>.</li>
+    <li>En <b>¿Falta alguien?</b> se puede sumar cualquier nombre, aunque no juegue.</li>
+    <li>En <b>Cuentas</b>, cada uno carga lo que puso (carne, bebida, hielo…). La app divide entre todos los que se quedan y dice <b>quién le pasa plata a quién</b>.</li>
+    <li>El tercer tiempo queda abierto hasta 2 días después del partido, para terminar las cuentas.</li>
+  </ul>
+</div><figure class="cap"><img src="manual/09-tercer.jpg" alt="Tercer tiempo y cuentas"><figcaption>Tercer tiempo</figcaption></figure></section>
+
+<section class="paso con-img" id="p14"><div>
+  <h2><span class="n">14</span>Encuestas</h2>
+  <ul>
+    <li>Cualquiera del grupo puede crear una votación: qué comemos, qué día jugamos, a qué hora…</li>
+    <li>Hay ideas rápidas para armarla en un toque, o se escriben la pregunta y hasta 8 opciones.</li>
+    <li>Con <span class="b">📲 Mandar al grupo</span> se comparte por WhatsApp con el resultado parcial.</li>
+    <li>Vos podés <b>cerrar</b>, <b>reabrir</b> o <b>borrar</b> cualquier encuesta.</li>
+  </ul>
+</div><figure class="cap"><img src="manual/10-encuestas.jpg" alt="Encuestas"><figcaption>Encuestas</figcaption></figure></section>
+
+<section class="paso con-img" id="p15"><div>
+  <h2><span class="n">15</span>Después del partido y estadísticas</h2>
+  <ul>
+    <li>Cuando pasa la hora del partido, la app te pregunta <b>¿Se jugó?</b>. Elegís <span class="b">Se jugó</span> o <span class="b">No se jugó</span>, y lo podés corregir si te equivocaste.</li>
+    <li>En <b>Resultado</b> marcás quién ganó: Pecheras, Sin pechera o empate.</li>
+    <li>En la pestaña <span class="b">Estadísticas</span> se ven los partidos jugados y ganados de cada uno.</li>
+    <li>Podés <b>editar a mano</b> los números de un jugador o <b>reiniciar</b> todo para empezar a contar de cero (con opción de deshacer).</li>
+  </ul>
+</div><figure class="cap"><img src="manual/13-estadisticas.jpg" alt="Estadísticas"><figcaption>Estadísticas</figcaption></figure></section>
+
+<section class="paso" id="p16"><div>
+  <h2><span class="n">16</span>Nombres, celulares y sugerencias</h2>
+  <ul>
+    <li>En la lista ves <b>desde qué celular</b> se anotó cada uno, y si un mismo celular anotó a varios.</li>
+    <li><b>Corregir nombres</b>: si alguien se anotó con cualquier nombre, lo corregís. Si ponés un nombre que ya existe, se unen los dos y se suman sus partidos.</li>
+    <li><b>Borrar nombres</b>: para nombres inventados o repetidos.</li>
+    <li><b>Cambio de celular</b>: si alguien cambió de celular o borró el navegador y no se puede bajar, lo liberás acá.</li>
+    <li><b>Sugerencias</b>: al final de la página, los jugadores te pueden escribir ideas. Las ves solo vos, en Estadísticas, con el celular desde el que llegaron.</li>
+  </ul>
+</div></section>
+
+<section class="paso" id="p17"><div>
+  <h2><span class="n">17</span>Preguntas frecuentes</h2>
+  <dl class="faq">
+    <dt>¿Mis jugadores tienen que pagar o instalar algo?</dt><dd>No. Entran con el link desde cualquier celular. Pagás solo vos, una vez.</dd>
+    <dt>¿Otro grupo puede ver los datos del mío?</dt><dd>No. Cada grupo tiene sus jugadores, partidos, estadísticas y ajustes por separado.</dd>
+    <dt>Alguien dice que no se puede bajar o sacar del tercer tiempo.</dt><dd>Tiene que hacerlo desde el mismo celular con el que se anotó. Si no puede, lo bajás vos desde la lista con "Se bajó", o lo liberás en "Cambio de celular".</dd>
+    <dt>Me equivoqué con un botón.</dt><dd>Casi todo se puede deshacer con el botón <b>Deshacer</b> que aparece abajo unos segundos.</dd>
+    <dt>¿Puedo cambiar el precio de la cancha, el lugar o el horario?</dt><dd>Sí, cuando quieras, en Ajustes (para los próximos partidos) o en Editar partido (para el que está abierto).</dd>
+    <dt>Olvidé mi contraseña.</dt><dd>Escribile al administrador de la app para que te ayude a recuperarla.</dd>
+  </dl>
+</div></section>
+</main>
+
+<footer><a class="solo-web" href="./">← Volver a la página de la app</a><br>Fútbol con amigos ⚽ Hecho en Argentina</footer>
+</body>
+</html>

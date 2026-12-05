@@ -63,6 +63,16 @@ function aplicarTema(id) {
   try { localStorage.setItem('futbol-tema' + SUF, k); } catch (e) {}
 }
 try { aplicarTema(localStorage.getItem('futbol-tema' + SUF)); } catch (e) {}
+// Posiciones de juego (las ve solo el organizador; sirven para sortear equipos parejos)
+const POS = [['arquero', '🧤', 'Arquero'], ['defensor', '🛡️', 'Defensor'], ['medio', '⚙️', 'Mediocampista'], ['delantero', '⚡', 'Delantero']];
+const MIS_POS = 'futbol-pos' + SUF;
+const misPos = () => { if (!S.misPos) { try { S.misPos = JSON.parse(localStorage.getItem(MIS_POS)) || []; } catch (e) { S.misPos = []; } } return S.misPos; };
+const setMisPos = (v) => { S.misPos = v; try { localStorage.setItem(MIS_POS, JSON.stringify(v)); } catch (e) {} };
+const posDe = (jid) => (((D && D.posiciones) || []).find((x) => x.jugador_id === jid) || {}).pos || [];
+const posIco = (ps) => POS.filter(([k]) => ps.includes(k)).map(([, e]) => e).join('');
+const posNombres = (ps) => POS.filter(([k]) => ps.includes(k)).map(([, , n]) => n).join(', ');
+const elegirPos = (sel, act, extra = '') => `<div class="posel" role="group" aria-label="Posiciones">${POS.map(([k, e, n]) => `<button type="button" class="pchip" data-act="${act}" data-p="${k}"${extra} aria-pressed="${sel.includes(k)}">${e} ${n}</button>`).join('')}</div>`;
+const pedirPos = () => `<p class="pos-t">¿De qué jugás? <small>Podés elegir más de una</small></p>${elegirPos(misPos(), 'posSel')}<p class="pos-h">🔒 Solo lo ve el organizador, para armar equipos parejos.</p>`;
 const YO = 'futbol-yo-v2' + SUF;
 const getYo = () => { try { return JSON.parse(localStorage.getItem(YO)) || {}; } catch (e) { return {}; } };
 // Las claves de cada nombre quedan guardadas en el celular aunque toquen "No soy..."
@@ -389,15 +399,25 @@ function equipos(admin) {
       ${admin && tit.length >= 2 ? '<button class="btn ghost full" style="margin-top:10px" data-act="sortear">Armar ahora con los que hay</button>' : ''}</section>`;
   }
   const mitad = (k, t) => `<div class="half ${k}${p.resultado === k ? ' gano' : ''}"><p class="tname">${p.resultado === k ? '🏆 ' : ''}${t} · ${p.equipos[k].length}</p><div class="chips">${p.equipos[k].map((id) => admin
-      ? `<button class="pl ${k}" data-act="cambiar" data-id="${id}" aria-label="Pasar a ${esc(nombre(id))} al otro equipo">${esc(nombre(id))}</button>`
+      ? `<button class="pl ${k}${S.selJug === id ? ' sel' : ''}" data-act="selJug" data-id="${id}" aria-pressed="${S.selJug === id}" aria-label="Opciones para ${esc(nombre(id))}">${esc(nombre(id))}${posDe(id).length ? ' <small>' + posIco(posDe(id)) + '</small>' : ''}</button>`
       : `<span class="pl ${k}${yo && yo.id === id ? ' me' : ''}">${esc(nombre(id))}</span>`).join('')}</div></div>`;
   return `<section class="card" id="equipos"><div class="bar"><h2>Equipos</h2>${admin ? `<span class="acts"><button class="btn sm ghost" data-act="sortear">Sortear de nuevo</button><button class="btn sm warn" data-act="borrarEquipos">${S.confirmar === 'equipos' ? '¿Seguro?' : 'Borrar equipos'}</button></span>` : ''}</div>
     ${p.resultado ? `<p class="ganador">${p.resultado === 'empate' ? '🤝 Empataron' : '🏆 Ganó ' + (p.resultado === 'a' ? 'Pecheras' : 'Sin pechera')}</p>` : ''}
-    ${admin ? '<p class="hint" style="margin:0 0 10px">Tocá un jugador para pasarlo al otro equipo.</p>' : ''}
-    <div class="pitch">${mitad('a', 'Pecheras')}${mitad('b', 'Sin pechera')}</div>
+    ${admin ? '<p class="hint" style="margin:0 0 10px">👆 Tocá un jugador para <b>pasarlo al otro equipo</b> o <b>cambiarlo por un suplente</b>.</p>' : ''}
+    <div class="pitch">${mitad('a', 'Pecheras')}${mitad('b', 'Sin pechera')}</div>${admin ? panelJugador(p) : ''}
     <button class="btn full wa-btn" style="margin-top:12px" data-act="compartirEquipos">👕 Compartir equipos en WhatsApp</button></section>`;
 }
 
+// Al tocar un jugador en la cancha (solo el organizador)
+function panelJugador(p) {
+  const id = S.selJug;
+  if (!id || !(p.equipos.a.includes(id) || p.equipos.b.includes(id))) return '';
+  const enA = p.equipos.a.includes(id), sup = grupos().sup;
+  return `<div class="selpanel"><p class="sp-t"><b>${esc(nombre(id))}</b> · ${enA ? 'Pecheras' : 'Sin pechera'}${posDe(id).length ? ' · ' + posIco(posDe(id)) : ''}</p>
+    <button class="btn full" data-act="cambiar" data-id="${id}">↔️ Pasarlo a ${enA ? 'Sin pechera' : 'Pecheras'}</button>
+    ${sup.length ? `<p class="sp-l">🔁 O sacarlo y que entre un suplente en su lugar:</p><div class="sp-sup">${sup.map((i, k) => `<button class="btn sm ghost" data-act="titular" data-id="${id}" data-e="${i.jugador_id}">${k + 1}. ${esc(nombre(i.jugador_id))}${posDe(i.jugador_id).length ? ' ' + posIco(posDe(i.jugador_id)) : ''}</button>`).join('')}</div><p class="hint" style="margin:6px 0 0">El que sale queda primero en la fila de suplentes.</p>` : '<p class="hint" style="margin:10px 0 0">No hay suplentes para hacer un cambio.</p>'}
+    <button class="link" data-act="selJug" data-id="" style="margin-top:8px">Cancelar</button></div>`;
+}
 function lista(admin) {
   const p = D.partido, { tit, sup, baj, nov } = grupos();
   const edita = admin && abierto(), cobro = admin && !D.esActual && D.reciente;
@@ -412,7 +432,7 @@ function lista(admin) {
       <button class="btn sm warn" data-act="quitar" data-id="${id}" aria-label="Quitar de la lista">${q ? '¿Seguro?' : 'Quitar'}</button></span>`;
   };
   const cel = admin ? celulares() : null;
-  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${amigoDe(i)} ${i.estado === 'anotado' ? (i.pago ? '<span class="tag">Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
+  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${amigoDe(i)}${admin ? posAdmin(i.jugador_id) : ''} ${i.estado === 'anotado' ? (i.pago ? '<span class="tag">Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
   const slots = Array.from({ length: Math.max(p.cupo, tit.length) }, (_, k) => tit[k]
     ? fila(tit[k], k + 1)
     : `<li class="libre"><span class="n">${k + 1}</span><span class="nm">Lugar libre</span></li>`).join('');
@@ -440,6 +460,11 @@ function lista(admin) {
 }
 
 // Para cada jugador: el último celular que lo anotó, y si ese celular anotó a otros por su cuenta
+// Posiciones del jugador para el organizador, con opción de cambiarlas
+function posAdmin(jid) {
+  const ps = posDe(jid), ed = S.editPos === jid;
+  return `<span class="posrow">${ps.length ? POS.filter(([k]) => ps.includes(k)).map(([, e, n]) => `<span class="ptag">${e} ${n}</span>`).join('') : '<span class="ptag vacio">Sin posición</span>'}<button class="link sm" data-act="editPos" data-id="${jid}">${ed ? 'Listo' : 'Cambiar'}</button></span>${ed ? elegirPos(ps, 'admPos', ` data-id="${jid}"`) : ''}`;
+}
 function celulares() {
   const R = D.registros || [], porJugador = {}, propiosPorCel = {};
   R.forEach((r) => {
@@ -628,6 +653,7 @@ function respuesta() {
   if (!yoN) {
     return `<section class="card" id="resp"><h2>¿Vas el ${esc(fechaLarga(p.fecha).split(' ')[0].toLowerCase())}?</h2>
       <form id="fResp"><input id="nom" data-keep name="nombre" list="jl" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
+      ${pedirPos()}
       ${comidaAbierta() ? '<label class="tt-check"><input type="checkbox" id="ttVoy" name="tercer" data-keep> 🍖🍺 Si voy, me quedo al tercer tiempo</label>' : ''}
       <div class="dos"><button class="btn" type="submit" name="r" value="voy">${textoVoy()}</button><button class="btn ghost" type="submit" name="r" value="no_voy">No voy</button></div></form>
       ${datalist()}${reglaCupo()}<p class="hint">Poné tu nombre real: desde cada celular se anota una sola persona.</p></section>`;
@@ -644,7 +670,7 @@ function respuesta() {
   if (e === 'anotado' || e === 'suplente') {
     botones = `<button class="btn warn full" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Cuenta como baja' : '¿Seguro?') : 'Me bajo'}</button>`;
   } else {
-    botones = `${comidaAbierta() ? '<label class="tt-check"><input type="checkbox" id="ttVoy" name="tercer" data-keep> 🍖🍺 Si voy, me quedo al tercer tiempo</label>' : ''}<div class="dos"><button class="btn" data-act="responder" data-r="voy">${textoVoy()}</button>${e === 'no_va' || e === 'bajado' ? '' : '<button class="btn ghost" data-act="responder" data-r="no_voy">No voy</button>'}</div>${reglaCupo()}`;
+    botones = `${pedirPos()}${comidaAbierta() ? '<label class="tt-check"><input type="checkbox" id="ttVoy" name="tercer" data-keep> 🍖🍺 Si voy, me quedo al tercer tiempo</label>' : ''}<div class="dos"><button class="btn" data-act="responder" data-r="voy">${textoVoy()}</button>${e === 'no_va' || e === 'bajado' ? '' : '<button class="btn ghost" data-act="responder" data-r="no_voy">No voy</button>'}</div>${reglaCupo()}`;
   }
   const juega = e === 'anotado' || e === 'suplente';
   const yaSumoAmigo = !!yo && (D.inscripciones.some((i) => i.invitado_por === yo.id) || (D.comida || []).some((c) => c.invitado_por === yo.id));
@@ -676,6 +702,7 @@ function respuesta() {
         : `<div class="dos">${btnAmigo('')}<button class="btn warn" data-act="bajarme">${confirmando ? (e === 'anotado' ? '¿Seguro? Es baja' : '¿Seguro?') : 'Me bajo'}</button></div>`)
       : botones + (yaSumoAmigo ? '' : `<div style="margin-top:10px">${btnAmigo('ghost full')}</div>`))}
     ${yaSumoAmigo ? '<p class="hint">Ya sumaste un amigo. Si traés a alguien más, pedíselo al organizador.</p>' : ''}
+    ${juega ? `<details class="mispos"${S.posAbierto ? ' open' : ''}><summary>${misPos().length ? posIco(misPos()) + ' Jugás de ' + esc(posNombres(misPos()).toLowerCase()) : '⚽ ¿De qué jugás?'} <span>Cambiar</span></summary>${elegirPos(misPos(), 'posMia')}<p class="pos-h">🔒 Solo lo ve el organizador, para armar equipos parejos.</p></details>` : ''}
     <button class="link" data-act="noSoy">No soy ${esc(yoN)}</button></section>`;
 }
 
@@ -745,7 +772,7 @@ function vPago() {
     <button class="btn full btn-mp" data-act="pagar"${S.yendoMP ? ' disabled' : ''}><span>${S.yendoMP ? 'Abriendo' : 'Pagar con'}</span><img src="mercadopago.png" alt="Mercado Pago" width="111" height="30"></button>
     <button class="btn ghost full" style="margin-top:10px" data-act="revisarPago"${S.revisando ? ' disabled' : ''}>Ya pagué, revisar</button>
     <p class="hint" style="margin:12px 0 0;text-align:center">Con tarjeta, dinero en Mercado Pago o efectivo.</p>
-    <p style="text-align:center;margin:8px 0 0"><button class="link" data-act="salir">Salir</button></p>
+    <p style="text-align:center;margin:8px 0 0"><a class="link" href="info/manual.html" target="_blank" rel="noopener">📘 Ver el manual del organizador</a> · <button class="link" data-act="salir">Salir</button></p>
   </section></div>`;
 }
 async function revisarPago(manual) {
@@ -1193,7 +1220,8 @@ function tAjustes() {
   const temaAct = TEMAS[c.tema] ? c.tema : 'verde';
   const colores = `<section class="card" id="colores"><h2>🎨 Colores de la app</h2><p class="hint" style="margin:0 0 12px">Los ven todos los del grupo.</p>
     <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === temaAct}"><i style="background:${lin(t.g, t.gs)}${t.det ? ';box-shadow:inset 0 -7px 0 ' + t.det : ''}"></i><span>${esc(t.n)}${k === 'verde' ? ' (original)' : ''}</span></button>`).join('')}</div></section>`;
-  return colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
+  const manual = `<a class="aviso-sug" href="info/manual.html" target="_blank" rel="noopener">📘 Manual del organizador: cómo usar cada parte de la app <span aria-hidden="true">›</span></a>`;
+  return manual + colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
     <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
     <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120"></label>
@@ -1305,8 +1333,14 @@ async function hacer(fn, msg, deshacer) {
 async function responderYo(n, r) {
   const yo = getYo();
   const mismo = yo.nombre && yo.nombre.toLowerCase() === n.toLowerCase();
+  // Las posiciones se guardan antes de anotarse, así cuentan si con este se completan los equipos
+  let posOk = !(r === 'voy' && misPos().length);
+  if (!posOk) { try { await API.posiciones(n, (mismo && yo.clave) || claveDe(n), misPos(), miDispositivo()); posOk = true; } catch (e) { /* se reintenta después */ } }
   const res = await API.responder(n, r, (mismo && yo.clave) || claveDe(n), miDispositivo(), await miEquipo());
   setYo(n, res && res.clave);
+  if (!posOk && res && (res.estado === 'anotado' || res.estado === 'suplente')) {
+    try { await API.posiciones(n, (res && res.clave) || claveDe(n), misPos(), miDispositivo()); } catch (e) { /* no frena la anotación */ }
+  }
   return res;
 }
 const textoEstado = { anotado: 'Listo, estás anotado. Transferí lo de la cancha y compartí la lista en el grupo', suplente: 'Quedaste de suplente: si alguien se baja, entrás solo en su lugar', no_va: 'Anotamos que no vas', bajado: 'Te bajaste. Gracias por avisar' };
@@ -1464,7 +1498,17 @@ document.addEventListener('click', (e) => {
       if (S.confirmar !== 'equipos') { S.confirmar = 'equipos'; render(); }
       else { S.confirmar = null; hacer(() => API.admin.borrarEquipos(pid), 'Equipos borrados. Tocá Armar ahora cuando quieras sortear.'); }
       break;
-    case 'cambiar': hacer(() => API.admin.cambiar(pid, id), nombre(id) + ' cambió de equipo'); break;
+    case 'cambiar': S.selJug = null; hacer(() => API.admin.cambiar(pid, id), nombre(id) + ' cambió de equipo'); break;
+    case 'selJug': S.selJug = S.selJug === id || !id ? null : id; render(); break;
+    case 'titular': { const ent = Number(b.dataset.e); S.selJug = null; hacer(() => API.admin.titular(pid, id, ent), nombre(ent) + ' entra por ' + nombre(id)); break; }
+    case 'editPos': S.editPos = S.editPos === id ? null : id; render(); break;
+    case 'admPos': { const ps = posDe(id), k = b.dataset.p, nuevo = ps.includes(k) ? ps.filter((x) => x !== k) : [...ps, k]; hacer(() => API.admin.posiciones(id, nuevo), 'Posiciones de ' + nombre(id) + ' guardadas'); break; }
+    case 'posSel': { const k = b.dataset.p, m = misPos(); setMisPos(m.includes(k) ? m.filter((x) => x !== k) : [...m, k]); b.setAttribute('aria-pressed', String(misPos().includes(k))); break; }
+    case 'posMia': {
+      const k = b.dataset.p, m = misPos(); setMisPos(m.includes(k) ? m.filter((x) => x !== k) : [...m, k]); S.posAbierto = true;
+      hacer(() => API.posiciones(yo.nombre, yo.clave, misPos(), miDispositivo()), misPos().length ? 'Guardado: ' + posNombres(misPos()) : 'Sacaste tus posiciones');
+      break;
+    }
     case 'pago': { const i = D.inscripciones.find((x) => x.jugador_id === id), v = !i.pago; hacer(() => API.admin.pago(pid, id, v), v ? nombre(id) + ' pagó' : nombre(id) + ': pago quitado', () => API.admin.pago(pid, id, !v)); break; }
     case 'bajar': hacer(() => API.admin.bajar(pid, id), nombre(id) + ' se bajó', () => API.admin.volver(pid, id)); break;
     case 'volver': hacer(() => API.admin.volver(pid, id), nombre(id) + ' volvió a la lista'); break;

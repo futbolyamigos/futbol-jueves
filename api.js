@@ -75,7 +75,9 @@
           sb.rpc('mis_encuestas', { p_dispositivo: disp }).then((r) => r.data || { votos: {}, creadas: [] }, () => ({ votos: {}, creadas: [] })),
           sb.rpc('sugerencias_admin').then((r) => (r.error ? sb.from('sugerencias').select('id,texto,nombre,leida,creado').order('creado', { ascending: false }).limit(100).then((x) => x.data || [], () => []) : r.data || []), () => [])
         ]);
-        return { grupo, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias };
+        // Posiciones de juego: la base solo se las da al organizador
+        const posiciones = await sb.from('posiciones').select('jugador_id,pos').then((r) => (r.error ? [] : r.data || []), () => []);
+        return { grupo, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias, posiciones };
       },
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
@@ -89,6 +91,9 @@
       },
       avisarPago: (nombre, clave, si) => q(sb.rpc('avisar_pago', { p_nombre: nombre, p_clave: clave || null, p_si: si })),
       sumarAComida: (nombre) => q(sb.rpc('sumar_a_comida', { p_nombre: nombre })),
+      // El jugador guarda sus posiciones (si la base todavía no tiene la actualización 17, no hace nada)
+      posiciones: (nombre, clave, pos, disp) => sb.rpc('mis_posiciones', { p_nombre: nombre, p_clave: clave || null, p_pos: pos, p_dispositivo: disp || '' })
+        .then((r) => { if (r.error && !/mis_posiciones/.test(r.error.message || '')) throw new Error(r.error.message); }),
       agregarGasto: (pagador, monto, detalle, disp) => q(sb.rpc('agregar_gasto', { p_pagador: pagador, p_monto: monto, p_detalle: detalle || '', p_dispositivo: disp })),
       borrarGasto: (id, disp) => q(sb.rpc('borrar_gasto', { p_gasto: id, p_dispositivo: disp })),
       crearEncuesta: (preg, ops, nombre, disp) => q(sb.rpc('crear_encuesta', { p_pregunta: preg, p_opciones: ops, p_nombre: nombre || '', p_dispositivo: disp })),
@@ -155,6 +160,8 @@
         borrarJugador: (j) => q(sb.rpc('borrar_jugador', { p_jugador: j })),
         sugBorrar: (id) => q(sb.from('sugerencias').delete().eq('id', id)),
         cambiar: (p, j) => q(sb.rpc('cambiar_de_equipo', { p_partido: p, p_jugador: j })),
+        posiciones: (j, pos) => q(sb.rpc('admin_posiciones', { p_jugador: j, p_pos: pos })),
+        titular: (p, sale, entra) => q(sb.rpc('cambiar_titular', { p_partido: p, p_sale: sale, p_entra: entra })),
         comida: (p, nombre, j, si) => q(sb.rpc('comida_admin', { p_partido: p, p_nombre: nombre || null, p_jugador: j || null, p_si: si })),
         liberar: (j) => q(sb.rpc('liberar_celular', { p_jugador: j })),
         division: (p, entre, monto) => q(sb.rpc('ajustar_division', { p_partido: p, p_entre: entre, p_monto: monto })),
@@ -212,9 +219,28 @@
       if (v === clave) return { id, clave: v, valido: true };
       return { id, clave: null, valido: false };
     }
+    // Sorteo parejo por posición (igual que en la base): un arquero por lado y cada posición mitad y mitad
     function sortearI(pid) {
       const p = part(pid), ids = mezclar(DB.ins.filter((i) => i.partido_id === pid && i.estado === 'anotado').map((i) => i.jugador_id));
-      p.equipos = ids.length ? { a: ids.filter((_, k) => k % 2 === 0), b: ids.filter((_, k) => k % 2 === 1) } : null;
+      if (!ids.length) { p.equipos = null; return; }
+      const P = (j) => (DB.pos || {})[j] || [], cnt = {};
+      ids.forEach((j) => P(j).forEach((x) => { if (x !== 'arquero') cnt[x] = (cnt[x] || 0) + 1; }));
+      const arqs = ids.filter((j) => P(j).includes('arquero')).sort((x, y) => (P(y).length === 1) - (P(x).length === 1)).slice(0, 2);
+      const rol = {};
+      ids.forEach((j) => {
+        const ps = P(j);
+        if (arqs.includes(j) || (ps.length === 1 && ps[0] === 'arquero')) { rol[j] = 'arquero'; return; }
+        const op = mezclar(ps.filter((x) => x !== 'arquero'));
+        rol[j] = op.length ? op.reduce((m, x) => ((cnt[x] || 0) < (cnt[m] || 0) ? x : m), op[0]) : 'libre';
+      });
+      const a = [], b = [];
+      ['arquero', 'defensor', 'delantero', 'medio', 'libre'].forEach((g) => mezclar(ids.filter((j) => rol[j] === g)).forEach((j) => {
+        const ra = a.filter((x) => rol[x] === g).length, rb = b.filter((x) => rol[x] === g).length;
+        (ra < rb || (ra === rb && (a.length < b.length || (a.length === b.length && Math.random() < 0.5))) ? a : b).push(j);
+      }));
+      while (a.length - b.length > 1) b.push(a.pop());
+      while (b.length - a.length > 1) a.push(b.pop());
+      p.equipos = { a, b };
     }
     function reacomodar(pid) {
       const p = part(pid), I = DB.ins.filter((i) => i.partido_id === pid);
@@ -278,6 +304,11 @@
       if (!DB.registros) DB.registros = [];
       if (!DB.celulares) DB.celulares = {};
       if (!DB.gastos) DB.gastos = [];
+      if (!DB.pos) {   // posiciones de ejemplo
+        DB.pos = {};
+        const ej = [['arquero'], ['arquero', 'defensor'], ['defensor'], ['defensor', 'medio'], ['medio'], ['medio', 'delantero'], ['delantero'], ['delantero'], ['defensor'], ['medio'], ['arquero'], ['delantero', 'medio']];
+        DB.jugadores.forEach((j, k) => { if (ej[k]) DB.pos[j.id] = ej[k]; });
+      }
       if (!DB.encuestas) {
         DB.encuestas = []; DB.votos = []; DB.sugerencias = [];
         const e = { id: ++DB.seq, pregunta: '¿Qué comemos en el tercer tiempo?', opciones: ['Asado', 'Pizza', 'Hamburguesas', 'Empanadas'], creado_por: (DB.jugadores[0] || {}).id || null, dispositivo: 'demo-otro', cerrada: false, cerrada_en: null, creado: sello() };
@@ -339,6 +370,7 @@
               encuestas: E.map(({ dispositivo, ...e }) => e),
               votos: DB.votos.filter((v) => ids.includes(v.encuesta_id)).map(({ dispositivo, ...v }) => v),
               mis: { votos: mv, creadas: DB.encuestas.filter((e) => e.dispositivo === disp).map((e) => e.id) },
+              posiciones: logueado ? Object.entries(DB.pos || {}).map(([k, v]) => ({ jugador_id: +k, pos: v })) : [],
               sugerencias: logueado ? [...DB.sugerencias].sort((x, y) => y.id - x.id).map(({ dispositivo, ...s }) => {
                 const c = DB.celulares[dispositivo] || {}, regs = (DB.registros || []).filter((r) => r.dispositivo === dispositivo && r.accion !== 'amigo');
                 const nn = [...new Set(regs.map((r) => (DB.jugadores.find((j) => j.id === r.jugador_id) || {}).nombre).filter(Boolean))];
@@ -397,6 +429,7 @@
         else if (accion === 'no_come') DB.comida = DB.comida.filter((c) => !(c.partido_id === pid && c.jugador_id === a));
         return {};
       }),
+      posiciones: (nombre, clave, pos) => run(() => { const j = jugadorPorNombre(nombre); DB.pos = DB.pos || {}; DB.pos[j] = [...new Set(pos)]; }),
       sumarAComida: (nombre) => run(() => { const pid = partidoComida(); sumarComida(pid, jugadorPorNombre(nombre), null); }),
       crearEncuesta: (preg, ops, nombre, disp) => run(() => {
         const q = String(preg || '').trim(); if (q.length < 3) throw new Error('Escribí la pregunta');
@@ -517,6 +550,15 @@
         sugBorrar: (id) => adm(() => { DB.sugerencias = DB.sugerencias.filter((x) => x.id !== id); }),
         tercerSigue: (pid, s) => adm(() => { const p = part(pid); if (p.estado !== 'cancelado') throw new Error('Primero suspendé el partido'); p.comida_sigue = s; }),
         resultado: (pid, r) => adm(() => { const p = part(pid); if (r && !p.equipos) throw new Error('Primero tienen que estar armados los equipos'); p.resultado = r || null; }),
+        posiciones: (j, pos) => adm(() => { DB.pos = DB.pos || {}; DB.pos[j] = [...new Set(pos)]; }),
+        titular: (pid, sale, entra) => adm(() => {
+          const I = DB.ins.filter((i) => i.partido_id === pid), s = I.find((i) => i.jugador_id === sale && i.estado === 'anotado'), e = I.find((i) => i.jugador_id === entra && i.estado === 'suplente');
+          if (!s || !e) throw new Error('No se pudo hacer el cambio');
+          const primero = I.filter((i) => i.estado === 'suplente').map((i) => i.creado).sort()[0];
+          const cs = s.creado; s.estado = 'suplente'; s.pago = false; s.creado = new Date(new Date(primero).getTime() - 1000).toISOString();
+          e.estado = 'anotado'; e.creado = cs;
+          const p = part(pid); if (p.equipos) p.equipos = { a: p.equipos.a.map((x) => (x === sale ? entra : x)), b: p.equipos.b.map((x) => (x === sale ? entra : x)) };
+        }),
         cambiar: (pid, j) => adm(() => {
           const e = part(pid).equipos; if (!e) return;
           if (e.a.includes(j)) { e.a = e.a.filter((x) => x !== j); e.b.push(j); }

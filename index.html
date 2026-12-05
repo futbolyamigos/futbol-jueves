@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol de los jueves</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026120131">
+<link rel="manifest" href="manifest.webmanifest?v=2026120134">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,7 +21,7 @@
    PICTURE: tarjeta del cupo en degradé celeste a azul con anillo; cancha en franjas azul oscuro y azul claro con jugadores en cápsulas brillantes
    COLOUR/TYPE: paleta del usuario: rgb(var(--c3)), rgb(var(--c2)), #03BFB5, #949398, #EFF5F9; SF Pro (Inter con tamaño óptico de respaldo)
    LAYOUT: una columna de listas agrupadas; el panel suma una barra de pestañas de vidrio abajo */
-:root{--c1:3 191 181;--c2:1 128 118;--c3:0 65 70;--mutL:#437277;--dk1:#002427;--dk2:#00181a;--on:#fff;--onr:255 255 255;--gradB:var(--gradB);color-scheme:light;--bg1:#eff5f9;--bg2:#e4e9ed;--ink:rgb(var(--c3));--mut:var(--mutL);--sep:rgb(var(--c3)/.13);--fill:rgb(148 147 152/.16);--glass:rgb(255 255 255/.6);--sheen:linear-gradient(180deg,rgb(255 255 255/.8) 0%,rgb(255 255 255/.18) 34%,rgb(255 255 255/0) 58%);--edge:rgb(255 255 255/.95);--rim:rgb(255 255 255/.6);--ghost:linear-gradient(180deg,rgb(255 255 255/.94),rgb(239 245 249/.72));--tint:rgb(var(--c2));--warnBg:rgb(148 147 152/.22);--warnInk:rgb(var(--c3));--sub:rgb(255 255 255/.55);--grad:linear-gradient(135deg,rgb(var(--c1)) 0%,rgb(var(--c2)) 52%,rgb(var(--c3)) 100%);--glow:rgb(var(--c2)/.34);--sh:0 1px 2px rgb(var(--c3)/.06),0 14px 34px rgb(var(--c3)/.11)}
+:root{--c1:3 191 181;--c2:1 128 118;--c3:0 65 70;--mutL:#437277;--dk1:#002427;--dk2:#00181a;--on:#fff;--onr:255 255 255;--gradB:var(--grad);color-scheme:light;--bg1:#eff5f9;--bg2:#e4e9ed;--ink:rgb(var(--c3));--mut:var(--mutL);--sep:rgb(var(--c3)/.13);--fill:rgb(148 147 152/.16);--glass:rgb(255 255 255/.6);--sheen:linear-gradient(180deg,rgb(255 255 255/.8) 0%,rgb(255 255 255/.18) 34%,rgb(255 255 255/0) 58%);--edge:rgb(255 255 255/.95);--rim:rgb(255 255 255/.6);--ghost:linear-gradient(180deg,rgb(255 255 255/.94),rgb(239 245 249/.72));--tint:rgb(var(--c2));--warnBg:rgb(148 147 152/.22);--warnInk:rgb(var(--c3));--sub:rgb(255 255 255/.55);--grad:linear-gradient(135deg,rgb(var(--c1)) 0%,rgb(var(--c2)) 52%,rgb(var(--c3)) 100%);--glow:rgb(var(--c2)/.34);--sh:0 1px 2px rgb(var(--c3)/.06),0 14px 34px rgb(var(--c3)/.11)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg1:var(--dk1);--bg2:var(--dk2);--ink:#eff5f9;--mut:#949398;--sep:rgb(239 245 249/.1);--fill:rgb(239 245 249/.07);--glass:rgb(var(--c3)/.5);--sheen:linear-gradient(180deg,rgb(239 245 249/.1) 0%,rgb(239 245 249/.02) 40%,rgb(239 245 249/0) 60%);--edge:rgb(239 245 249/.16);--rim:rgb(239 245 249/.06);--ghost:linear-gradient(180deg,rgb(239 245 249/.13),rgb(239 245 249/.05));--tint:rgb(var(--c1));--warnBg:rgb(148 147 152/.24);--warnInk:#eff5f9;--sub:rgb(239 245 249/.05)}}
 :root[data-theme=dark]{color-scheme:dark;--bg1:var(--dk1);--bg2:var(--dk2);--ink:#eff5f9;--mut:#949398;--sep:rgb(239 245 249/.1);--fill:rgb(239 245 249/.07);--glass:rgb(var(--c3)/.5);--sheen:linear-gradient(180deg,rgb(239 245 249/.1) 0%,rgb(239 245 249/.02) 40%,rgb(239 245 249/0) 60%);--edge:rgb(239 245 249/.16);--rim:rgb(239 245 249/.06);--ghost:linear-gradient(180deg,rgb(239 245 249/.13),rgb(239 245 249/.05));--tint:rgb(var(--c1));--warnBg:rgb(148 147 152/.24);--warnInk:#eff5f9;--sub:rgb(239 245 249/.05)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -115,6 +115,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sugs li{align-items:flex-start;flex-wrap:wrap}.sugs .sg{flex:1 1 200px;min-width:0}.sugs .sg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.sugs .sg small{color:var(--mut)}
 .sugs li.nueva .sg p{font-weight:700}.sugs li.nueva{box-shadow:inset 3px 0 0 rgb(var(--c1));padding-left:10px}
 .cuenta.nuevo b{color:#fff;background:#e86214;border-radius:99px;padding:0 8px}
+a.aviso-sug{text-decoration:none}
 .aviso-sug{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0 0 14px;padding:14px 16px;border:0;border-radius:18px;font-weight:800;font-size:16px;color:#fff;background:var(--gradB);box-shadow:0 6px 18px rgb(var(--c2)/.3);cursor:pointer;text-align:left}
 .wcuenta{justify-self:start;margin-top:2px;padding:3px 10px;border-radius:99px;background:rgb(255 255 255/.22);font-size:13px;font-weight:800;white-space:nowrap}
 .tt-check{display:flex;align-items:center;gap:10px;margin:10px 0;padding:12px 14px;border-radius:14px;background:rgb(var(--c1)/.12);font-weight:700;font-size:15px;cursor:pointer}.tt-check input{width:22px;height:22px;flex:none;accent-color:rgb(var(--c2))}
@@ -315,6 +316,24 @@ td.gan{color:var(--tint);font-weight:600}
 .dtag.ok{background:#d6f5ea;color:#0a6b4f}
 .dtag.no{background:#ffe9cc;color:#8a4b00}
 .dtag.tu{background:#dff1f7;color:#0b5566}
+.pos-t{margin:14px 0 8px;font-weight:800;font-size:15px}.pos-t small{font-weight:600;color:var(--mut);font-size:13px}
+.posel{display:flex;flex-wrap:wrap;gap:8px}
+.pchip{border:0;border-radius:999px;padding:9px 13px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer}
+.pchip[aria-pressed=true]{color:#fff;background:var(--gradB);box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 4px 10px var(--glow)}
+.pos-h{margin:8px 0 12px;font-size:12.5px;color:var(--mut)}
+.mispos{margin:12px 0 4px;padding:10px 12px;border-radius:14px;background:rgb(var(--c1)/.1)}
+.mispos summary{cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;gap:8px}
+.mispos summary::-webkit-details-marker{display:none}.mispos summary span{color:var(--tint);font-weight:800}
+.mispos .posel{margin-top:10px}
+.posrow{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:4px 0 2px}
+.ptag{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgb(var(--c1)/.14);color:var(--ink)}
+.ptag.vacio{background:var(--fill);color:var(--mut)}
+.nm .posel{margin:6px 0 4px}.nm .pchip{padding:6px 10px;font-size:13px}
+.pl small{font-size:11px;margin-left:2px}
+.pl.sel{outline:3px solid #fff;outline-offset:2px;transform:scale(1.06)}
+.selpanel{margin-top:12px;padding:14px;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
+.sp-t{margin:0 0 10px;font-size:15px}.sp-l{margin:12px 0 6px;font-weight:700;font-size:14px}
+.sp-sup{display:flex;flex-wrap:wrap;gap:6px}
 .regla{margin:12px 0 0;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.4;background:rgb(var(--c1)/.12);color:var(--ink)}
 .regla.lleno{background:linear-gradient(135deg,#ffe0c2,#fff1b8);color:#4a2a00}
 .pagoapp h2{font-size:30px;margin-bottom:12px}
@@ -352,8 +371,8 @@ td.gan{color:var(--tint);font-weight:600}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026120131"></script>
-<script src="api.js?v=2026120131"></script>
-<script src="app.js?v=2026120131"></script>
+<script src="config.js?v=2026120134"></script>
+<script src="api.js?v=2026120134"></script>
+<script src="app.js?v=2026120134"></script>
 </body>
 </html>
