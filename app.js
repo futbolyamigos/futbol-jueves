@@ -214,7 +214,8 @@ function panelPerfil() {
     ${equiposPerfil(pf)}
     <label class="pf-l">Fecha de nacimiento<input id="perfNac" type="date" value="${esc(pf.nac || '')}" max="${window.hoyAR()}"></label>
     ${e !== null ? `<p class="pf-edad"><b>${e} años</b> · Año ${esc(pf.nac.slice(0, 4))}</p>` : ''}
-    <p class="hint" style="margin:6px 0 0">${S.perfErr ? '⚠️ ' + esc(S.perfErr) : getYo().nombre ? 'Tu edad y tus equipos los ven los del grupo.' : 'Cuando te anotes a un partido, el grupo va a ver tu edad y tus equipos.'} Si tu equipo todavía no tiene escudo cargado, aparece con sus colores.</p></div></div>`;
+    <p class="hint" style="margin:6px 0 0">${S.perfErr ? '⚠️ ' + esc(S.perfErr) : getYo().nombre ? 'Tu edad y tus equipos los ven los del grupo.' : 'Cuando te anotes a un partido, el grupo va a ver tu edad y tus equipos.'} Si tu equipo todavía no tiene escudo cargado, aparece con sus colores.</p>
+    ${controlesApariencia()}</div></div>`;
 }
 // ---------- Feriados (nacionales, Ley 27.399 + decretos) ----------
 // Respaldo fijo; cuando responde api.argentinadatos.com se suman los decretos nuevos (puentes, traslados) sin tocar la app.
@@ -639,13 +640,13 @@ function historialSeccion() {
 
 // Apariencia: cada uno elige modo oscuro o claro en su celular
 const botonModo = () => `<button class="ap-btn" data-act="apariencia" aria-expanded="${!!S.apAbierta}">Apariencia</button>`;
-const panelModo = () => {
-  if (!S.apAbierta) return '';
+// Apariencia (modo y color): va dentro de Mi perfil y se guarda solo en este celular
+const controlesApariencia = () => {
   const g = colorGrupo(D && D.config ? D.config.tema : ''), mio = colorLocal();
   const bolas = [['', 'Del grupo', TEMAS[g].g]].concat(Object.entries(TEMAS).map(([k, t]) => [k, t.n, t.g]))
     .map(([k, n, gr]) => `<button type="button" class="bola" data-act="colorSel" data-c="${k}" aria-pressed="${mio === k}" title="${esc(n)}"><i style="background:${lin(gr)}"></i><span>${esc(n)}</span></button>`).join('');
-  return `<div class="wrap top"><div class="ap-panel"><p>Apariencia <small>(solo en tu celular)</small></p><div class="modos" role="group" aria-label="Modo">${[['oscuro', 'Modo oscuro'], ['claro', 'Modo claro']].map(([k, n]) => `<button type="button" data-act="modoSel" data-m="${k}" aria-pressed="${modoLocal() === k}">${n}</button>`).join('')}</div>
-    <p class="ap-sub">Color</p><div class="bolas" role="group" aria-label="Color">${bolas}</div></div></div>`;
+  return `<div class="pf-ap"><p class="pf-tit">Apariencia <small>(solo en tu celular)</small></p><div class="modos" role="group" aria-label="Modo">${[['oscuro', 'Modo oscuro'], ['claro', 'Modo claro']].map(([k, n]) => `<button type="button" data-act="modoSel" data-m="${k}" aria-pressed="${modoLocal() === k}">${n}</button>`).join('')}</div>
+    <p class="ap-sub">Color</p><div class="bolas" role="group" aria-label="Color">${bolas}</div></div>`;
 };
 const ICONOS = {
     partido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="currentColor"/><path d="M12 3v4.5M15.6 10.1l4.9-1.3M14.2 14.3l3 4M9.8 14.3l-3 4M8.4 10.1L3.5 8.8"/></svg>',
@@ -655,8 +656,8 @@ const ICONOS = {
   tercer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v7a2 2 0 004 0V3M9 12v9M17 3c-2 1.5-2.6 4-2.6 7H17v11"/></svg>',
   historial: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12A8.4 8.4 0 106 6"/><path d="M3 3.5V8h4.5M12 7.5V12l3 2"/></svg>'
 };
-// Nombre del grupo arriba, con el botón de Apariencia
-const navGrupo = () => `<header class="nav"><div class="nav-in"><div class="nav-t">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${esc(D.config.nombre)}</h1></div><div class="nav-der">${botonPerfil()}${botonModo()}</div></div></header>` + panelPerfil() + panelModo() + avisoCumple();
+// Nombre del grupo arriba; a la derecha tu nombre con tus escudos y el botón Perfil (adentro está la Apariencia)
+const navGrupo = () => `<header class="nav"><div class="nav-in"><div class="nav-t">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${esc(D.config.nombre)}</h1></div><div class="nav-der">${botonPerfil()}<button class="ap-btn" data-act="perfil" aria-expanded="${!!S.perfAbierto}">Perfil</button></div></div></header>` + panelPerfil() + avisoCumple();
 function cabecera() {
   const c = D.config, p = D.partido, { tit } = grupos();
   const n = tit.length, cupo = p ? p.cupo : c.cupo;
@@ -1580,7 +1581,7 @@ function tAjustes() {
   const c = D.config;
   const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const ta = { color: colorGrupo(c.tema) };
-  const colores = `<section class="card" id="colores"><h2>🎨 Colores del grupo</h2><p class="hint" style="margin:0 0 12px">Es el color que ve todo el grupo de entrada. Cada uno puede cambiarlo en su celular con el botón «Apariencia» de arriba, igual que el modo oscuro o claro.</p>
+  const colores = `<section class="card" id="colores"><h2>🎨 Colores del grupo</h2><p class="hint" style="margin:0 0 12px">Es el color que ve todo el grupo de entrada. Cada uno puede cambiarlo en su celular desde «Perfil» → Apariencia, igual que el modo oscuro o claro.</p>
     <p class="lbl">Color de botones y detalles</p>
     <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === ta.color}"><i style="background:${lin(t.g)}"></i><span>${esc(t.n)}${k === 'verde' ? '<small>original</small>' : ''}</span></button>`).join('')}</div></section>`;
   const manual = `<a class="aviso-sug" href="info/manual.html" target="_blank" rel="noopener">📘 Manual del organizador: cómo usar cada parte de la app <span aria-hidden="true">›</span></a>`;
@@ -1786,7 +1787,7 @@ document.addEventListener('click', (e) => {
       const antes = colorGrupo(D.config.tema), nuevo = b.dataset.t;
       if (nuevo === antes) break;
       S.temaPrevio = true; aplicarTema(nuevo);
-      if (colorLocal()) toast('Color del grupo guardado. En tu celular sigue tu color personal (Apariencia → Del grupo para verlo).');
+      if (colorLocal()) toast('Color del grupo guardado. En tu celular sigue tu color personal (Perfil → Apariencia → Del grupo para verlo).');
       hacer(async () => { try { await API.admin.config({ tema: nuevo }); } finally { S.temaPrevio = false; } }, 'Color: ' + TEMAS[nuevo].n,
         async () => { await API.admin.config({ tema: antes }); });
       break;

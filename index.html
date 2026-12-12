@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol de los jueves</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121201">
+<link rel="manifest" href="manifest.webmanifest?v=2026121203">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -438,6 +438,8 @@ td.gan{color:var(--tint);font-weight:600}
 .ap-panel p{margin:0 0 10px;font-weight:800;font-size:15px}.ap-panel small{font-weight:600;color:var(--mut)}
 .modos{display:flex;gap:6px;padding:5px;border-radius:999px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
 .modos button{flex:1;padding:11px 0;border:0;border-radius:999px;background:none;font-weight:700;font-size:15px;color:var(--mut);cursor:pointer}
+.pf-ap{margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)}
+.ap-panel .pf-tit{margin:0 0 10px;font-weight:800;font-size:15px;color:var(--ink)}
 .ap-sub{margin:14px 0 8px!important;font-size:13px!important;color:var(--mut)}
 .bolas{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .bola{display:grid;justify-items:center;gap:5px;padding:4px 0;border:0;background:none;cursor:pointer;color:var(--mut);font-size:10px;font-weight:700;line-height:1.15;text-align:center}
@@ -467,7 +469,8 @@ td.gan{color:var(--tint);font-weight:600}
 @media (prefers-reduced-motion:reduce){.luz path:first-of-type{animation:none}}
 
 /* Perfil */
-.nav-der{display:grid;justify-items:end;gap:8px;flex:none}
+.nav-der{display:grid;justify-items:stretch;gap:8px;flex:none}.nav-der .yo-btn{justify-self:end}
+.ap-btn[aria-expanded=true]{color:rgb(var(--c1))}
 .yo-btn{display:inline-flex;align-items:center;gap:7px;padding:4px 2px;border:0;background:none;color:var(--ink);font-weight:900;font-size:15px;letter-spacing:.04em;cursor:pointer;max-width:44vw}
 .yo-btn span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ins{flex:none;display:block}
@@ -487,8 +490,8 @@ td.gan{color:var(--tint);font-weight:600}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121201"></script>
-<script src="api.js?v=2026121201"></script>
-<script src="app.js?v=2026121201"></script>
+<script src="config.js?v=2026121203"></script>
+<script src="api.js?v=2026121203"></script>
+<script src="app.js?v=2026121203"></script>
 </body>
 </html>
