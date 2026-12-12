@@ -406,13 +406,23 @@ function historialSeccion() {
 // Apariencia: cada uno elige modo oscuro o claro en su celular
 const botonModo = () => `<button class="ap-btn" data-act="apariencia" aria-expanded="${!!S.apAbierta}">Apariencia</button>`;
 const panelModo = () => (S.apAbierta ? `<div class="wrap"><div class="ap-panel"><p>Apariencia <small>(solo en tu celular)</small></p><div class="modos" role="group" aria-label="Apariencia">${[['oscuro', 'Modo oscuro'], ['claro', 'Modo claro']].map(([k, n]) => `<button type="button" data-act="modoSel" data-m="${k}" aria-pressed="${modoLocal() === k}">${n}</button>`).join('')}</div></div></div>` : '');
+const ICONOS = {
+    partido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="currentColor"/><path d="M12 3v4.5M15.6 10.1l4.9-1.3M14.2 14.3l3 4M9.8 14.3l-3 4M8.4 10.1L3.5 8.8"/></svg>',
+    stats: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="12" width="4" height="8.5" rx="1.2"/><rect x="10" y="7" width="4" height="13.5" rx="1.2"/><rect x="16.5" y="3.5" width="4" height="17" rx="1.2"/></svg>',
+    ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
+  equipos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 3L3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c0 2-1.6 3.2-4 3.2S8 5 8 3z"/></svg>',
+  tercer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v7a2 2 0 004 0V3M9 12v9M17 3c-2 1.5-2.6 4-2.6 7H17v11"/></svg>',
+  historial: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12A8.4 8.4 0 106 6"/><path d="M3 3.5V8h4.5M12 7.5V12l3 2"/></svg>'
+};
+// Nombre del grupo arriba, con el botón de Apariencia
+const navGrupo = () => `<header class="nav"><div class="nav-in"><div class="nav-t">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${esc(D.config.nombre)}</h1></div>${botonModo()}</div></header>` + panelModo();
 function cabecera() {
   const c = D.config, p = D.partido, { tit } = grupos();
   const n = tit.length, cupo = p ? p.cupo : c.cupo;
   let estado = '';
   if (p && p.estado === 'cancelado') estado = ' · Suspendido';
   else if (p && !D.esActual) estado = ' · Ya se jugó';
-  const nav = `<header class="nav"><div class="nav-in"><div class="nav-t">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${esc(c.nombre)}</h1></div>${botonModo()}</div></header>` + panelModo();
+  const nav = navGrupo();
   if (limpio()) return nav;
   const R = 44, L = 2 * Math.PI * R, frac = Math.min(n / cupo, 1);
   const ej = estadoJuego(p);
@@ -809,13 +819,47 @@ function amigos() {
     <p class="hint">Solo vos o el organizador los pueden bajar.</p></section>`;
 }
 
-function vPublica() {
-  let h = cabecera();
-  if (limpio()) return h + `<div class="wrap"><p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${encuestas(false)}${estadisticas()}${sugerir()}</div>` + pie(false);
-  h += '<div class="wrap">' + lugar(false) + respuesta() + climaPublico();
-  h += lista(false) + equipos(false) + tercerTiempo(false) + pagar(false);
+// Aviso al entrar: encuestas abiertas en las que este celular todavía no votó
+function encuestasSinVotar() {
+  const mis = (D.mis && D.mis.votos) || {};
+  return (D.encuestas || []).filter((e) => !e.cerrada && mis[e.id] === undefined && mis[String(e.id)] === undefined);
+}
+function avisoEncuesta() {
+  const L = encuestasSinVotar();
+  if (!L.length || S.encOculta) return '';
+  const e = L[0];
+  return `<div class="wrap"><div class="aviso-enc"><button class="ae-ir" data-act="irEncuesta" data-e="${e.id}"><span class="ae-ico" aria-hidden="true">📊</span>
+    <span class="ae-tx"><b>${L.length === 1 ? 'Hay una encuesta para votar' : 'Hay ' + L.length + ' encuestas para votar'}</b><small>${esc(e.pregunta)}</small></span><span class="ae-v" aria-hidden="true">›</span></button>
+    <button class="ae-x" data-act="encOcultar" aria-label="Cerrar aviso">✕</button></div></div>`;
+}
 
-  return h + amigos() + encuestas(false) + estadisticas() + historialSeccion() + sugerir() + '</div>' + pie(false);
+// Página de los jugadores: una pantalla por botón de la barra de abajo
+const TABS_J = [['partido', 'Partido'], ['equipos', 'Equipos'], ['tercer', 'Tercer tiempo'], ['stats', 'Estadísticas'], ['historial', 'Historial']];
+function vPublica() {
+  const t = TABS_J.some(([k]) => k === S.tabJ) ? S.tabJ : 'partido';
+  const vacio = (txt) => `<section class="card"><p class="empty" style="margin:0">${txt}</p></section>`;
+  const sinPartido = 'Todavía no hay partido abierto. Cuando el organizador abra el próximo, lo vas a ver acá.';
+  let cuerpo;
+  if (t === 'partido') {
+    cuerpo = limpio()
+      ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${encuestas(false)}${sugerir()}`
+      : lugar(false) + respuesta() + climaPublico() + lista(false) + pagar(false) + amigos() + encuestas(false) + sugerir();
+  } else if (t === 'equipos') {
+    cuerpo = (!limpio() && equipos(false)) || vacio(sinPartido);
+  } else if (t === 'tercer') {
+    cuerpo = (!limpio() && tercerTiempo(false)) || (D.partido && comidaAbierta() && tercerTiempo(false)) || vacio(sinPartido);
+  } else if (t === 'stats') {
+    cuerpo = estadisticas() || vacio('Todavía no hay estadísticas.');
+  } else {
+    const todos = S.histTodos; S.histTodos = true;
+    cuerpo = historialSeccion() || vacio('Todavía no hay partidos anteriores.');
+    S.histTodos = todos;
+  }
+  // El aviso de encuesta va arriba de todo, justo debajo del nombre del grupo
+  const nav = navGrupo(), arriba = t === 'partido' ? cabecera() : nav;
+  const sinNav = arriba.startsWith(nav) ? arriba.slice(nav.length) : arriba;
+  return (arriba.startsWith(nav) ? nav : '') + avisoEncuesta() + sinNav + `<div class="wrap">${cuerpo}</div>` + pie(false)
+    + `<nav class="tabbar t5" aria-label="Secciones">${TABS_J.map(([k, l]) => `<button data-act="tabJ" data-t="${k}" aria-pressed="${t === k}">${ICONOS[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
 const pie = (admin) => `<footer>${admin ? '<a href="#jugadores">Ver la página de los jugadores</a>' : '<a href="#admin">Soy el organizador</a>'}</footer>`;
@@ -896,11 +940,7 @@ function vAdmin() {
   if (!S.sesion) return (D.sinGrupo ? '' : cabecera()) + login();
   if (!S.sesion.admin || D.sinGrupo) return sinPermiso();
   if (D.grupo && D.grupo.activo === false && D.grupo.admin) return vPago();
-  const ic = {
-    partido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="currentColor"/><path d="M12 3v4.5M15.6 10.1l4.9-1.3M14.2 14.3l3 4M9.8 14.3l-3 4M8.4 10.1L3.5 8.8"/></svg>',
-    stats: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="12" width="4" height="8.5" rx="1.2"/><rect x="10" y="7" width="4" height="13.5" rx="1.2"/><rect x="16.5" y="3.5" width="4" height="17" rx="1.2"/></svg>',
-    ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>'
-  };
+  const ic = ICONOS;
   ic.dueno = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 18h16l1-10-5 3.5L12 5l-4 6.5L3 8z"/><path d="M4 21h16"/></svg>';
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) tabs.push(['dueno', 'Dueño']);
@@ -1503,6 +1543,13 @@ document.addEventListener('click', (e) => {
       API.pagar().then((u) => { location.href = u; }).catch((e) => { S.yendoMP = false; render(); toast(e.message); });
       break;
     case 'revisarPago': revisarPago(true); break;
+    case 'irEncuesta': {
+      const eid = b.dataset.e; S.tabJ = 'partido'; render();
+      setTimeout(() => { const el = document.getElementById('enc-' + eid); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
+      break;
+    }
+    case 'encOcultar': S.encOculta = true; render(); break;
+    case 'tabJ': S.tabJ = b.dataset.t; S.apAbierta = false; render(); scrollTo(0, 0); break;
     case 'histPrev': S.hist = Math.min((S.hist || 0) + 1, historial().length); render(); scrollTo(0, 0); break;
     case 'histNext': S.hist = Math.max((S.hist || 0) - 1, 0); render(); break;
     case 'histHoy': S.hist = 0; render(); scrollTo(0, 0); break;
