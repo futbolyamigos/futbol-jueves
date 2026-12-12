@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol de los jueves</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121203">
+<link rel="manifest" href="manifest.webmanifest?v=2026121206">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -422,6 +422,11 @@ td.gan{color:var(--tint);font-weight:600}
 /* Apariencia en Ajustes */
 .nav-in{display:flex;align-items:center;gap:12px}.nav-t{flex:1;min-width:0}
 .aviso-enc{position:relative;margin:0 0 -8px}
+.aviso-prueba{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:12px 12px 12px 14px;border-radius:20px;background:var(--sheen),var(--glass);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px rgb(var(--c1)/.45),var(--sh)}
+.aviso-prueba .ap-ico{flex:none;font-size:26px}.aviso-prueba .ap-tx{flex:1;min-width:0;display:grid;gap:2px}.aviso-prueba b{font-size:15px}.aviso-prueba small{font-size:13px;color:var(--mut);line-height:1.3}
+.aviso-prueba .btn{flex:none}.aviso-prueba.urge{box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 2px #f0a03c,var(--sh)}
+.dtag.prueba{background:rgb(var(--c1)/.18);color:rgb(var(--c1))}
+.dprueba{display:flex;align-items:flex-end;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)}.dprueba label{flex:1;margin:0}.dprueba input{max-width:110px}
 .aviso-cumple{margin:0 0 14px}.aviso-cumple .ae-ir{cursor:default;background:linear-gradient(135deg,#ff6fae 0%,#ff9f43 55%,#ffd23f 100%)!important;color:#3a1020;box-shadow:inset 0 1px 0 rgb(255 255 255/.6),0 8px 22px rgb(255 120 120/.35)!important;animation:none}
 .aviso-cumple .ae-x{color:#3a1020;background:rgb(255 255 255/.35)}
 .ae-ir{display:flex;align-items:center;gap:12px;width:100%;padding:14px 46px 14px 14px;border:0;border-radius:20px;text-align:left;color:#fff;cursor:pointer;
@@ -437,6 +442,7 @@ td.gan{color:var(--tint);font-weight:600}
 .ap-panel{margin:4px 0 14px;padding:12px 14px;border-radius:20px;background:var(--sheen),var(--glass);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px var(--rim),var(--sh)}
 .ap-panel p{margin:0 0 10px;font-weight:800;font-size:15px}.ap-panel small{font-weight:600;color:var(--mut)}
 .modos{display:flex;gap:6px;padding:5px;border-radius:999px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
+.modos.mod3{margin:0 0 12px}.modos.mod3 button{display:grid;gap:1px;line-height:1.15;padding:9px 0;font-size:15px}.modos.mod3 button small{font-size:12px;font-weight:600;opacity:.8}
 .modos button{flex:1;padding:11px 0;border:0;border-radius:999px;background:none;font-weight:700;font-size:15px;color:var(--mut);cursor:pointer}
 .pf-ap{margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)}
 .ap-panel .pf-tit{margin:0 0 10px;font-weight:800;font-size:15px;color:var(--ink)}
@@ -474,6 +480,7 @@ td.gan{color:var(--tint);font-weight:600}
 .yo-btn{display:inline-flex;align-items:center;gap:7px;padding:4px 2px;border:0;background:none;color:var(--ink);font-weight:900;font-size:15px;letter-spacing:.04em;cursor:pointer;max-width:44vw}
 .yo-btn span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ins{flex:none;display:block}
+.escs{display:inline-flex;align-items:center;gap:2px;margin-left:6px;vertical-align:-3px;flex:none}.st-nom{display:inline-flex;align-items:center;flex-wrap:wrap;row-gap:2px}
 .chip-pf{display:inline-flex;align-items:center;gap:3px;margin-left:7px;vertical-align:-3px}.chip-pf small{margin-left:3px;font-size:12px;font-weight:600;color:var(--mut)}
 .ins.esc{object-fit:contain;filter:drop-shadow(0 1px 1.5px rgb(0 0 0/.35))}
 .ins-otro{display:grid;place-items:center;border-radius:50%;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);line-height:1}
@@ -490,8 +497,8 @@ td.gan{color:var(--tint);font-weight:600}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121203"></script>
-<script src="api.js?v=2026121203"></script>
-<script src="app.js?v=2026121203"></script>
+<script src="config.js?v=2026121206"></script>
+<script src="api.js?v=2026121206"></script>
+<script src="app.js?v=2026121206"></script>
 </body>
 </html>

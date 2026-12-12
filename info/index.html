@@ -48,6 +48,8 @@ a{color:inherit}
 .hero .bajada{margin:16px 0 26px;font-size:19px;color:var(--mut);max-width:30em}
 .precio-mini{margin-top:12px;font-size:15px;color:var(--mut)}
 .precio-mini b{color:var(--ink)}
+.prueba-chip{display:inline-block;margin-top:10px;padding:7px 14px;border-radius:999px;background:rgb(3 191 181/.14);color:var(--ink);font-weight:600}
+[hidden]{display:none!important}
 /* Celular */
 .cel{position:relative;width:min(290px,78vw);margin:0 auto;padding:10px;border-radius:44px;background:#0d2224;box-shadow:inset 0 0 0 2px #2c4a4d,0 30px 60px rgb(0 40 43/.28),0 8px 18px rgb(0 40 43/.18)}
 .cel img,.cel video{display:block;width:100%;height:auto;aspect-ratio:390/844;object-fit:cover;border-radius:34px;background:#e9f1f4}
@@ -132,6 +134,7 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
       <p class="bajada">Tus jugadores se anotan con un link. La app arma la lista, los equipos y las cuentas.</p>
       <a class="btn" href="../?crear=1#admin">Crear mi grupo</a>
       <p class="precio-mini"><b>$20.000</b> · pago único · sin cuotas</p>
+      <p class="precio-mini prueba-chip solo-prueba" hidden>🎁 Probalo gratis <b class="dp">7 días</b> antes de pagar</p>
     </div>
     <div class="cel ap"><img src="pantalla-inicio.jpg" alt="Pantalla principal de la app: cuántos van anotados, si se juega y el clima del partido" width="390" height="844"></div>
   </div>
@@ -140,7 +143,7 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
     <div class="wrap">
       <div class="tit ap"><h2>Así de fácil</h2></div>
       <div class="pasos">
-        <div class="paso card ap"><span class="n">1</span><div><h3>Creás tu grupo</h3><p>Te registrás con tu mail y pagás una sola vez.</p></div></div>
+        <div class="paso card ap"><span class="n">1</span><div><h3>Creás tu grupo</h3><p class="paso1">Te registrás con tu mail y pagás una sola vez.</p></div></div>
         <div class="paso card ap"><span class="n">2</span><div><h3>Pasás el link</h3><p>Lo mandás al grupo de WhatsApp. Nadie instala nada.</p></div></div>
         <div class="paso card ap"><span class="n">3</span><div><h3>Se anotan solos</h3><p>Se completa el cupo, se arman los equipos y a jugar.</p></div></div>
       </div>
@@ -188,6 +191,7 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
         <h2 style="font-size:30px;font-weight:800">Un solo pago</h2>
         <div class="monto"><b>$20.000</b><span>y es tuyo para siempre</span></div>
         <ul>
+          <li class="solo-prueba" hidden>Probalo gratis <span class="dp">7 días</span> antes de pagar</li>
           <li>Sin cuotas ni vencimiento</li>
           <li>Todos los jugadores que quieras</li>
           <li>Tu alias, tu precio de cancha y tu lugar</li>
@@ -232,7 +236,23 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
 
 <footer>Fútbol con amigos ⚽ Hecho en Argentina</footer>
 
+<script src="../config.js"></script>
 <script>
+// Prueba gratis: los días los elige el dueño de la app (si no hay prueba, no se muestra nada)
+(async function () {
+  try {
+    const c = window.FUTBOL_CONFIG || {};
+    if (!c.supabaseUrl || !c.supabaseKey) return;
+    const r = await fetch(c.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/dias_prueba', { method: 'POST', headers: { apikey: c.supabaseKey, 'Content-Type': 'application/json' }, body: '{}' });
+    if (!r.ok) return;
+    const n = Number(await r.json());
+    if (!(n > 0)) return;
+    const txt = n === 1 ? '1 día' : n + ' días';
+    document.querySelectorAll('.dp').forEach((e) => { e.textContent = txt; });
+    document.querySelectorAll('.solo-prueba').forEach((e) => { e.hidden = false; });
+    const p1 = document.querySelector('.paso1'); if (p1) p1.textContent = 'Te registrás con tu mail y lo probás gratis ' + txt + '. Después pagás una sola vez.';
+  } catch (e) {}
+})();
 // Aparecen suave al bajar
 (function () {
   const els = document.querySelectorAll('.ap');

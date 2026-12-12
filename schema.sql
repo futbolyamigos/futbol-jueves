@@ -2092,6 +2092,166 @@ grant execute on function mi_perfil(text, uuid, date, jsonb, text) to anon, auth
 
 select arreglar_duenos();
 
+-- ============================================================
+-- Actualización 19: prueba gratis para los grupos nuevos.
+-- - Cada grupo nuevo funciona completo durante unos días de prueba (7 al principio).
+-- - Cuando termina la prueba, el organizador ve la pantalla de pago y los
+--   jugadores no pueden entrar hasta que pague. No se borra nada.
+-- - El dueño de la app elige cuántos días de prueba tienen los grupos nuevos
+--   (0 = sin prueba) y le puede dar más días a un grupo puntual.
+-- Se puede correr más de una vez.
+-- ============================================================
+
+alter table grupos add column if not exists prueba_hasta timestamptz;
+
+-- Ajustes generales de la app (una sola fila)
+create table if not exists app_ajustes (
+  id          int primary key default 1 check (id = 1),
+  dias_prueba int not null default 7 check (dias_prueba between 0 and 90)
+);
+insert into app_ajustes (id) values (1) on conflict (id) do nothing;
+alter table app_ajustes enable row level security;
+revoke all on app_ajustes from anon, authenticated;
+drop policy if exists "app lee ajustes" on app_ajustes;
+create policy "app lee ajustes" on app_ajustes for select to app_owner using (true);
+drop policy if exists "dueno edita ajustes" on app_ajustes;
+create policy "dueno edita ajustes" on app_ajustes for update to app_owner
+  using (exists (select 1 from admins where user_id = public.yo())) with check (true);
+
+-- Al crear un grupo, arranca la prueba
+create or replace function grupos_prueba() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare d int;
+begin
+  if new.prueba_hasta is null and not coalesce(new.activo, false) and new.pagado_en is null then
+    select dias_prueba into d from app_ajustes where id = 1;
+    if coalesce(d, 0) > 0 then new.prueba_hasta := now() + make_interval(days => d); end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists grupos_prueba on grupos;
+create trigger grupos_prueba before insert on grupos for each row execute function grupos_prueba();
+
+-- Los grupos que ya estaban creados y todavía no pagaron también tienen su prueba, desde hoy
+update grupos set prueba_hasta = now() + make_interval(days => (select dias_prueba from app_ajustes where id = 1))
+ where not activo and pagado_en is null and prueba_hasta is null
+   and (select dias_prueba from app_ajustes where id = 1) > 0;
+
+-- El grupo del link: activo (pagó), en prueba, o el organizador entrando a su panel
+create or replace function grupo_actual() returns bigint
+language plpgsql stable security definer set search_path = public as $$
+declare h json; s text;
+begin
+  begin h := nullif(current_setting('request.headers', true), '')::json; exception when others then h := null; end;
+  s := lower(nullif(trim(h ->> 'x-grupo'), ''));
+  if s is not null then
+    return (select id from grupos where slug = s
+              and (activo or prueba_hasta > now() or (public.yo() is not null and owner = public.yo())));
+  end if;
+  return coalesce((select id from grupos where public.yo() is not null and owner = public.yo()), (select min(id) from grupos));
+end $$;
+grant execute on function grupo_actual() to anon, authenticated, app_owner;
+
+-- Datos del grupo de este link, con la prueba
+drop function if exists mi_grupo();
+create function mi_grupo() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare g grupos; h json; s text; mio text; prueba boolean;
+begin
+  mio := (select slug from grupos where public.yo() is not null and owner = public.yo());
+  select * into g from grupos where id = grupo_actual();
+  if found then
+    prueba := not g.activo and g.prueba_hasta is not null and g.prueba_hasta > now();
+    return json_build_object('slug', g.slug, 'nombre', g.nombre, 'activo', g.activo, 'pagado', g.pagado_en is not null,
+                             'admin', public.yo() is not null and g.owner = public.yo(), 'mio', mio,
+                             'en_prueba', prueba, 'prueba_hasta', g.prueba_hasta,
+                             'prueba_vencida', not g.activo and g.pagado_en is null and g.prueba_hasta is not null and g.prueba_hasta <= now());
+  end if;
+  begin h := nullif(current_setting('request.headers', true), '')::json; exception when others then h := null; end;
+  s := lower(nullif(trim(h ->> 'x-grupo'), ''));
+  if s is not null and exists (select 1 from grupos where slug = s) then
+    return json_build_object('slug', null, 'pendiente', true, 'nombre', (select nombre from grupos where slug = s),
+                             'prueba_vencida', (select prueba_hasta is not null and prueba_hasta <= now() and pagado_en is null from grupos where slug = s),
+                             'activo', false, 'admin', false, 'mio', mio);
+  end if;
+  return json_build_object('slug', null, 'nombre', null, 'activo', false, 'admin', false, 'mio', mio);
+end $$;
+revoke execute on function mi_grupo() from public;
+grant execute on function mi_grupo() to anon, authenticated;
+
+-- Cuántos días de prueba hay (lo usa la página de información)
+create or replace function dias_prueba() returns int
+language sql stable security definer set search_path = public as $$
+  select dias_prueba from app_ajustes where id = 1
+$$;
+revoke execute on function dias_prueba() from public;
+grant execute on function dias_prueba() to anon, authenticated;
+
+-- Panel del dueño: ahora también muestra la prueba
+create or replace function dueno_grupos() returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare g record; res json[] := '{}'; antes text := current_setting('request.headers', true);
+  nj int; np int; ult date;
+begin
+  if not es_dueno() then raise exception 'Solo el dueño de la app puede ver esto'; end if;
+  for g in select * from grupos order by creado desc, id desc loop
+    perform set_config('request.headers', json_build_object('x-grupo', g.slug)::text, true);
+    select count(*) into nj from jugadores;
+    select count(*), max(fecha) into np, ult from partidos;
+    res := res || json_build_object('id', g.id, 'slug', g.slug, 'nombre', g.nombre, 'email', g.email,
+      'activo', g.activo, 'pagado_en', g.pagado_en, 'creado', g.creado, 'nota', g.nota,
+      'prueba_hasta', g.prueba_hasta, 'en_prueba', not g.activo and g.prueba_hasta is not null and g.prueba_hasta > now(),
+      'mio', g.owner = public.yo(), 'jugadores', nj, 'partidos', np, 'ultimo', ult);
+  end loop;
+  perform set_config('request.headers', coalesce(antes, ''), true);
+  return array_to_json(res);
+end $$;
+
+-- Desactivar un grupo también corta su prueba
+create or replace function dueno_grupo(p_id bigint, p_activo boolean, p_pagado boolean, p_nota text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not es_dueno() then raise exception 'Solo el dueño de la app puede hacer esto'; end if;
+  update grupos set
+    activo = coalesce(p_activo, activo),
+    pagado_en = case when p_pagado is null then pagado_en when p_pagado then coalesce(pagado_en, now()) else null end,
+    prueba_hasta = case when p_activo = false and prueba_hasta > now() then now() else prueba_hasta end,
+    nota = coalesce(left(p_nota, 200), nota)
+  where id = p_id;
+  if not found then raise exception 'No encontré ese grupo'; end if;
+end $$;
+
+-- El dueño le da más días de prueba a un grupo (desde hoy o desde donde estaba, lo que sea más tarde)
+create or replace function dueno_extender_prueba(p_id bigint, p_dias int) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not es_dueno() then raise exception 'Solo el dueño de la app puede hacer esto'; end if;
+  if p_dias is null or p_dias < 1 or p_dias > 90 then raise exception 'Poné entre 1 y 90 días'; end if;
+  update grupos set prueba_hasta = greatest(coalesce(prueba_hasta, now()), now()) + make_interval(days => p_dias)
+   where id = p_id;
+  if not found then raise exception 'No encontré ese grupo'; end if;
+end $$;
+
+-- El dueño elige cuántos días de prueba tienen los grupos nuevos
+create or replace function dueno_dias_prueba(p_dias int) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not es_dueno() then raise exception 'Solo el dueño de la app puede hacer esto'; end if;
+  if p_dias is null or p_dias < 0 or p_dias > 90 then raise exception 'Poné entre 0 y 90 días'; end if;
+  update app_ajustes set dias_prueba = p_dias where id = 1;
+end $$;
+
+revoke execute on function dueno_grupos() from public, anon;
+revoke execute on function dueno_grupo(bigint, boolean, boolean, text) from public, anon;
+revoke execute on function dueno_extender_prueba(bigint, int) from public, anon;
+revoke execute on function dueno_dias_prueba(int) from public, anon;
+grant execute on function dueno_grupos() to authenticated;
+grant execute on function dueno_grupo(bigint, boolean, boolean, text) to authenticated;
+grant execute on function dueno_extender_prueba(bigint, int) to authenticated;
+grant execute on function dueno_dias_prueba(int) to authenticated;
+
+select arreglar_duenos();
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --

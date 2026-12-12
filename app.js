@@ -146,6 +146,12 @@ const botonPerfil = () => { const n = nombrePerfil(), L = misClubes(); return `<
 // Perfil compartido (actualización 18): edad y equipos de cada uno los ve todo el grupo
 const perfilDe = (jid) => ((D && D.perfiles) || []).find((x) => x.jugador_id === jid) || null;
 const miJugadorId = () => { const n = (getYo().nombre || '').toLowerCase(); const j = n && D && (D.jugadores || []).find((x) => x.nombre.toLowerCase() === n); return j ? j.id : null; };
+// Solo los escudos (sin la edad), para tablas angostas como las estadísticas
+function escuditos(jid, tam) {
+  const pr = perfilDe(jid); if (!pr) return '';
+  const L = misClubes({ clubes: pr.clubes || [] });
+  return L.length ? `<span class="escs">${L.map((x) => insignia(x.c, tam || 16, x.o)).join('')}</span>` : '';
+}
 function chipPerfil(jid) {
   const pr = perfilDe(jid); if (!pr) return '';
   const L = misClubes({ clubes: pr.clubes || [] }), e = edadDe(pr.nacimiento);
@@ -673,7 +679,7 @@ function cabecera() {
     <p class="wtit">${esc(fechaLarga(p.fecha))} · ${esc(hs(p.hora))}</p>${feriadoWidget(p)}
     <div class="wleft"><svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
-    <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
+    <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}${modalidadTxt(cupo) ? ' · ' + modalidadTxt(cupo) : ''}</p></div>
     </div>
     ${dos ? `<div class="wdos"><div class="wbox wb-p"><small>⚽ Partido</small><b>SUSPENDIDO</b></div><div class="wbox wb-t t-${ts}"><small>🍖🍺 Tercer tiempo</small><b>${TERCER_CORTO[ts]}</b>${ts === 'sigue' ? `<span class="wcuenta">${(D.comida || []).length === 1 ? '1 anotado' : (D.comida || []).length + ' anotados'}</span>` : ''}</div></div>${climaWidget()}`
       : `<div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${climaWidget()}`}
@@ -941,7 +947,7 @@ function estadisticas() {
   const n = (v) => v || '–';
   return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="hint" style="margin:0 0 8px">${D.totalJugados} partido${D.totalJugados === 1 ? '' : 's'} jugado${D.totalJugados === 1 ? '' : 's'}. Presencia: partidos que jugó desde que se sumó.</p>
     <table class="stats"><thead><tr><th>Jugador</th>${th('Jugó', 'J', 'Jugó')}${th('Ganó', 'G', 'Ganó')}${th('Perdió', 'P', 'Perdió')}${th('Presencia', '%', 'Presencia')}<th class="r hide-sm">Última</th></tr></thead><tbody>
-    ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td>${esc(s.nombre)}</td><td class="r"><b>${s.jugados}</b></td><td class="r gan">${n(s.ganados)}</td><td class="r">${n(s.perdidos)}</td><td class="r">${s.posibles ? Math.round((s.jugados * 100) / s.posibles) + '%' : '–'}</td><td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
+    ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td><span class="st-nom">${esc(s.nombre)}${escuditos(s.id)}</span></td><td class="r"><b>${s.jugados}</b></td><td class="r gan">${n(s.ganados)}</td><td class="r">${n(s.perdidos)}</td><td class="r">${s.posibles ? Math.round((s.jugados * 100) / s.posibles) + '%' : '–'}</td><td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
     </tbody></table><p class="hint sm-only">J jugó · G ganó · P perdió · % presencia</p></section>`;
 }
 
@@ -976,7 +982,7 @@ function reglaCupo() {
   const p = D.partido, { tit, sup } = grupos(), lleno = tit.length >= p.cupo, faltan = p.cupo - tit.length;
   return lleno
     ? `<p class="regla lleno">🔁 <b>Ya son ${p.cupo}, cupo completo.</b> Si te anotás, quedás de <b>suplente N° ${sup.length + 1}</b>. Si alguien se baja, el primer suplente entra solo en su lugar (y en su equipo), y así en orden.</p>`
-    : `<p class="regla">ℹ️ Juegan <b>${p.cupo}</b> (${faltan === 1 ? 'falta 1' : 'faltan ' + faltan}). Al completarse se arman los equipos solos. Los que se anoten después quedan de <b>suplentes</b> y entran en orden si alguien se baja.</p>`;
+    : `<p class="regla">ℹ️ Juegan <b>${p.cupo}</b>${p.cupo % 2 === 0 ? `, ${p.cupo / 2} vs ${p.cupo / 2}` : ''} (${faltan === 1 ? 'falta 1' : 'faltan ' + faltan}). Al completarse se arman los equipos solos. Los que se anoten después quedan de <b>suplentes</b> y entran en orden si alguien se baja.</p>`;
 }
 const textoVoy = () => (grupos().tit.length >= D.partido.cupo ? 'Voy de suplente' : 'Voy');
 function respuesta() {
@@ -1123,13 +1129,27 @@ function login() {
 }
 
 // Grupo creado pero sin pagar: pantalla para activarlo
+// ---------- Prueba gratis ----------
+const diaAR = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Cordoba', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ts));
+const diasQuedan = (hasta) => Math.max(0, Math.ceil((new Date(hasta).getTime() - Date.now()) / 864e5));
+const textoQuedan = (n) => (n <= 0 ? 'termina hoy' : n === 1 ? 'te queda 1 día' : 'te quedan ' + n + ' días');
+function avisoPrueba() {
+  const g = D.grupo || {};
+  if (!g.en_prueba || !g.prueba_hasta) return '';
+  const n = diasQuedan(g.prueba_hasta), urge = n <= 2;
+  return `<div class="wrap top"><div class="aviso-prueba${urge ? ' urge' : ''}"><span class="ap-ico" aria-hidden="true">${urge ? '⏳' : '🎁'}</span>
+    <div class="ap-tx"><b>Prueba gratis: ${textoQuedan(n)}</b><small>Hasta el ${esc(fechaLarga(diaAR(g.prueba_hasta)).toLowerCase())}. Después, para seguir usando la app, activá tu grupo con un pago único de ${pesos(PRECIO_APP)}.</small></div>
+    <button class="btn sm" data-act="verPago">Activar</button></div></div>`;
+}
 function vPago() {
   const g = D.grupo || {}, email = S.sesion.email;
   if (g.pagado) return `<div class="wrap" style="padding-top:40px"><section class="card"><h2>Tu grupo está pausado</h2><p>El administrador de la app pausó este grupo. Si creés que es un error, comunicate con él.</p><button class="btn ghost full" data-act="salir">Salir</button></section></div>`;
   if (S.pago && !S.pago.fallo && !S.pago.auto) { S.pago.auto = true; setTimeout(() => revisarPago(false), 300); }
   const fallo = S.pago && S.pago.fallo, esperando = S.pago && !fallo;
+  const kick = g.en_prueba ? 'Prueba gratis: ' + textoQuedan(diasQuedan(g.prueba_hasta)) : g.prueba_vencida ? 'Terminó tu prueba gratis' : 'Último paso';
   return `<div class="wrap" style="padding-top:28px"><section class="card pagoapp">
-    <p class="kick">Último paso</p><h2>Activá tu grupo</h2>
+    <p class="kick">${esc(kick)}</p><h2>${g.prueba_vencida ? 'Activá tu grupo para seguir' : 'Activá tu grupo'}</h2>
+    ${g.prueba_vencida ? '<p class="tt-aviso">Mientras tanto, tus jugadores no pueden anotarse. No se borró nada: cuando lo actives, queda todo como lo dejaste.</p>' : ''}
     <p class="pa-grupo"><b>${esc(g.nombre || D.config.nombre)}</b><span>${esc(linkGrupo(g.slug || GRUPO).replace(/^https?:\/\//, ''))}</span></p>
     <div class="pa-precio"><b>${pesos(PRECIO_APP)}</b><span>Pago único · sin cuotas</span></div>
     <ul class="pa-lista"><li>Tus jugadores se anotan con un link, sin instalar nada</li><li>Lista, equipos, tercer tiempo, encuestas y estadísticas</li><li>Clima del partido, cobro de la cancha y colores a elección</li></ul>
@@ -1139,6 +1159,7 @@ function vPago() {
     <button class="btn full btn-mp" data-act="pagar"${S.yendoMP ? ' disabled' : ''}><span>${S.yendoMP ? 'Abriendo' : 'Pagar con'}</span><img src="mercadopago.png" alt="Mercado Pago" width="111" height="30"></button>
     <button class="btn ghost full" style="margin-top:10px" data-act="revisarPago"${S.revisando ? ' disabled' : ''}>Ya pagué, revisar</button>
     <p class="hint" style="margin:12px 0 0;text-align:center">Con tarjeta, dinero en Mercado Pago o efectivo.</p>
+    ${g.en_prueba ? '<button class="btn ghost full" style="margin-top:10px" data-act="volverPanel">Seguir con la prueba</button>' : ''}
     <p style="text-align:center;margin:8px 0 0"><a class="link" href="info/manual.html" target="_blank" rel="noopener">📘 Ver el manual del organizador</a> · <button class="link" data-act="salir">Salir</button></p>
   </section></div>`;
 }
@@ -1181,14 +1202,15 @@ function sinPermiso() {
 function vAdmin() {
   if (!S.sesion) return (D.sinGrupo ? '' : cabecera()) + login();
   if (!S.sesion.admin || D.sinGrupo) return sinPermiso();
-  if (D.grupo && D.grupo.activo === false && D.grupo.admin) return vPago();
+  if (D.grupo && D.grupo.activo === false && D.grupo.admin && (!D.grupo.en_prueba || S.verPago)) return vPago();
   const ic = ICONOS;
   ic.dueno = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 18h16l1-10-5 3.5L12 5l-4 6.5L3 8z"/><path d="M4 21h16"/></svg>';
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) tabs.push(['dueno', 'Dueño']);
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
   const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
-  return cabecera() + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
+  const nav = navGrupo(), cab = cabecera();
+  return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
 /* ---------- Panel del dueño de la app ---------- */
@@ -1197,6 +1219,7 @@ const fCorta = (s) => { if (!s) return ''; const d = String(s).length === 10 ? d
 async function cargarDueno() {
   S.duenoGrupos = 'cargando'; render();
   try { S.duenoGrupos = await API.duenoGrupos(); } catch (e) { S.duenoGrupos = { error: e.message || 'No se pudieron cargar los grupos' }; }
+  try { S.diasPrueba = API.diasPrueba ? await API.diasPrueba() : null; } catch (e) { S.diasPrueba = null; }
   render();
 }
 async function cambiarDueno(id, activo, pagado) {
@@ -1214,13 +1237,14 @@ function tDueno() {
     const uso = [g.jugadores + (g.jugadores === 1 ? ' jugador' : ' jugadores'), g.partidos + (g.partidos === 1 ? ' partido' : ' partidos')];
     if (g.ultimo) uso.push('último ' + fCorta(g.ultimo));
     const conf = S.confirmar === 'dact' + g.id;
-    return `<article class="dg${g.activo ? '' : ' off'}">
+    return `<article class="dg${g.activo || g.en_prueba ? '' : ' off'}">
       <div class="dg-top"><div class="dg-nom"><b>${esc(g.nombre)}</b><span>?g=${esc(g.slug)}</span></div>
-        ${g.mio ? '<span class="dtag tu">Tu grupo</span>' : g.pagado_en ? `<span class="dtag ok">Pagó ${fCorta(g.pagado_en)}</span>` : '<span class="dtag no">Sin pagar</span>'}</div>
+        ${g.mio ? '<span class="dtag tu">Tu grupo</span>' : g.pagado_en ? `<span class="dtag ok">Pagó ${fCorta(g.pagado_en)}</span>` : g.en_prueba ? `<span class="dtag prueba">En prueba · ${diasQuedan(g.prueba_hasta)} d</span>` : '<span class="dtag no">Sin pagar</span>'}</div>
       ${g.email ? `<a class="dg-mail" href="mailto:${esc(g.email)}">${esc(g.email)}</a>` : ''}
-      <p class="dg-uso">Creado el ${fCorta(g.creado)} · ${uso.join(' · ')}${g.activo ? '' : ' · <b>Desactivado</b>'}</p>
+      <p class="dg-uso">Creado el ${fCorta(g.creado)} · ${uso.join(' · ')}${g.activo ? '' : g.en_prueba ? ` · Prueba hasta el ${fCorta(g.prueba_hasta)}` : g.prueba_hasta && !g.pagado_en ? ` · <b>Prueba vencida el ${fCorta(g.prueba_hasta)}</b>` : ' · <b>Desactivado</b>'}</p>
       <div class="dg-acts">
         ${g.mio ? '' : g.pagado_en ? `<button class="btn sm ghost" data-act="duenoPago" data-id="${g.id}" data-v="0">Quitar pago</button>` : `<button class="btn sm" data-act="duenoPago" data-id="${g.id}" data-v="1">Marcar pagado</button>`}
+        ${g.mio || g.pagado_en || g.activo ? '' : `<button class="btn sm ghost" data-act="duenoExtender" data-id="${g.id}">+7 días de prueba</button>`}
         ${g.mio ? '' : g.activo ? `<button class="btn sm warn" data-act="duenoActivo" data-id="${g.id}" data-v="0">${conf ? '¿Seguro? Sus jugadores no van a poder entrar' : 'Desactivar'}</button>` : `<button class="btn sm ghost" data-act="duenoActivo" data-id="${g.id}" data-v="1">Activar</button>`}
         <a class="btn sm ghost" href="${esc(linkGrupo(g.slug))}" target="_blank" rel="noopener">Abrir ↗</a>
       </div></article>`;
@@ -1231,7 +1255,9 @@ function tDueno() {
     ${deben.length ? `<p class="daviso">⏳ ${deben.length === 1 ? '1 grupo todavía no pagó' : deben.length + ' grupos todavía no pagaron'}.</p>` : ''}
     <div class="seg" role="group" aria-label="Filtrar">${[['todos', 'Todos'], ['deben', 'Sin pagar'], ['pagaron', 'Pagaron']].map(([k, l]) => `<button class="btn sm ${f === k ? '' : 'ghost'}" data-act="duenoFiltro" data-f="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
     <div class="dgs">${ver.length ? ver.map(item).join('') : '<p class="empty">No hay grupos acá.</p>'}</div>
-    <p class="hint" style="margin-top:12px">Cuando conectemos Mercado Pago, el pago se va a marcar solo. Por ahora, si te transfieren, tocá <b>Marcar pagado</b>.</p></section>`;
+    ${S.diasPrueba !== null && S.diasPrueba !== undefined ? `<form id="fDiasPrueba" class="dprueba"><label>🎁 Días de prueba gratis para los grupos nuevos<input type="number" name="dias" min="0" max="90" inputmode="numeric" value="${S.diasPrueba}" required></label><button class="btn sm" type="submit">Guardar</button></form>
+    <p class="hint" style="margin:6px 0 0">Con 0, los grupos nuevos tienen que pagar para empezar. Cambiarlo no afecta a los grupos que ya están en prueba.</p>` : ''}
+    <p class="hint" style="margin-top:12px">Los pagos con Mercado Pago se marcan solos. Si alguien te paga por otro lado, tocá <b>Marcar pagado</b>.</p></section>`;
 }
 
 function mensajeInvitacion() {
@@ -1566,8 +1592,8 @@ function tPartido() {
     ${cancel ? '<p class="empty">Este partido está suspendido. Los jugadores lo ven así en el link.</p>' : ''}
     ${lista(true)}${tercerTiempo(true)}${pagar(true)}${equipos(true)}${resultadoCard()}${lugar(true)}
     <section class="card"><details id="dEditar"><summary>Editar partido</summary>
-      <form id="fEditar" style="margin-top:10px"><div class="grid2">
-        <label>Cupo<input type="number" name="cupo" data-keep id="eCupo" min="2" max="30" value="${p.cupo}" required></label>
+      <form id="fEditar" style="margin-top:10px">${selModalidad('eCupo', p.cupo)}<div class="grid2">
+        <label>Jugadores en total<input type="number" name="cupo" data-keep id="eCupo" min="2" max="30" value="${p.cupo}" required></label>
         <label>Precio de la cancha<input type="number" name="precio" data-keep id="ePrecio" min="0" step="500" inputmode="numeric" value="${p.precio}" required></label></div>
         <label>Lugar<input name="lugar" data-keep id="eLugar" value="${esc(p.lugar)}" maxlength="60"></label>
         <label>Dirección<input name="direccion" data-keep id="eDir" value="${esc(p.direccion)}" maxlength="120"></label>
@@ -1577,6 +1603,13 @@ function tPartido() {
 </section>`;
 }
 
+// Modalidad: Fútbol 5, 7 u 11 (el cupo es el doble); si el cupo es otro número, se muestra "Otro"
+const MODALIDADES = [5, 7, 11];
+const modalidadTxt = (cupo) => (cupo % 2 === 0 ? (MODALIDADES.includes(cupo / 2) ? 'Fútbol ' + cupo / 2 : cupo / 2 + ' vs ' + cupo / 2) : '');
+function selModalidad(inputId, cupo) {
+  const n = MODALIDADES.find((m) => m * 2 === +cupo);
+  return `<p class="lbl">Modalidad</p><div class="modos mod3" role="group" aria-label="Modalidad" data-para="${inputId}">${MODALIDADES.map((m) => `<button type="button" data-act="modalidad" data-n="${m}" data-para="${inputId}" aria-pressed="${n === m}">Fútbol ${m}<small>${m} vs ${m}</small></button>`).join('')}</div>`;
+}
 function tAjustes() {
   const c = D.config;
   const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
@@ -1591,8 +1624,9 @@ function tAjustes() {
     <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120"></label>
     <label>Link de Google Maps (opcional)<input name="maps_url" type="url" data-keep id="cMaps" value="${esc(c.maps_url)}" placeholder="https://maps.app.goo.gl/..."></label>
     <p class="lbl">Foto del lugar</p>${campoFoto('cFoto', c.foto_url)}
+    ${selModalidad('cCupo', c.cupo)}
     <div class="grid2"><label>Hora<input type="time" name="hora" data-keep id="cHora" value="${esc(c.hora)}" required></label>
-    <label>Cupo<input type="number" name="cupo" data-keep id="cCupo" min="2" max="30" value="${c.cupo}" required></label>
+    <label>Jugadores en total<input type="number" name="cupo" data-keep id="cCupo" min="2" max="30" value="${c.cupo}" required></label>
     <label>Precio de la cancha<input type="number" name="precio" data-keep id="cPrecio" min="0" step="500" inputmode="numeric" value="${c.precio}" required></label></div>
     <label>Alias para transferir<input name="alias_pago" data-keep id="cAlias" value="${esc(c.alias_pago)}" maxlength="40" placeholder="tu.alias.mp"></label>
     <button class="btn full" type="submit">Guardar</button></form></section>
@@ -1623,7 +1657,7 @@ function render() {
   if (D.sinGrupo) {
     document.title = 'Fútbol con amigos';
     app.innerHTML = esAdminVista() ? vAdmin() : (D.grupo && D.grupo.pendiente)
-      ? `<div class="wrap" style="padding-top:60px"><section class="card"><h2>${esc(D.grupo.nombre)}</h2><p>Este grupo todavía no está activo. Cuando el organizador termine de activarlo, vas a poder anotarte acá con este mismo link.</p></section></div>`
+      ? `<div class="wrap" style="padding-top:60px"><section class="card"><h2>${esc(D.grupo.nombre)}</h2><p>${D.grupo.prueba_vencida ? 'Este grupo está pausado hasta que el organizador lo active.' : 'Este grupo todavía no está activo.'} Cuando lo active, vas a poder anotarte acá con este mismo link.</p></section></div>`
       : `<div class="wrap" style="padding-top:60px"><section class="card"><h2>Este grupo no existe</h2><p>Revisá que el link esté completo, o pedile al organizador que te lo mande de nuevo.</p></section></div>`;
     document.body.classList.toggle('contab', false);
     return;
@@ -1712,7 +1746,10 @@ async function responderYo(n, r) {
 }
 const textoEstado = { anotado: 'Listo, estás anotado. Transferí lo de la cancha y compartí la lista en el grupo', suplente: 'Quedaste de suplente: si alguien se baja, entrás solo en su lugar', no_va: 'Anotamos que no vas', bajado: 'Te bajaste. Gracias por avisar' };
 
-document.addEventListener('input', (e) => { if (e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
+document.addEventListener('input', (e) => { if (e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; if (e.target.name === 'cupo') marcarModalidad(e.target); });
+function marcarModalidad(inp) {
+  document.querySelectorAll(`[data-act="modalidad"][data-para="${inp.id}"]`).forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.n * 2 === +inp.value)));
+}
 document.addEventListener('change', (e) => { if (e.target.type === 'checkbox' && e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
 
 // Foto: se endereza (rotación del celular), se recorta centrada a 16:9 y se achica antes de subirla
@@ -1793,6 +1830,11 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'apariencia': S.apAbierta = !S.apAbierta; S.perfAbierto = false; render(); break;
+    case 'modalidad': {   // pone el cupo (sin guardar todavía: se guarda con el botón del formulario)
+      const inp = document.getElementById(b.dataset.para);
+      if (inp) { inp.value = +b.dataset.n * 2; inp.dataset.dirty = '1'; marcarModalidad(inp); }
+      break;
+    }
     case 'cumpleOcultar': S.cumpleOculto = true; render(); break;
     case 'perfil': S.perfAbierto = !S.perfAbierto; S.apAbierta = false; render(); break;
     case 'colorSel': {   // color personal: solo en este celular ('' = el del grupo)
@@ -1822,6 +1864,13 @@ document.addEventListener('click', (e) => {
     case 'histHoy': S.hist = 0; render(); scrollTo(0, 0); break;
     case 'histVer': S.histTodos = true; render(); break;
     case 'duenoCargar': cargarDueno(); break;
+    case 'verPago': S.verPago = true; render(); scrollTo(0, 0); break;
+    case 'volverPanel': S.verPago = false; render(); scrollTo(0, 0); break;
+    case 'duenoExtender': {
+      const id = +b.dataset.id;
+      hacer(async () => { await API.duenoExtender(id, 7); S.duenoGrupos = await API.duenoGrupos(); }, '7 días más de prueba');
+      break;
+    }
     case 'duenoFiltro': S.duenoFiltro = b.dataset.f; render(); break;
     case 'duenoPago': {
       const id = +b.dataset.id, si = b.dataset.v === '1';
@@ -1945,6 +1994,12 @@ document.addEventListener('click', (e) => {
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target, v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+  if (f.id === 'fDiasPrueba') {
+    const n = Math.round(+v('dias'));
+    if (!(n >= 0 && n <= 90)) { toast('Poné entre 0 y 90 días'); return; }
+    hacer(async () => { await API.duenoDiasPrueba(n); S.diasPrueba = n; }, n ? 'Los grupos nuevos tienen ' + n + (n === 1 ? ' día' : ' días') + ' de prueba' : 'Los grupos nuevos ya no tienen prueba');
+    return;
+  }
   const limpiar = () => f.querySelectorAll('[data-keep]').forEach((el) => delete el.dataset.dirty);
   const yo = getYo();
   if (f.classList.contains('celform')) {

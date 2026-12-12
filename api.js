@@ -133,6 +133,10 @@
       async verificarPago(pago) { return !!(await funcion('pagar-grupo', { accion: 'verificar', pago: pago || '' })).activo; },
       duenoGrupos: async () => (await q(sb.rpc('dueno_grupos'))) || [],
       duenoGrupo: (id, activo, pagado) => q(sb.rpc('dueno_grupo', { p_id: id, p_activo: activo, p_pagado: pagado })),
+      // Prueba gratis (actualización 19)
+      diasPrueba: () => sb.rpc('dias_prueba').then((r) => (r.error ? null : r.data), () => null),
+      duenoDiasPrueba: (n) => q(sb.rpc('dueno_dias_prueba', { p_dias: n })),
+      duenoExtender: (id, dias) => q(sb.rpc('dueno_extender_prueba', { p_id: id, p_dias: dias })),
       slugLibre: (slug) => q(sb.rpc('slug_libre', { p_slug: slug })),
       async entrar(email, pass) {
         const { error } = await sb.auth.signInWithPassword({ email, password: pass });
@@ -185,10 +189,11 @@
     const hace = (d) => new Date(Date.now() - d * 864e5).toISOString();
     const DUENO = [
       { id: 1, slug: 'demo', nombre: 'Fútbol de los jueves', email: 'demo@ejemplo.com', activo: true, pagado_en: hace(60), creado: hace(60), mio: true, jugadores: 18, partidos: 9, ultimo: hace(1).slice(0, 10) },
-      { id: 4, slug: 'los-pibes-del-sur', nombre: 'Los pibes del sur', email: 'martin.sur@gmail.com', activo: true, pagado_en: null, creado: hace(1), mio: false, jugadores: 3, partidos: 0, ultimo: null },
+      { id: 4, slug: 'los-pibes-del-sur', nombre: 'Los pibes del sur', email: 'martin.sur@gmail.com', activo: false, pagado_en: null, creado: hace(1), prueba_hasta: hace(-6), en_prueba: true, mio: false, jugadores: 3, partidos: 0, ultimo: null },
       { id: 3, slug: 'martes-f5', nombre: 'Martes F5', email: 'lucas.f5@hotmail.com', activo: true, pagado_en: hace(6), creado: hace(7), mio: false, jugadores: 12, partidos: 2, ultimo: hace(3).slice(0, 10) },
-      { id: 2, slug: 'veteranos', nombre: 'Veteranos del barrio', email: 'carlos.vet@gmail.com', activo: false, pagado_en: null, creado: hace(25), mio: false, jugadores: 1, partidos: 0, ultimo: null }
+      { id: 2, slug: 'veteranos', nombre: 'Veteranos del barrio', email: 'carlos.vet@gmail.com', activo: false, pagado_en: null, creado: hace(25), prueba_hasta: hace(18), en_prueba: false, mio: false, jugadores: 1, partidos: 0, ultimo: null }
     ];
+    const DIAS_PRUEBA_DEMO = { n: 7 };
     const KEY = 'futbol-demo-v5';
     const NOMBRES = ['Nacho', 'Juan', 'Pedro', 'Lucas', 'Martín', 'Diego', 'Seba', 'Fede', 'Rodri', 'Tincho', 'Gonza', 'Pablo', 'Leo', 'Mati', 'Facu', 'Santi', 'Agus', 'Nico', 'Tomi'];
     const pad = (n) => String(n).padStart(2, '0');
@@ -520,6 +525,9 @@
       }).catch(() => {}),
       sesion: () => ok(logueado ? { email: 'demo@ejemplo.com', admin: true, mio: 'demo', multi: true, dueno: true } : null),
       duenoGrupos: () => ok(JSON.parse(JSON.stringify(DUENO))),
+      diasPrueba: () => ok(DIAS_PRUEBA_DEMO.n),
+      duenoDiasPrueba: (n) => { DIAS_PRUEBA_DEMO.n = n; return ok(); },
+      duenoExtender: (id, dias) => { const g = DUENO.find((x) => x.id === id); if (g) { const base = Math.max(Date.now(), g.prueba_hasta ? new Date(g.prueba_hasta).getTime() : 0); g.prueba_hasta = new Date(base + dias * 864e5).toISOString(); g.en_prueba = !g.activo; } return ok(); },
       duenoGrupo: (id, activo, pagado) => {
         const g = DUENO.find((x) => x.id === id); if (!g) return Promise.reject(new Error('No encontré ese grupo'));
         if (activo !== null) g.activo = activo;
