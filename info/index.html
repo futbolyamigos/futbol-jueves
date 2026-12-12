@@ -76,7 +76,8 @@ section{padding:46px 0}
 .func .e{font-size:30px;line-height:1}
 .func h3{font-size:17px;font-weight:800;margin:10px 0 3px}
 .func p{font-size:14.5px;color:var(--mut);line-height:1.35}
-.pantallas{display:flex;gap:14px;justify-content:center;margin-top:34px}
+.pantallas{display:flex;gap:14px;justify-content:safe center;margin-top:34px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.pantallas figure{scroll-snap-align:center;flex:none}
 .pantallas figure{margin:0;display:grid;gap:12px;justify-items:center}
 .pantallas figcaption{font-weight:700;font-size:15px;color:var(--mut)}
 /* Precio */
@@ -151,7 +152,7 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
       <div class="tit ap"><h2>Mirá cómo funciona</h2></div>
       <div class="video">
         <div class="cel ap"><video src="promo.mp4" poster="poster.jpg" controls playsinline preload="metadata" width="720" height="1280"></video></div>
-        <p class="ap">En menos de un minuto: qué ve el organizador y qué ven los jugadores.</p>
+        <p class="ap">En 30 segundos: qué ven tus jugadores y todo lo que hace la app.</p>
       </div>
     </div>
   </section>
@@ -167,11 +168,16 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
         <div class="func card ap"><div class="e">💸</div><h3>La cancha</h3><p>Cuánto paga cada uno y quién ya pagó.</p></div>
         <div class="func card ap"><div class="e">📊</div><h3>Encuestas</h3><p>Qué día jugamos, qué comemos.</p></div>
         <div class="func card ap"><div class="e">🏆</div><h3>Estadísticas</h3><p>Partidos jugados y ganados.</p></div>
-        <div class="func card ap"><div class="e">🎨</div><h3>Tus colores</h3><p>Elegís cómo se ve tu grupo.</p></div>
+        <div class="func card ap"><div class="e">🎨</div><h3>Tus colores</h3><p>Modo oscuro o claro y el color que quieras.</p></div>
+        <div class="func card ap"><div class="e">🛡️</div><h3>Perfil y escudos</h3><p>Hasta 3 equipos y la edad de cada uno.</p></div>
+        <div class="func card ap"><div class="e">🎂</div><h3>Cumpleaños</h3><p>Avisa al grupo cuando alguien cumple.</p></div>
+        <div class="func card ap"><div class="e">📅</div><h3>Feriados</h3><p>Te avisa con tiempo si el partido cae feriado.</p></div>
+        <div class="func card ap"><div class="e">🕑</div><h3>Historial</h3><p>Fecha, clima y quién ganó cada partido.</p></div>
       </div>
       <div class="pantallas">
         <figure class="ap"><div class="cel chico"><img src="pantalla-lista.jpg" alt="Lista de anotados" width="390" height="844"></div><figcaption>La lista</figcaption></figure>
         <figure class="ap"><div class="cel chico"><img src="pantalla-equipos.jpg" alt="Equipos armados y tercer tiempo" width="390" height="844"></div><figcaption>Los equipos</figcaption></figure>
+        <figure class="ap"><div class="cel chico"><img src="pantalla-perfil.jpg" alt="Perfil del jugador con sus equipos, su edad y la apariencia" width="390" height="844"></div><figcaption>Tu perfil</figcaption></figure>
       </div>
     </div>
   </section>
