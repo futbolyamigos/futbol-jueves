@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol de los jueves</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026120134">
+<link rel="manifest" href="manifest.webmanifest?v=2026120139">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -366,13 +366,79 @@ td.gan{color:var(--tint);font-weight:600}
 .tema span{padding:0 4px;line-height:1.2}
 .tema[aria-pressed=true]{box-shadow:inset 0 0 0 3px rgb(var(--c2)),0 4px 14px var(--glow)}
 .tema[aria-pressed=true] span::after{content:" ✓"}
+
+
+/* Fecha en píldora arriba de la tarjeta principal + historial */
+.wsel{position:relative;z-index:3;display:flex;align-items:center;gap:12px;width:max-content;max-width:100%;margin:0 auto -24px;padding:5px;border-radius:999px;background:rgb(255 255 255/.92);box-shadow:inset 0 0 0 1px var(--sep),0 8px 20px rgb(var(--c3)/.16)}
+.wsel b{font-size:16.5px;font-weight:700;white-space:nowrap;padding:0 2px}
+.wsb{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;color:var(--ink);background:var(--ghost);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px var(--sep),0 3px 8px rgb(0 0 0/.12);cursor:pointer}
+.wsb svg{width:20px;height:20px}.wsb[disabled]{opacity:.3;cursor:default}
+.wtit{grid-column:1/-1;margin:0 0 -4px;font-size:17px;font-weight:800;letter-spacing:-.01em;position:relative;z-index:1}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .wtit{color:#f2f2f4}
+[data-theme=dark] .wsel{background:#1a1a1d;box-shadow:inset 0 0 0 1px rgb(255 255 255/.06),0 8px 20px rgb(0 0 0/.45)}
+.widget.hist{display:block;color:var(--ink);background:var(--sheen),var(--glass)}
+[data-theme=dark] .widget.hist{background:linear-gradient(180deg,#2a2a2e,#1e1e21)}
+.hk{margin:0 0 4px;font-size:14px;color:var(--mut)}
+.hres{margin:0;font-size:30px;font-weight:850;letter-spacing:-.02em;line-height:1.1}
+.hres.gan{color:rgb(var(--c1))}[data-theme=light] .hres.gan,:root:not([data-theme=dark]) .hres.gan{color:rgb(var(--c2))}.hres.sus{color:#e5484d}
+.hclima{margin:8px 0 12px;font-size:15px;font-weight:600}
+.hequ{display:grid;gap:8px}
+.hlado{padding:10px 12px;border-radius:14px;background:var(--fill)}
+.hlado small{display:block;font-size:12.5px;font-weight:800;color:var(--mut);margin-bottom:3px}
+.hlado.g{background:rgb(var(--c1)/.14)}.hlado.g small{color:var(--tint)}
+.hlado p{margin:0;font-size:15px;line-height:1.35}
+.hlista{display:grid;gap:8px}
+.hrow{border-radius:16px;background:var(--fill);padding:0 12px}
+.hrow summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;cursor:pointer}
+.hrow summary::-webkit-details-marker{display:none}
+.hrow[open]{padding-bottom:12px}
+.hf{display:grid;gap:2px;min-width:0}.hf b{font-size:15px}.hf small{font-size:13px;color:var(--mut)}
+.hchip{flex:none;font-size:12.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:var(--fill);white-space:nowrap}
+.hchip.gan{color:#fff;background:var(--gradB)}.hchip.sus{color:#fff;background:#d6301c}
+/* ===== Modo oscuro: fondo negro y tarjetas grises (estilo Mis Gastos) ===== */
+:root[data-theme=dark]{color-scheme:dark;--bg1:#121214;--bg2:#0b0b0c;--ink:#f2f2f4;--mut:#8e8e93;--sep:rgb(255 255 255/.08);--fill:rgb(255 255 255/.06);
+  --glass:rgb(31 31 34/.94);--sheen:linear-gradient(180deg,rgb(255 255 255/.05) 0%,rgb(255 255 255/0) 45%);--edge:rgb(255 255 255/.08);--rim:rgb(255 255 255/.04);
+  --ghost:linear-gradient(180deg,#2c2c30,#1f1f22);--tint:rgb(var(--c1));--warnBg:rgb(255 255 255/.08);--warnInk:#f2f2f4;--sub:rgb(255 255 255/.04);
+  --sh:0 1px 2px rgb(0 0 0/.35),0 14px 30px rgb(0 0 0/.4);--glow:rgb(var(--c2)/.3)}
+[data-theme=dark] body::before{background:radial-gradient(60vmax 40vmax at 92% -8%,rgb(var(--c1)/.10),transparent 65%),linear-gradient(180deg,#121214,#0b0b0c)}
+[data-theme=dark] .card{box-shadow:inset 0 1px 0 rgb(255 255 255/.07),inset 0 0 0 1px rgb(255 255 255/.04),0 12px 28px rgb(0 0 0/.35)}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido){color:#f2f2f4;background:linear-gradient(180deg,#2a2a2e,#1e1e21);box-shadow:inset 0 1px 0 rgb(255 255 255/.07),inset 0 0 0 1px rgb(255 255 255/.04),0 14px 30px rgb(0 0 0/.45)}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido)::after{background:radial-gradient(circle,rgb(var(--c1)/.16),transparent 65%)}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .ring{filter:none}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .ring .trk{stroke:#0c0c0e}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .ring .val{stroke:rgb(var(--c1))}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .wnum{text-shadow:none}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .wnum span{color:#8e8e93;opacity:1}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .wtxt{color:#c7c7cc}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .westado b{color:rgb(var(--c1))}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .westado i{background:rgb(var(--c1));box-shadow:0 0 0 5px rgb(var(--c1)/.2)}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) :is(.wfecha,.westado,.wclima,.wclima .cd,.wtercer){border-color:rgb(255 255 255/.08)!important}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .wfecha span{color:#c7c7cc;opacity:1}
+[data-theme=dark] .widget:not(.e-consultando):not(.e-suspendido) .cchips span{background:rgb(255 255 255/.07)}
+[data-theme=dark] .tabbar{background:rgb(30 30 33/.94);box-shadow:inset 0 1px 0 rgb(255 255 255/.08),inset 0 0 0 1px rgb(255 255 255/.05),0 14px 30px rgb(0 0 0/.55)}
+[data-theme=dark] .tabbar button[aria-pressed=true]{color:rgb(var(--c1));background:linear-gradient(180deg,#323236,#26262a);box-shadow:inset 0 1px 0 rgb(255 255 255/.1),0 4px 10px rgb(0 0 0/.45)}
+[data-theme=dark] input,[data-theme=dark] select,[data-theme=dark] textarea{background:#18181b;border-color:rgb(255 255 255/.08)}
+/* Apariencia en Ajustes */
+.nav-in{display:flex;align-items:center;gap:12px}.nav-t{flex:1;min-width:0}
+.ap-btn{flex:none;padding:10px 15px;border:0;border-radius:999px;font-size:14px;font-weight:700;color:var(--ink);background:var(--ghost);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px var(--sep),0 4px 10px rgb(0 0 0/.15);cursor:pointer}
+.ap-btn[aria-expanded=true]{color:var(--tint)}
+.ap-panel{margin:4px 0 14px;padding:12px 14px;border-radius:20px;background:var(--sheen),var(--glass);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px var(--rim),var(--sh)}
+.ap-panel p{margin:0 0 10px;font-weight:800;font-size:15px}.ap-panel small{font-weight:600;color:var(--mut)}
+.modos{display:flex;gap:6px;padding:5px;border-radius:999px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
+.modos button{flex:1;padding:11px 0;border:0;border-radius:999px;background:none;font-weight:700;font-size:15px;color:var(--mut);cursor:pointer}
+.modos button[aria-pressed=true]{color:#fff;background:var(--gradB);box-shadow:inset 0 1px 0 rgb(255 255 255/.4),0 4px 12px var(--glow)}
+#colores .temas{grid-template-columns:repeat(3,minmax(0,1fr))}
+#colores .tema{justify-items:center;text-align:center;padding:12px 6px}
+#colores .tema i{width:46px;height:46px;border-radius:50%;box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 6px 14px rgb(0 0 0/.25)}
+#colores .tema span{font-size:13.5px}#colores .tema small{display:block;font-size:11px;font-weight:600;color:var(--mut)}
+#colores .tema[aria-pressed=true] span::after{content:""}
 </style>
 </head>
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026120134"></script>
-<script src="api.js?v=2026120134"></script>
-<script src="app.js?v=2026120134"></script>
+<script src="config.js?v=2026120139"></script>
+<script src="api.js?v=2026120139"></script>
+<script src="app.js?v=2026120139"></script>
 </body>
 </html>

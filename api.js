@@ -38,12 +38,15 @@
         // El grupo de este link (sin la actualización 12, sigue andando como un solo grupo)
         const grupo = await sb.rpc('mi_grupo').then((r) => (r.error ? null : r.data), () => null);
         if (grupo && !grupo.slug) return { sinGrupo: true, grupo };
-        const [config, actualId, jugadores, stats, pasados] = await Promise.all([
+        const [config, actualId, jugadores, stats, pasados, historial] = await Promise.all([
           q(sb.from('config').select('*').eq('id', 1).single()),
           q(sb.rpc('partido_actual')),
           q(sb.from('jugadores').select('id,nombre')),
           q(sb.from('estadisticas').select('*')),
-          q(sb.from('partidos').select('id,fecha,hora').neq('estado', 'cancelado').lte('fecha', hoy))
+          q(sb.from('partidos').select('id,fecha,hora').neq('estado', 'cancelado').lte('fecha', hoy)),
+          // Historial: los últimos partidos con equipos y resultado
+          sb.from('partidos').select('id,fecha,hora,estado,equipos,resultado,lugar,maps_url').lte('fecha', hoy).order('fecha', { ascending: false }).order('id', { ascending: false }).limit(40)
+            .then((r) => (r.error ? [] : r.data || []), () => [])
         ]);
         let partido = null;
         if (actualId) partido = (await q(sb.from('partidos').select('*').eq('id', actualId)))[0] || null;
@@ -77,7 +80,7 @@
         ]);
         // Posiciones de juego: la base solo se las da al organizador
         const posiciones = await sb.from('posiciones').select('jugador_id,pos').then((r) => (r.error ? [] : r.data || []), () => []);
-        return { grupo, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias, posiciones };
+        return { grupo, historial, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias, posiciones };
       },
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
@@ -353,6 +356,7 @@
         const esActual = !!partido;
         if (!partido) partido = [...DB.partidos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id)[0] || null;
         return ok({
+          historial: [...DB.partidos].filter((x) => x.fecha <= window.hoyAR()).sort((x, y) => y.fecha.localeCompare(x.fecha) || y.id - x.id).slice(0, 40).map((x) => ({ ...x })),
           grupo: { slug: 'demo', nombre: DB.config.nombre, activo: true, admin: logueado, mio: logueado ? 'demo' : null },
           config: DB.config, partido, esActual, reciente: !esActual && !!partido && window.reciente(partido), jugadores: DB.jugadores, stats: stats(),
           inscripciones: partido ? DB.ins.filter((i) => i.partido_id === partido.id).sort(porLlegada) : [],

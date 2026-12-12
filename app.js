@@ -39,28 +39,34 @@ const slugDe = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\
 const linkGrupo = (slug) => location.origin + location.pathname + '?g=' + slug;
 // Colores de la app (cada organizador elige en Ajustes)
 // c1 claro, c2 medio, c3 oscuro; g = degradado del recuadro principal; b = botones; on = texto sobre el degradado
+// Apariencia: modo (oscuro o claro) + color de botones y detalles. Se guarda como "color" o "color.claro".
+// c1 claro, c2 medio, c3 oscuro; g = degradado del recuadro principal (modo claro); b = botones
 const TEMAS = {
-  verde: { n: 'Verde agua', c1: '#03bfb5', c2: '#018076', c3: '#004146', g: ['#03bfb5', '#018076', '#004146'], mut: '#437277', dk: ['#002427', '#00181a'] },
-  azul: { n: 'Azul a celeste', c1: '#29b6f6', c2: '#1565c0', c3: '#0b2e5e', g: ['#4fc3f7', '#1e88e5', '#0d47a1'], mut: '#4a6680', dk: ['#04182e', '#020f1f'] },
-  rojo: { n: 'Rojo a blanco', c1: '#ff4d55', c2: '#d7263d', c3: '#4a0a12', g: ['#ff4d55', '#ff9aa0', '#fff5f5'], b: ['#ff5a62', '#d7263d', '#8a1020'], on: '#3d0610', mut: '#7a5458', dk: ['#2a070b', '#1a0407'] },
-  negro: { n: 'Negro y gris', c1: '#03bfb5', c2: '#2b2d31', c3: '#141517', g: ['#0e0f11', '#2b2d31', '#6b7078'], b: ['#45484e', '#2b2d31', '#0e0f11'], det: '#03bfb5', mut: '#5f6368', dk: ['#0f1012', '#08090a'] },
-  celeste: { n: 'Celeste a blanco', c1: '#4fc3f7', c2: '#0288d1', c3: '#06324d', g: ['#4fc3f7', '#b3e5fc', '#f5fbff'], b: ['#29a9e8', '#0288d1', '#01579b'], on: '#06324d', mut: '#4b6b7d', dk: ['#03202f', '#01141e'] },
-  rosa: { n: 'Rosa a violeta', c1: '#ff5fa2', c2: '#b23ad6', c3: '#4a1580', g: ['#ff6fae', '#c147e9', '#6a1fb8'], mut: '#6e5584', dk: ['#1f0833', '#140521'] }
+  verde: { n: 'Verde', c1: '#03bfb5', c2: '#018076', c3: '#004146', g: ['#03bfb5', '#018076', '#004146'], mut: '#437277' },
+  rojo: { n: 'Rojo', c1: '#ff5a5f', c2: '#d7263d', c3: '#5c0b16', g: ['#ff5a5f', '#d7263d', '#7a0f1d'], mut: '#7a5458' },
+  azul: { n: 'Azul', c1: '#4f9dff', c2: '#1f62d6', c3: '#0b2e5e', g: ['#4f9dff', '#1f62d6', '#0b2e5e'], mut: '#4a6680' },
+  dorado: { n: 'Dorado', c1: '#f6c344', c2: '#c9921a', c3: '#5a4100', g: ['#f6c344', '#c9921a', '#6e5000'], mut: '#7a6a45' },
+  celeste: { n: 'Celeste', c1: '#4fc3f7', c2: '#0288d1', c3: '#06324d', g: ['#4fc3f7', '#0288d1', '#01579b'], mut: '#4b6b7d' },
+  rosa: { n: 'Rosa y violeta', c1: '#ff6fae', c2: '#b23ad6', c3: '#4a1580', g: ['#ff6fae', '#c147e9', '#6a1fb8'], mut: '#6e5584' }
 };
 const trip = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(' ');
 const lin = (cs, st) => 'linear-gradient(135deg,' + cs.map((x, i) => x + ' ' + Math.round((st ? st[i] : [0, 0.52, 1][i]) * 100) + '%').join(',') + ')';
-let TEMA = TEMAS.verde;
-function aplicarTema(id) {
-  const k = TEMAS[id] ? id : 'verde', t = TEMAS[k], r = document.documentElement;
-  TEMA = Object.assign({ id: k, b: t.g, on: '#ffffff' }, t);
-  if (r.dataset.tema === k) return;
-  const p = { '--c1': trip(t.c1), '--c2': trip(t.c2), '--c3': trip(t.c3), '--grad': lin(t.g, t.gs), '--gradB': lin(TEMA.b), '--on': TEMA.on, '--onr': trip(TEMA.on), '--mutL': t.mut, '--dk1': t.dk[0], '--dk2': t.dk[1] };
+// El color lo elige el organizador (para todo el grupo); el modo oscuro/claro lo elige cada uno en su celular
+const MODO = 'futbol-modo';
+const modoLocal = () => { try { return localStorage.getItem(MODO) === 'claro' ? 'claro' : 'oscuro'; } catch (e) { return 'oscuro'; } };
+const leerTema = (v) => { const c = String(v || '').split('.')[0]; return { color: TEMAS[c] ? c : 'verde', modo: modoLocal() }; };
+let TEMA = Object.assign({ id: 'verde', modo: 'oscuro', b: TEMAS.verde.g }, TEMAS.verde);
+function aplicarTema(valor) {
+  const { color, modo } = leerTema(valor), t = TEMAS[color], r = document.documentElement, clave = color + '|' + modo;
+  TEMA = Object.assign({ id: color, modo, b: t.g }, t);
+  if (r.dataset.tema === clave) return;
+  const p = { '--c1': trip(t.c1), '--c2': trip(t.c2), '--c3': trip(t.c3), '--grad': lin(t.g), '--gradB': lin(t.g), '--on': '#ffffff', '--onr': '255 255 255', '--mutL': t.mut, '--dk1': '#121214', '--dk2': '#0b0b0c' };
   Object.entries(p).forEach(([a, v]) => r.style.setProperty(a, v));
-  r.dataset.tema = k;
-  if (t.on) r.dataset.claro = ''; else delete r.dataset.claro;
-  const m = document.querySelector('meta[name=theme-color]:not([media*=dark])') || document.querySelector('meta[name=theme-color]');
-  if (m) m.content = t.c2;
-  try { localStorage.setItem('futbol-tema' + SUF, k); } catch (e) {}
+  r.dataset.tema = clave;
+  r.dataset.theme = modo === 'claro' ? 'light' : 'dark';
+  delete r.dataset.claro;
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = modo === 'claro' ? '#eff5f9' : '#121214'; });
+  try { localStorage.setItem('futbol-tema' + SUF, color); } catch (e) {}
 }
 try { aplicarTema(localStorage.getItem('futbol-tema' + SUF)); } catch (e) {}
 // Posiciones de juego (las ve solo el organizador; sirven para sortear equipos parejos)
@@ -326,22 +332,97 @@ function avisoSugerencias() {
 }
 
 /* ---------- Piezas comunes ---------- */
+/* ---------- Historial de partidos ---------- */
+// Partidos que ya pasaron (el más nuevo primero), sin el que está abierto
+const historial = () => (D.historial || []).filter((p) => window.terminado(p) && !(D.esActual && D.partido && p.id === D.partido.id));
+const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const fechaPildora = (p) => { const d = dObj(p.fecha); return `${cap(DIAS[d.getDay()])} ${d.getDate()} ${MES3[d.getMonth()]} · ${hs(p.hora)}`; };
+// Fecha arriba de la tarjeta principal, con flechas para ver los partidos anteriores
+function pildora(p, k, total) {
+  return `<div class="wsel"><button class="wsb" data-act="histPrev" aria-label="Partido anterior"${k >= total ? ' disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <b>${p ? esc(fechaPildora(p)) : 'Próximo partido'}</b>
+    <button class="wsb" data-act="histNext" aria-label="Partido siguiente"${k === 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
+}
+// Clima que hubo (Open-Meteo, datos históricos; sin clave)
+function pedirClimaHist() {
+  const H = historial().slice(0, 30); if (!H.length) return;
+  const [la, lo] = coordsCancha(), desde = H[H.length - 1].fecha, hasta = sumaDia(H[0].fecha, 1), k = desde + '|' + hasta + '|' + la.toFixed(2);
+  if (S.climaH && S.climaH.k === k) return;
+  S.climaH = { k, m: {} };
+  const guardar = (j) => { const x = j && j.hourly; if (!x) return; x.time.forEach((t, i) => { if (x.temperature_2m[i] != null) S.climaH.m[t] = { t: Math.round(x.temperature_2m[i]), mm: x.precipitation ? +x.precipitation[i] || 0 : 0, c: x.weather_code[i], dia: x.is_day ? x.is_day[i] : 0 }; }); };
+  if (API.demo) { H.forEach((p, n) => { const { f, h } = horaPartido(p); S.climaH.m[f + 'T' + String(h).padStart(2, '0') + ':00'] = { t: 16 + (n * 3) % 11, mm: n % 3 === 1 ? 4.2 : 0, c: [2, 61, 0, 3][n % 4], dia: 0 }; }); return; }
+  const q = '&hourly=temperature_2m,precipitation,weather_code,is_day&timezone=America%2FArgentina%2FCordoba';
+  const base = 'latitude=' + la + '&longitude=' + lo + q;
+  Promise.allSettled([
+    fetch('https://historical-forecast-api.open-meteo.com/v1/forecast?' + base + '&start_date=' + desde + '&end_date=' + hasta).then((r) => (r.ok ? r.json() : null)).then(guardar),
+    fetch('https://api.open-meteo.com/v1/forecast?' + base + '&past_days=7&forecast_days=1').then((r) => (r.ok ? r.json() : null)).then(guardar)
+  ]).then(() => { if (!editando()) render(); });
+}
+function climaHist(p) {
+  const { f, h } = horaPartido(p), x = S.climaH && S.climaH.m[f + 'T' + String(h).padStart(2, '0') + ':00'];
+  if (!x) return null;
+  const [emo, cielo] = CIELO(x.c, !!x.dia);
+  return { emo, cielo, t: x.t, mm: Math.round(x.mm * 10) / 10 };
+}
+const climaHistTxt = (c) => (c ? `${c.emo} ${c.t}° · ${c.cielo}${c.mm >= 0.2 ? ' · 💧 ' + String(c.mm).replace('.', ',') + ' mm' : ''}` : '🌡️ Clima sin datos');
+function resultadoHist(p) {
+  if (p.estado === 'cancelado') return { t: '❌ Suspendido', cl: 'sus' };
+  if (p.resultado === 'empate') return { t: '🤝 Empataron', cl: 'emp' };
+  if (p.resultado === 'a' || p.resultado === 'b') return { t: '🏆 Ganó ' + (p.resultado === 'a' ? 'Pecheras' : 'Sin pechera'), cl: 'gan' };
+  return { t: 'Sin resultado', cl: 'nada' };
+}
+function equiposHist(p) {
+  const e = p.equipos || {}, A = e.a || [], B = e.b || [], r = p.resultado;
+  if (p.estado === 'cancelado') return '<p class="hint" style="margin:0">Ese partido no se jugó.</p>';
+  if (!A.length && !B.length) return '<p class="hint" style="margin:0">No quedaron guardados los equipos.</p>';
+  const lado = (ids, t, cl) => `<div class="hlado ${cl}"><small>${t}</small><p>${ids.map((id) => esc(nombre(id))).join(', ') || '—'}</p></div>`;
+  if (r === 'a' || r === 'b') {
+    const gan = r === 'a' ? A : B, per = r === 'a' ? B : A, tg = r === 'a' ? 'Pecheras' : 'Sin pechera', tp = r === 'a' ? 'Sin pechera' : 'Pecheras';
+    return `<div class="hequ">${lado(gan, '🏆 Ganaron · ' + tg, 'g')}${lado(per, '😓 Perdieron · ' + tp, 'p')}</div>`;
+  }
+  return `<div class="hequ">${lado(A, r === 'empate' ? '🤝 Pecheras' : 'Pecheras', '')}${lado(B, r === 'empate' ? '🤝 Sin pechera' : 'Sin pechera', '')}</div>`;
+}
+// Tarjeta grande de un partido anterior (al tocar la flecha de la fecha)
+function histCard(p) {
+  pedirClimaHist();
+  const r = resultadoHist(p), c = climaHist(p);
+  return `<section class="card widget hist lift" aria-label="Partido del ${esc(fechaPildora(p))}">
+    <p class="hk">Partido anterior${p.lugar ? ' · ' + esc(p.lugar) : ''}</p>
+    <p class="hres ${r.cl}">${r.t}</p>
+    <p class="hclima">${climaHistTxt(c)}</p>
+    ${equiposHist(p)}
+    <button class="link" data-act="histHoy" style="margin-top:12px">Volver al próximo partido ›</button></section>`;
+}
+// Sección con la lista de partidos anteriores
+function historialSeccion() {
+  const H = historial(); if (!H.length) return '';
+  pedirClimaHist();
+  const ver = S.histTodos ? H : H.slice(0, 6);
+  return `<section class="card" id="historial"><h2>📅 Historial de partidos</h2>
+    <div class="hlista">${ver.map((p) => { const r = resultadoHist(p), c = climaHist(p); return `<details class="hrow"><summary><span class="hf"><b>${esc(fechaPildora(p))}</b><small>${climaHistTxt(c)}</small></span><span class="hchip ${r.cl}">${r.t.replace('Ganó ', '')}</span></summary>${equiposHist(p)}</details>`; }).join('')}</div>
+    ${H.length > ver.length ? `<button class="btn ghost full" style="margin-top:10px" data-act="histVer">Ver los ${H.length} partidos</button>` : ''}</section>`;
+}
+
+// Apariencia: cada uno elige modo oscuro o claro en su celular
+const botonModo = () => `<button class="ap-btn" data-act="apariencia" aria-expanded="${!!S.apAbierta}">Apariencia</button>`;
+const panelModo = () => (S.apAbierta ? `<div class="wrap"><div class="ap-panel"><p>Apariencia <small>(solo en tu celular)</small></p><div class="modos" role="group" aria-label="Apariencia">${[['oscuro', 'Modo oscuro'], ['claro', 'Modo claro']].map(([k, n]) => `<button type="button" data-act="modoSel" data-m="${k}" aria-pressed="${modoLocal() === k}">${n}</button>`).join('')}</div></div></div>` : '');
 function cabecera() {
   const c = D.config, p = D.partido, { tit } = grupos();
   const n = tit.length, cupo = p ? p.cupo : c.cupo;
   let estado = '';
   if (p && p.estado === 'cancelado') estado = ' · Suspendido';
   else if (p && !D.esActual) estado = ' · Ya se jugó';
-  const nav = `<header class="nav"><div class="nav-in">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${esc(c.nombre)}</h1></div></header>`;
+  const nav = `<header class="nav"><div class="nav-in"><div class="nav-t">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${esc(c.nombre)}</h1></div>${botonModo()}</div></header>` + panelModo();
   if (limpio()) return nav;
   const R = 44, L = 2 * Math.PI * R, frac = Math.min(n / cupo, 1);
   const ej = estadoJuego(p);
   const dos = ej === 'suspendido' && (D.esActual || D.reciente), ts = tercerSusp();
   return nav + `<div class="wrap top"><section class="card widget lift e-${ej}${dos ? ' con-dos' : ''}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}${dos ? '. ' + TERCER_TXT[ts].replace(/^\S+\s/, '') : ''}">
+    <p class="wtit">${esc(fechaLarga(p.fecha))} · ${esc(hs(p.hora))}</p>
     <div class="wleft"><svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
-    <div class="wfecha"><b>${esc(DIAS[dObj(p.fecha).getDay()][0].toUpperCase() + DIAS[dObj(p.fecha).getDay()].slice(1))}</b><span>${dObj(p.fecha).getDate()} de ${MESES[dObj(p.fecha).getMonth()]}</span><span>${esc(hs(p.hora))}</span></div></div>
+    </div>
     ${dos ? `<div class="wdos"><div class="wbox wb-p"><small>⚽ Partido</small><b>SUSPENDIDO</b></div><div class="wbox wb-t t-${ts}"><small>🍖🍺 Tercer tiempo</small><b>${TERCER_CORTO[ts]}</b>${ts === 'sigue' ? `<span class="wcuenta">${(D.comida || []).length === 1 ? '1 anotado' : (D.comida || []).length + ' anotados'}</span>` : ''}</div></div>${climaWidget()}`
       : `<div class="westado"><i aria-hidden="true"></i><b>${ESTADOS[ej].map(esc).join(' <br>')}</b></div>${climaWidget()}`}
   </section></div>`;
@@ -734,7 +815,7 @@ function vPublica() {
   h += '<div class="wrap">' + lugar(false) + respuesta() + climaPublico();
   h += lista(false) + equipos(false) + tercerTiempo(false) + pagar(false);
 
-  return h + amigos() + encuestas(false) + estadisticas() + sugerir() + '</div>' + pie(false);
+  return h + amigos() + encuestas(false) + estadisticas() + historialSeccion() + sugerir() + '</div>' + pie(false);
 }
 
 const pie = (admin) => `<footer>${admin ? '<a href="#jugadores">Ver la página de los jugadores</a>' : '<a href="#admin">Soy el organizador</a>'}</footer>`;
@@ -824,7 +905,7 @@ function vAdmin() {
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) tabs.push(['dueno', 'Dueño']);
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
-  const cuerpo = { partido: () => avisoPagos() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
+  const cuerpo = { partido: () => avisoPagos() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   return cabecera() + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
@@ -1217,9 +1298,10 @@ function tPartido() {
 function tAjustes() {
   const c = D.config;
   const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const temaAct = TEMAS[c.tema] ? c.tema : 'verde';
-  const colores = `<section class="card" id="colores"><h2>🎨 Colores de la app</h2><p class="hint" style="margin:0 0 12px">Los ven todos los del grupo.</p>
-    <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === temaAct}"><i style="background:${lin(t.g, t.gs)}${t.det ? ';box-shadow:inset 0 -7px 0 ' + t.det : ''}"></i><span>${esc(t.n)}${k === 'verde' ? ' (original)' : ''}</span></button>`).join('')}</div></section>`;
+  const ta = leerTema(c.tema);
+  const colores = `<section class="card" id="colores"><h2>🎨 Colores de la app</h2><p class="hint" style="margin:0 0 12px">Los ven todos los del grupo. El modo oscuro o claro lo elige cada uno con el botón «Apariencia» de arriba.</p>
+    <p class="lbl">Color de botones y detalles</p>
+    <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === ta.color}"><i style="background:${lin(t.g)}"></i><span>${esc(t.n)}${k === 'verde' ? '<small>original</small>' : ''}</span></button>`).join('')}</div></section>`;
   const manual = `<a class="aviso-sug" href="info/manual.html" target="_blank" rel="noopener">📘 Manual del organizador: cómo usar cada parte de la app <span aria-hidden="true">›</span></a>`;
   return manual + colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
@@ -1403,11 +1485,17 @@ document.addEventListener('click', (e) => {
   switch (a) {
     case 'tab': S.tab = b.dataset.t; render(); scrollTo(0, 0); if (S.tab === 'dueno' && (S.duenoGrupos === undefined || S.duenoGrupos.error)) cargarDueno(); break;
     case 'tema': {
-      const nuevo = b.dataset.t, antes = TEMAS[D.config.tema] ? D.config.tema : 'verde';
+      const antes = leerTema(D.config.tema).color, nuevo = b.dataset.t;
       if (nuevo === antes) break;
       S.temaPrevio = true; aplicarTema(nuevo);
-      hacer(async () => { try { await API.admin.config({ tema: nuevo }); } finally { S.temaPrevio = false; } }, 'Colores cambiados: ' + TEMAS[nuevo].n,
+      hacer(async () => { try { await API.admin.config({ tema: nuevo }); } finally { S.temaPrevio = false; } }, 'Color: ' + TEMAS[nuevo].n,
         async () => { await API.admin.config({ tema: antes }); });
+      break;
+    }
+    case 'apariencia': S.apAbierta = !S.apAbierta; render(); break;
+    case 'modoSel': {   // modo oscuro / claro: solo en este celular
+      try { localStorage.setItem(MODO, b.dataset.m === 'claro' ? 'claro' : 'oscuro'); } catch (e) {}
+      aplicarTema(D && D.config ? D.config.tema : TEMA.id); render();
       break;
     }
     case 'pagar':
@@ -1415,6 +1503,10 @@ document.addEventListener('click', (e) => {
       API.pagar().then((u) => { location.href = u; }).catch((e) => { S.yendoMP = false; render(); toast(e.message); });
       break;
     case 'revisarPago': revisarPago(true); break;
+    case 'histPrev': S.hist = Math.min((S.hist || 0) + 1, historial().length); render(); scrollTo(0, 0); break;
+    case 'histNext': S.hist = Math.max((S.hist || 0) - 1, 0); render(); break;
+    case 'histHoy': S.hist = 0; render(); scrollTo(0, 0); break;
+    case 'histVer': S.histTodos = true; render(); break;
     case 'duenoCargar': cargarDueno(); break;
     case 'duenoFiltro': S.duenoFiltro = b.dataset.f; render(); break;
     case 'duenoPago': {
