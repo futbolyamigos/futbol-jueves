@@ -51,10 +51,12 @@ const TEMAS = {
 };
 const trip = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(' ');
 const lin = (cs, st) => 'linear-gradient(135deg,' + cs.map((x, i) => x + ' ' + Math.round((st ? st[i] : [0, 0.52, 1][i]) * 100) + '%').join(',') + ')';
-// El color lo elige el organizador (para todo el grupo); el modo oscuro/claro lo elige cada uno en su celular
-const MODO = 'futbol-modo';
+// El organizador elige el color del grupo; cada uno puede cambiarlo en su celular (Apariencia), igual que el modo oscuro/claro
+const MODO = 'futbol-modo', COLOR = 'futbol-color' + SUF;
 const modoLocal = () => { try { return localStorage.getItem(MODO) === 'claro' ? 'claro' : 'oscuro'; } catch (e) { return 'oscuro'; } };
-const leerTema = (v) => { const c = String(v || '').split('.')[0]; return { color: TEMAS[c] ? c : 'verde', modo: modoLocal() }; };
+const colorLocal = () => { try { const c = localStorage.getItem(COLOR); return TEMAS[c] ? c : ''; } catch (e) { return ''; } };
+const colorGrupo = (v) => { const c = String(v || '').split('.')[0]; return TEMAS[c] ? c : 'verde'; };
+const leerTema = (v) => ({ color: colorLocal() || colorGrupo(v), modo: modoLocal() });
 let TEMA = Object.assign({ id: 'verde', modo: 'oscuro', b: TEMAS.verde.g }, TEMAS.verde);
 function aplicarTema(valor) {
   const { color, modo } = leerTema(valor), t = TEMAS[color], r = document.documentElement, clave = color + '|' + modo;
@@ -69,6 +71,238 @@ function aplicarTema(valor) {
   try { localStorage.setItem('futbol-tema' + SUF, color); } catch (e) {}
 }
 try { aplicarTema(localStorage.getItem('futbol-tema' + SUF)); } catch (e) {}
+// ---------- Perfil de cada uno (solo en su celular): nombre, club del que es hincha y fecha de nacimiento ----------
+// Insignia propia con los colores de cada club (no son los escudos oficiales).
+// estilo: l=liso, r=rayas verticales, b=banda horizontal, d=banda diagonal, m=mitades, v=V
+const CLUBES = [
+  ['aldosivi', 'Aldosivi', 'r', '#0f7a3b', '#f6c400'], ['argentinos', 'Argentinos Juniors', 'l', '#d7263d', '#fff'], ['arsenal', 'Arsenal de Sarandí', 'b', '#4fc3f7', '#d7263d'],
+  ['atl-tucuman', 'Atlético Tucumán', 'r', '#4fc3f7', '#fff'], ['banfield', 'Banfield', 'r', '#0f7a3b', '#fff'], ['barracas', 'Barracas Central', 'r', '#d7263d', '#fff'],
+  ['belgrano', 'Belgrano', 'l', '#4fc3f7', '#fff'], ['boca', 'Boca Juniors', 'b', '#0a3d91', '#f6c400'], ['central-cba', 'Central Córdoba (SdE)', 'r', '#111', '#fff'],
+  ['chacarita', 'Chacarita', 'r', '#d7263d', '#111'], ['colon', 'Colón', 'm', '#d7263d', '#111'], ['defensa', 'Defensa y Justicia', 'm', '#f6c400', '#0f7a3b'],
+  ['riestra', 'Deportivo Riestra', 'l', '#111', '#fff'], ['estudiantes', 'Estudiantes (LP)', 'r', '#d7263d', '#fff'], ['estudiantes-rc', 'Estudiantes (Río Cuarto)', 'r', '#4fc3f7', '#fff'],
+  ['ferro', 'Ferro Carril Oeste', 'l', '#0f7a3b', '#fff'], ['gimnasia', 'Gimnasia (LP)', 'b', '#fff', '#0a3d91'], ['gimnasia-mza', 'Gimnasia (Mendoza)', 'r', '#fff', '#111'],
+  ['godoy-cruz', 'Godoy Cruz', 'r', '#0a3d91', '#fff'], ['huracan', 'Huracán', 'l', '#fff', '#d7263d'], ['independiente', 'Independiente', 'l', '#d7263d', '#fff'],
+  ['ind-rivadavia', 'Independiente Rivadavia', 'l', '#0a3d91', '#fff'], ['instituto', 'Instituto', 'r', '#d7263d', '#fff'], ['lanus', 'Lanús', 'l', '#7a1f2b', '#fff'],
+  ['newells', "Newell's Old Boys", 'm', '#d7263d', '#111'], ['platense', 'Platense', 'b', '#fff', '#5a3a1a'], ['quilmes', 'Quilmes', 'l', '#fff', '#0a3d91'],
+  ['racing', 'Racing Club', 'r', '#4fc3f7', '#fff'], ['racing-cba', 'Racing de Córdoba', 'r', '#4fc3f7', '#fff'], ['river', 'River Plate', 'd', '#fff', '#d7263d'],
+  ['rosario-central', 'Rosario Central', 'r', '#0a3d91', '#f6c400'], ['san-lorenzo', 'San Lorenzo', 'r', '#0a3d91', '#d7263d'], ['san-martin-sj', 'San Martín (San Juan)', 'r', '#0f7a3b', '#111'],
+  ['sarmiento', 'Sarmiento', 'l', '#0f7a3b', '#fff'], ['talleres', 'Talleres', 'r', '#0a3d91', '#fff'], ['tigre', 'Tigre', 'b', '#0a3d91', '#d7263d'],
+  ['union', 'Unión', 'r', '#d7263d', '#fff'], ['velez', 'Vélez Sarsfield', 'v', '#fff', '#0a3d91'],
+  ['all-boys', 'All Boys', 'l', '#fff', '#111'], ['almirante-brown', 'Almirante Brown', 'r', '#f6c400', '#111'], ['atlanta', 'Atlanta', 'h', '#f6c400', '#0a3d91'],
+  ['atl-rafaela', 'Atlético Rafaela', 'r', '#4fc3f7', '#fff'], ['chaco-for-ever', 'Chaco For Ever', 'r', '#111', '#fff'], ['defensores-belgrano', 'Defensores de Belgrano', 'r', '#d7263d', '#111'],
+  ['los-andes', 'Los Andes', 'b', '#fff', '#d7263d'], ['mitre', 'Mitre (Santiago del Estero)', 'r', '#f6c400', '#111'], ['nueva-chicago', 'Nueva Chicago', 'r', '#0f7a3b', '#111'],
+  ['olimpo', 'Olimpo', 'b', '#f6c400', '#111'], ['patronato', 'Patronato', 'r', '#d7263d', '#111'], ['san-martin-tuc', 'San Martín (Tucumán)', 'r', '#d7263d', '#fff'],
+  ['temperley', 'Temperley', 'l', '#4fc3f7', '#fff'], ['sportivo-belgrano', 'Sportivo Belgrano (San Francisco)', 'l', '#0f7a3b', '#fff']
+].sort((x, y) => x[1].localeCompare(y[1], 'es'));
+const CLUBES_MUNDO = [
+  ['real-madrid', 'Real Madrid', 'l', '#fff', '#d4af37'], ['barcelona', 'Barcelona', 'r', '#a50044', '#004d98'], ['atletico-madrid', 'Atlético de Madrid', 'r', '#d7263d', '#fff'],
+  ['sevilla', 'Sevilla', 'l', '#fff', '#d7263d'], ['juventus', 'Juventus', 'r', '#111', '#fff'], ['milan', 'Milan', 'r', '#d7263d', '#111'], ['inter', 'Inter de Milán', 'r', '#0a3d91', '#111'],
+  ['napoli', 'Napoli', 'l', '#4fc3f7', '#fff'], ['roma', 'Roma', 'l', '#8e1f2f', '#f6c400'], ['bayern', 'Bayern Múnich', 'l', '#d7263d', '#fff'], ['dortmund', 'Borussia Dortmund', 'b', '#f6c400', '#111'],
+  ['man-united', 'Manchester United', 'l', '#d7263d', '#111'], ['man-city', 'Manchester City', 'l', '#6cabdd', '#fff'], ['liverpool', 'Liverpool', 'l', '#c8102e', '#fff'],
+  ['chelsea', 'Chelsea', 'l', '#034694', '#fff'], ['arsenal-fc', 'Arsenal (Inglaterra)', 'c', '#fff', '#d7263d'], ['tottenham', 'Tottenham', 'l', '#fff', '#132257'],
+  ['psg', 'Paris Saint-Germain', 'c', '#0b1f4d', '#d7263d'], ['marsella', 'Olympique de Marsella', 'l', '#fff', '#4fc3f7'], ['ajax', 'Ajax', 'c', '#fff', '#d7263d'],
+  ['benfica', 'Benfica', 'l', '#d7263d', '#fff'], ['porto', 'Porto', 'r', '#0a3d91', '#fff'], ['sporting', 'Sporting de Lisboa', 'h', '#0f7a3b', '#fff'], ['celtic', 'Celtic', 'h', '#0f7a3b', '#fff'],
+  ['flamengo', 'Flamengo', 'h', '#d7263d', '#111'], ['palmeiras', 'Palmeiras', 'l', '#0f7a3b', '#fff'], ['santos', 'Santos', 'l', '#fff', '#111'], ['corinthians', 'Corinthians', 'l', '#fff', '#111'],
+  ['penarol', 'Peñarol', 'r', '#f6c400', '#111'], ['nacional-uy', 'Nacional (Uruguay)', 'b', '#fff', '#0a3d91'], ['colo-colo', 'Colo-Colo', 'l', '#fff', '#111'],
+  ['america', 'Club América', 'l', '#f6c400', '#0a3d91'], ['chivas', 'Chivas', 'r', '#d7263d', '#fff'], ['inter-miami', 'Inter Miami', 'l', '#f7b5cd', '#111'], ['al-nassr', 'Al Nassr', 'l', '#f6c400', '#0a3d91'],
+  ['lyon', 'Olympique de Lyon', 'l', '#fff', '#0a3d91'], ['psv', 'PSV Eindhoven', 'r', '#d7263d', '#fff'], ['feyenoord', 'Feyenoord', 'm', '#d7263d', '#fff'],
+  ['universitario', 'Universitario (Perú)', 'l', '#f3e9d2', '#8e1f2f'], ['alianza-lima', 'Alianza Lima', 'r', '#0b1f4d', '#fff'], ['sporting-cristal', 'Sporting Cristal', 'l', '#4fc3f7', '#fff']
+].sort((x, y) => x[1].localeCompare(y[1], 'es'));
+const CLUBES_SEL = [['seleccion-argentina', 'Selección Argentina', 'r', '#75aadb', '#fff'], ['seleccion-peru', 'Selección de Perú', 'd', '#fff', '#d7263d']];
+const N_AR = CLUBES.length;
+CLUBES.push(...CLUBES_MUNDO, ...CLUBES_SEL);
+const GRUPOS_CLUB = [['Argentina', CLUBES.slice(0, N_AR)], ['Del mundo', CLUBES_MUNDO], ['Selecciones', CLUBES_SEL]];
+// Escudos cargados en la carpeta escudos/ (los que no están se muestran con los colores del club)
+const ESCUDOS = new Set('ajax,al-nassr,aldosivi,alianza-lima,argentinos,arsenal-fc,atl-tucuman,atletico-madrid,banfield,barcelona,barracas,bayern,belgrano,boca,central-cba,chelsea,colon,defensa,dortmund,estudiantes,estudiantes-rc,feyenoord,gimnasia,gimnasia-mza,godoy-cruz,huracan,ind-rivadavia,independiente,instituto,inter,inter-miami,juventus,lanus,liverpool,lyon,man-city,man-united,milan,newells,platense,psg,psv,racing,racing-cba,real-madrid,riestra,river,roma,rosario-central,san-lorenzo,sarmiento,seleccion-argentina,seleccion-peru,sporting-cristal,sportivo-belgrano,talleres,tigre,tottenham,union,universitario,velez'.split(','));
+const clubDe = (id) => CLUBES.find((c) => c[0] === id) || null;
+// Hasta 3 equipos: [{ c: id del club o 'otro', o: nombre si es otro }]
+const misClubes = (pf) => {
+  pf = pf || getPerfil();
+  const L = Array.isArray(pf.clubes) ? pf.clubes : (pf.club ? [{ c: pf.club, o: pf.otro || '' }] : []);
+  return L.filter((x) => x && (clubDe(x.c) || x.c === 'otro')).slice(0, 3);
+};
+function insignia(id, tam, otro) {
+  const t0 = tam || 22;
+  if (id === 'otro') return `<span class="ins ins-otro" style="width:${t0}px;height:${t0}px;font-size:${Math.round(t0 * 0.62)}px" role="img" aria-label="${esc(otro || 'Otro equipo')}">⚽</span>`;
+  const c = clubDe(id); if (!c) return '';
+  if (ESCUDOS.has(id)) return `<img class="ins esc" src="escudos/${id}.webp" width="${t0}" height="${t0}" alt="${esc(c[1])}" loading="lazy" decoding="async">`;
+  const [id0, n, e, a, b] = c, t = tam || 22, k = 'ins-' + id0 + '-' + t;
+  const fig = { l: '', r: [6, 18, 30].map((x) => `<rect x="${x}" y="0" width="6" height="42" fill="${b}"/>`).join(''), b: `<rect x="0" y="15" width="42" height="12" fill="${b}"/>`,
+    d: `<path d="M-4 30 L30 -4 L42 4 L6 42 Z" fill="${b}"/>`, m: `<rect x="21" y="0" width="21" height="42" fill="${b}"/>`, c: `<rect x="15" y="0" width="12" height="42" fill="${b}"/>`,
+    h: [6, 18, 30].map((y) => `<rect x="0" y="${y}" width="42" height="6" fill="${b}"/>`).join(''), v: `<path d="M6 6 L21 26 L36 6 L36 14 L21 34 L6 14 Z" fill="${b}"/>` }[e];
+  return `<svg class="ins" width="${t}" height="${t}" viewBox="0 0 42 42" role="img" aria-label="${esc(n)}"><clipPath id="${k}"><circle cx="21" cy="21" r="20"/></clipPath><g clip-path="url(#${k})"><rect width="42" height="42" fill="${a}"/>${fig}</g><circle cx="21" cy="21" r="20" fill="none" stroke="rgb(0 0 0/.25)" stroke-width="1.5"/></svg>`;
+}
+const PERFIL = 'futbol-perfil';
+const getPerfil = () => { try { return JSON.parse(localStorage.getItem(PERFIL)) || {}; } catch (e) { return {}; } };
+const setPerfil = (x) => { try { localStorage.setItem(PERFIL, JSON.stringify(Object.assign(getPerfil(), x))); } catch (e) {} };
+const nombrePerfil = () => (getPerfil().nombre || getYo().nombre || '').trim();
+function edadDe(f) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(f || '')) return null;
+  const h = window.hoyAR(); let e = +h.slice(0, 4) - +f.slice(0, 4);
+  if (h.slice(5) < f.slice(5)) e--;
+  return e >= 0 && e < 120 ? e : null;
+}
+const botonPerfil = () => { const n = nombrePerfil(), L = misClubes(); return `<button class="yo-btn" data-act="perfil" aria-expanded="${!!S.perfAbierto}"><span>${n ? esc(n.split(/\s+/)[0].toUpperCase()) : 'Mi perfil'}</span>${L.length ? `<i class="yo-ins">${L.map((x) => insignia(x.c, 22, x.o)).join('')}</i>` : ''}</button>`; };
+// Perfil compartido (actualización 18): edad y equipos de cada uno los ve todo el grupo
+const perfilDe = (jid) => ((D && D.perfiles) || []).find((x) => x.jugador_id === jid) || null;
+const miJugadorId = () => { const n = (getYo().nombre || '').toLowerCase(); const j = n && D && (D.jugadores || []).find((x) => x.nombre.toLowerCase() === n); return j ? j.id : null; };
+function chipPerfil(jid) {
+  const pr = perfilDe(jid); if (!pr) return '';
+  const L = misClubes({ clubes: pr.clubes || [] }), e = edadDe(pr.nacimiento);
+  if (!L.length && e === null) return '';
+  return `<span class="chip-pf">${L.map((x) => insignia(x.c, 17, x.o)).join('')}${e !== null ? `<small>${e} años</small>` : ''}</span>`;
+}
+let tSinc = null;
+function sincPerfil(ya) {
+  clearTimeout(tSinc);
+  const ir = async () => {
+    const yo = getYo(), pf = getPerfil();
+    if (!yo.nombre || !API.perfil) return;
+    try {
+      await API.perfil(yo.nombre, yo.clave || claveDe(yo.nombre), pf.nac || null, misClubes(pf), miDispositivo());
+      S.perfErr = null;
+      const jid = miJugadorId();
+      if (jid && D) { D.perfiles = (D.perfiles || []).filter((x) => x.jugador_id !== jid).concat({ jugador_id: jid, nacimiento: pf.nac || null, clubes: misClubes(pf) }); }
+    } catch (e) { S.perfErr = e.message || 'No se pudo guardar el perfil'; }
+    render();
+  };
+  if (ya) return ir();
+  tSinc = setTimeout(ir, 500);
+}
+// Al abrir: si este celular no tiene perfil pero la base sí (celular nuevo), lo trae; si difieren, sube el del celular
+function arrancarPerfil() {
+  const jid = miJugadorId(), pr = jid && perfilDe(jid), pf = getPerfil(), L = misClubes(pf);
+  if (pr && !pf.nac && !L.length) { setPerfil({ nac: pr.nacimiento || '', clubes: misClubes({ clubes: pr.clubes || [] }) }); render(); return; }
+  if (jid && (pf.nac || L.length) && (!pr || (pr.nacimiento || '') !== (pf.nac || '') || JSON.stringify(misClubes({ clubes: pr.clubes || [] })) !== JSON.stringify(L))) sincPerfil(true);
+}
+// ---------- Cumpleaños ----------
+const esBisiesto = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+function cumpleHoy(nac) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(nac || '')) return false;
+  const h = window.hoyAR(), md = nac.slice(5);
+  return md === h.slice(5) || (md === '02-29' && h.slice(5) === '02-28' && !esBisiesto(+h.slice(0, 4)));
+}
+function avisoCumple() {
+  if (S.cumpleOculto || !D || D.sinGrupo) return '';
+  const pf = getPerfil(), mio = cumpleHoy(pf.nac), yoId = miJugadorId(), primer = (n) => String(n || '').trim().split(/\s+/)[0];
+  const otros = ((D && D.perfiles) || []).filter((x) => x.jugador_id !== yoId && cumpleHoy(x.nacimiento))
+    .map((x) => { const j = (D.jugadores || []).find((y) => y.id === x.jugador_id); return j ? { n: j.nombre, e: edadDe(x.nacimiento) } : null; }).filter(Boolean);
+  if (!mio && !otros.length) return '';
+  const lista = (L) => L.map((x) => esc(x.n) + (x.e !== null ? ` (${x.e})` : '')).join(L.length > 2 ? ', ' : ' y ').replace(/, ([^,]*)$/, ' y $1');
+  const tit = mio ? `¡Feliz cumpleaños${nombrePerfil() ? ', ' + esc(primer(nombrePerfil())) : ''}!` : (otros.length === 1 ? `¡Es el cumple de ${esc(otros[0].n)}!` : `¡Hoy cumplen ${lista(otros)}!`);
+  const sub = mio ? (edadDe(pf.nac) !== null ? `Que los ${edadDe(pf.nac)} vengan con muchos goles 🎉` : 'Que vengan muchos goles 🎉') + (otros.length ? ` · También cumple${otros.length > 1 ? 'n' : ''} ${lista(otros)}` : '')
+    : (otros.length === 1 && otros[0].e !== null ? `Cumple ${otros[0].e} años. ¡Saludalo en el grupo! 🎉` : '¡Saludalos en el grupo! 🎉');
+  return `<div class="wrap top"><div class="aviso-enc aviso-cumple"><div class="ae-ir" role="status"><span class="ae-ico" aria-hidden="true">🎂</span><span class="ae-tx"><b>${tit}</b><small>${sub}</small></span></div>
+    <button class="ae-x" data-act="cumpleOcultar" aria-label="Cerrar aviso">✕</button></div></div>`;
+}
+function selClub(i, x) {
+  const v = x ? x.c : '';
+  return `<div class="pf-club">${v ? insignia(v, 34, x.o) : '<span class="pf-vacio">⚽</span>'}<select class="perfClub" data-i="${i}" aria-label="Equipo ${i + 1}"><option value="">${i ? 'Ninguno' : 'Elegí tu equipo'}</option>${GRUPOS_CLUB.map(([g, L]) => `<optgroup label="${g}">${L.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<option value="otro"${v === 'otro' ? ' selected' : ''}>Otro equipo…</option></select></div>
+    ${v === 'otro' ? `<input class="perfOtro pf-otro" data-i="${i}" maxlength="40" value="${esc(x.o || '')}" placeholder="Escribí el nombre del equipo" aria-label="Nombre del equipo ${i + 1}">` : ''}`;
+}
+function equiposPerfil(pf) {
+  const L = misClubes(pf), n = Math.min(3, L.length + 1);
+  let h = '';
+  for (let i = 0; i < n; i++) h += selClub(i, L[i]);
+  return `<div class="pf-l"><span>Soy hincha de <small>(hasta 3 equipos)</small></span>${h}</div>`;
+}
+function panelPerfil() {
+  if (!S.perfAbierto) return '';
+  const pf = getPerfil(), e = edadDe(pf.nac);
+  return `<div class="wrap top"><div class="ap-panel perfil"><p>Mi perfil</p>
+    <label class="pf-l">Nombre<input id="perfNom" maxlength="20" value="${esc(nombrePerfil())}" placeholder="Ej: Nacho" autocomplete="nickname"></label>
+    ${equiposPerfil(pf)}
+    <label class="pf-l">Fecha de nacimiento<input id="perfNac" type="date" value="${esc(pf.nac || '')}" max="${window.hoyAR()}"></label>
+    ${e !== null ? `<p class="pf-edad"><b>${e} años</b> · Año ${esc(pf.nac.slice(0, 4))}</p>` : ''}
+    <p class="hint" style="margin:6px 0 0">${S.perfErr ? '⚠️ ' + esc(S.perfErr) : getYo().nombre ? 'Tu edad y tus equipos los ven los del grupo.' : 'Cuando te anotes a un partido, el grupo va a ver tu edad y tus equipos.'} Si tu equipo todavía no tiene escudo cargado, aparece con sus colores.</p></div></div>`;
+}
+// ---------- Feriados (nacionales, Ley 27.399 + decretos) ----------
+// Respaldo fijo; cuando responde api.argentinadatos.com se suman los decretos nuevos (puentes, traslados) sin tocar la app.
+const FERIADOS_BASE = {
+  '2026-12-07': ['puente', 'Día no laborable con fines turísticos'], '2026-12-08': ['inamovible', 'Inmaculada Concepción de María'],
+  '2026-12-24': ['especial', 'Nochebuena'], '2026-12-25': ['inamovible', 'Navidad'], '2026-12-31': ['especial', 'Fin de año'],
+  '2027-01-01': ['inamovible', 'Año Nuevo'], '2027-02-08': ['inamovible', 'Carnaval'], '2027-02-09': ['inamovible', 'Carnaval'],
+  '2027-03-24': ['inamovible', 'Día de la Memoria'], '2027-03-25': ['no laborable', 'Jueves Santo'], '2027-03-26': ['inamovible', 'Viernes Santo'],
+  '2027-04-02': ['inamovible', 'Día de Malvinas'], '2027-05-01': ['inamovible', 'Día del Trabajador'], '2027-05-25': ['inamovible', 'Revolución de Mayo'],
+  '2027-06-20': ['inamovible', 'Día de la Bandera'], '2027-07-09': ['inamovible', 'Día de la Independencia'], '2027-12-08': ['inamovible', 'Inmaculada Concepción de María'],
+  '2027-12-24': ['especial', 'Nochebuena'], '2027-12-25': ['inamovible', 'Navidad'], '2027-12-31': ['especial', 'Fin de año']
+};
+let FERIADOS = Object.assign({}, FERIADOS_BASE);
+const FER_TIPOS = ['inamovible', 'trasladable', 'puente', 'no laborable'];
+function sumarFeriados(lista) {
+  (lista || []).forEach((x) => { if (x && /^\d{4}-\d\d-\d\d$/.test(x.fecha) && FER_TIPOS.includes(String(x.tipo).toLowerCase())) FERIADOS[x.fecha] = [String(x.tipo).toLowerCase(), String(x.nombre || 'Feriado').slice(0, 60)]; });
+}
+async function cargarFeriados() {
+  const y = +window.hoyAR().slice(0, 4);
+  let cambio = false;
+  for (const a of [y, y + 1]) {
+    const k = 'futbol-feriados-' + a;
+    let c = null; try { c = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+    if (c && c.lista) sumarFeriados(c.lista);
+    if (c && Date.now() - c.t < 3 * 864e5) continue;
+    try {
+      const r = await fetch('https://api.argentinadatos.com/v1/feriados/' + a);
+      if (!r.ok) continue;
+      const lista = await r.json();
+      if (!Array.isArray(lista)) continue;
+      sumarFeriados(lista); cambio = true;
+      try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), lista })); } catch (e) {}
+    } catch (e) {}
+  }
+  if (cambio && D) render();
+}
+const feriadoDe = (f) => FERIADOS[f] || null;
+const textoFeriado = (fe) => (fe[0] === 'especial' ? fe[1] + ' (no es feriado, pero muchos tienen planes)' : fe[0] === 'puente' || fe[0] === 'no laborable' ? fe[1] + ' (día no laborable)' : 'Feriado: ' + fe[1]);
+// Línea dentro del recuadro del partido (la ven todos)
+function feriadoWidget(p) {
+  const fe = p && D.esActual && feriadoDe(p.fecha);
+  if (!fe) return '';
+  return `<p class="wferi">${fe[0] === 'especial' ? '🎄' : '📅'} ${esc(textoFeriado(fe))} · fijate si se juega</p>`;
+}
+// Aviso con tiempo para el organizador: próximos 60 días que caen en el día del partido
+function avisoFeriados() {
+  const p = D.partido, dia = p ? dObj(p.fecha).getDay() : 4, hoy = window.hoyAR(), L = [];
+  for (let k = 0; k <= 60; k++) {
+    const f = sumaDia(hoy, k);
+    if (dObj(f).getDay() !== dia) continue;
+    const fe = feriadoDe(f);
+    if (fe) L.push([f, fe]);
+  }
+  if (!L.length) return '';
+  return `<section class="card aviso-fer"><h2>📅 Feriados en día de partido</h2><p class="hint" style="margin:0 0 10px">Para avisar con tiempo al grupo y confirmar si la cancha abre.</p><ul>${L.map(([f, fe]) => `<li><b>${esc(fechaLarga(f))}</b><span>${esc(textoFeriado(fe))}</span></li>`).join('')}</ul></section>`;
+}
+// ---------- Adornos de las fiestas: solo del 1/12 al 6/1, después desaparecen solos ----------
+// Guirnalda: del 1/12 al 1/1. Gorro: del 1/12 al 25/12. Después la app queda como siempre.
+const mdHoy = () => window.hoyAR().slice(5);
+const forzar = (k) => new RegExp('[?&]' + k + '=1').test(location.search);
+const esNavidad = () => forzar('navidad') || mdHoy() >= '12-01' || mdHoy() <= '01-01';
+const conGorro = () => forzar('navidad') || (mdHoy() >= '12-01' && mdHoy() <= '12-25');
+function guirnalda() {
+  const W = Math.max(320, document.documentElement.clientWidth || 390), yR = Math.round(Math.min(50, W * 0.12)), H = yR + 44;
+  const A = [W + 12, yR], B = [-12, 2], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy), n = Math.max(4, Math.round(L / 78));
+  const cols = ['#f6d55c', '#27a9e1', '#f5402c', '#7ac143', '#f7941d'];
+  let cable = `M${A[0]} ${A[1]}`, luces = '', m = 0;
+  for (let i = 0; i < n; i++) {
+    const p0 = [A[0] + dx * i / n, A[1] + dy * i / n], p2 = [A[0] + dx * (i + 1) / n, A[1] + dy * (i + 1) / n];
+    const c = [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2 + 16];
+    cable += ` Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    for (const t of [0.22, 0.5, 0.78]) {
+      const u = 1 - t, x = u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], y = u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1], col = cols[m % cols.length];
+      luces += `<g class="luz g${m % 2}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(m % 3 - 1) * 9})"><rect x="-3.2" y="-1" width="6.4" height="5" rx="1" fill="#6b6b6b"/><path d="M-3.6 4 C-9.5 9 -9.5 22 0 24 C9.5 22 9.5 9 3.6 4 Z" fill="${col}" style="--c:${col}"/><path d="M-3 9 C-5 12 -5 16 -3.5 19" stroke="rgb(255 255 255/.55)" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>`;
+      m++;
+    }
+  }
+  return `<div class="guirnalda" aria-hidden="true" style="height:${H}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${cable}" fill="none" stroke="#5f5f5f" stroke-width="1.8"/>${luces}</svg></div>`;
+}
+addEventListener('resize', () => { const g = document.querySelector('.guirnalda'); if (g) g.outerHTML = guirnalda(); });
+const gorro = () => `<svg class="gorro" viewBox="0 0 132 96" aria-hidden="true"><g stroke="#2b0d0d" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M14 70 C16 40 38 14 68 11 C94 9 112 26 116 54 C110 46 102 41 95 43 C92 52 91 61 92 68 Z" fill="#c8162a"/>
+  <path d="M40 30 C52 19 70 15 86 19 C74 20 60 26 52 36 Z" fill="#ef4b4f" stroke="none"/>
+  <path d="M95 43 C100 41 108 46 112 52" fill="none" stroke-width="2.4"/>
+  <path d="M6 64 C30 54 64 55 96 61 C101 67 99 79 92 84 C64 77 34 77 10 87 C3 81 2 71 6 64 Z" fill="#fff"/>
+  <path d="M12 82 C36 74 64 73 90 79" fill="none" stroke="#c9bfdc" stroke-width="4"/>
+  <path d="M116 46 C108 46 103 53 104 60 C100 65 103 73 110 74 C114 80 123 79 126 73 C132 70 132 61 127 58 C126 50 120 46 116 46 Z" fill="#fff"/>
+  <path d="M108 66 C112 69 118 69 122 66" fill="none" stroke="#c9bfdc" stroke-width="3"/></g></svg>`;
 // Posiciones de juego (las ve solo el organizador; sirven para sortear equipos parejos)
 const POS = [['arquero', '🧤', 'Arquero'], ['defensor', '🛡️', 'Defensor'], ['medio', '⚙️', 'Mediocampista'], ['delantero', '⚡', 'Delantero']];
 const MIS_POS = 'futbol-pos' + SUF;
@@ -405,7 +639,14 @@ function historialSeccion() {
 
 // Apariencia: cada uno elige modo oscuro o claro en su celular
 const botonModo = () => `<button class="ap-btn" data-act="apariencia" aria-expanded="${!!S.apAbierta}">Apariencia</button>`;
-const panelModo = () => (S.apAbierta ? `<div class="wrap"><div class="ap-panel"><p>Apariencia <small>(solo en tu celular)</small></p><div class="modos" role="group" aria-label="Apariencia">${[['oscuro', 'Modo oscuro'], ['claro', 'Modo claro']].map(([k, n]) => `<button type="button" data-act="modoSel" data-m="${k}" aria-pressed="${modoLocal() === k}">${n}</button>`).join('')}</div></div></div>` : '');
+const panelModo = () => {
+  if (!S.apAbierta) return '';
+  const g = colorGrupo(D && D.config ? D.config.tema : ''), mio = colorLocal();
+  const bolas = [['', 'Del grupo', TEMAS[g].g]].concat(Object.entries(TEMAS).map(([k, t]) => [k, t.n, t.g]))
+    .map(([k, n, gr]) => `<button type="button" class="bola" data-act="colorSel" data-c="${k}" aria-pressed="${mio === k}" title="${esc(n)}"><i style="background:${lin(gr)}"></i><span>${esc(n)}</span></button>`).join('');
+  return `<div class="wrap top"><div class="ap-panel"><p>Apariencia <small>(solo en tu celular)</small></p><div class="modos" role="group" aria-label="Modo">${[['oscuro', 'Modo oscuro'], ['claro', 'Modo claro']].map(([k, n]) => `<button type="button" data-act="modoSel" data-m="${k}" aria-pressed="${modoLocal() === k}">${n}</button>`).join('')}</div>
+    <p class="ap-sub">Color</p><div class="bolas" role="group" aria-label="Color">${bolas}</div></div></div>`;
+};
 const ICONOS = {
     partido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="currentColor"/><path d="M12 3v4.5M15.6 10.1l4.9-1.3M14.2 14.3l3 4M9.8 14.3l-3 4M8.4 10.1L3.5 8.8"/></svg>',
     stats: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="12" width="4" height="8.5" rx="1.2"/><rect x="10" y="7" width="4" height="13.5" rx="1.2"/><rect x="16.5" y="3.5" width="4" height="17" rx="1.2"/></svg>',
@@ -415,7 +656,7 @@ const ICONOS = {
   historial: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12A8.4 8.4 0 106 6"/><path d="M3 3.5V8h4.5M12 7.5V12l3 2"/></svg>'
 };
 // Nombre del grupo arriba, con el botón de Apariencia
-const navGrupo = () => `<header class="nav"><div class="nav-in"><div class="nav-t">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${esc(D.config.nombre)}</h1></div>${botonModo()}</div></header>` + panelModo();
+const navGrupo = () => `<header class="nav"><div class="nav-in"><div class="nav-t">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${esc(D.config.nombre)}</h1></div><div class="nav-der">${botonPerfil()}${botonModo()}</div></div></header>` + panelPerfil() + panelModo() + avisoCumple();
 function cabecera() {
   const c = D.config, p = D.partido, { tit } = grupos();
   const n = tit.length, cupo = p ? p.cupo : c.cupo;
@@ -427,8 +668,8 @@ function cabecera() {
   const R = 44, L = 2 * Math.PI * R, frac = Math.min(n / cupo, 1);
   const ej = estadoJuego(p);
   const dos = ej === 'suspendido' && (D.esActual || D.reciente), ts = tercerSusp();
-  return nav + `<div class="wrap top"><section class="card widget lift e-${ej}${dos ? ' con-dos' : ''}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}${dos ? '. ' + TERCER_TXT[ts].replace(/^\S+\s/, '') : ''}">
-    <p class="wtit">${esc(fechaLarga(p.fecha))} · ${esc(hs(p.hora))}</p>
+  return nav + `<div class="wrap top${conGorro() ? ' con-gorro' : ''}">${conGorro() ? gorro() : ''}<section class="card widget lift e-${ej}${dos ? ' con-dos' : ''}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}${dos ? '. ' + TERCER_TXT[ts].replace(/^\S+\s/, '') : ''}">
+    <p class="wtit">${esc(fechaLarga(p.fecha))} · ${esc(hs(p.hora))}</p>${feriadoWidget(p)}
     <div class="wleft"><svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}</p></div>
@@ -523,7 +764,7 @@ function lista(admin) {
       <button class="btn sm warn" data-act="quitar" data-id="${id}" aria-label="Quitar de la lista">${q ? '¿Seguro?' : 'Quitar'}</button></span>`;
   };
   const cel = admin ? celulares() : null;
-  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${amigoDe(i)}${admin ? posAdmin(i.jugador_id) : ''} ${i.estado === 'anotado' ? (i.pago ? '<span class="tag">Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
+  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${chipPerfil(i.jugador_id)}${amigoDe(i)}${admin ? posAdmin(i.jugador_id) : ''} ${i.estado === 'anotado' ? (i.pago ? '<span class="tag">Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
   const slots = Array.from({ length: Math.max(p.cupo, tit.length) }, (_, k) => tit[k]
     ? fila(tit[k], k + 1)
     : `<li class="libre"><span class="n">${k + 1}</span><span class="nm">Lugar libre</span></li>`).join('');
@@ -945,7 +1186,7 @@ function vAdmin() {
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) tabs.push(['dueno', 'Dueño']);
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
-  const cuerpo = { partido: () => avisoPagos() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
+  const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   return cabecera() + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
@@ -1338,8 +1579,8 @@ function tPartido() {
 function tAjustes() {
   const c = D.config;
   const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const ta = leerTema(c.tema);
-  const colores = `<section class="card" id="colores"><h2>🎨 Colores de la app</h2><p class="hint" style="margin:0 0 12px">Los ven todos los del grupo. El modo oscuro o claro lo elige cada uno con el botón «Apariencia» de arriba.</p>
+  const ta = { color: colorGrupo(c.tema) };
+  const colores = `<section class="card" id="colores"><h2>🎨 Colores del grupo</h2><p class="hint" style="margin:0 0 12px">Es el color que ve todo el grupo de entrada. Cada uno puede cambiarlo en su celular con el botón «Apariencia» de arriba, igual que el modo oscuro o claro.</p>
     <p class="lbl">Color de botones y detalles</p>
     <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === ta.color}"><i style="background:${lin(t.g)}"></i><span>${esc(t.n)}${k === 'verde' ? '<small>original</small>' : ''}</span></button>`).join('')}</div></section>`;
   const manual = `<a class="aviso-sug" href="info/manual.html" target="_blank" rel="noopener">📘 Manual del organizador: cómo usar cada parte de la app <span aria-hidden="true">›</span></a>`;
@@ -1388,7 +1629,9 @@ function render() {
   }
   document.title = D.config.nombre;
   if (!S.temaPrevio) aplicarTema(D.config.tema);
-  app.innerHTML = (API.demo ? '<p class="demo">Modo demo: datos de ejemplo guardados solo en este navegador.</p>' : '') + (esAdminVista() ? vAdmin() : vPublica());
+  const nav = esNavidad();
+  document.documentElement.classList.toggle('navidad', nav);
+  app.innerHTML = (nav ? guirnalda() : '') + (API.demo ? '<p class="demo">Modo demo: datos de ejemplo guardados solo en este navegador.</p>' : '') + (esAdminVista() ? vAdmin() : vPublica());
   document.body.classList.toggle('contab', !!app.querySelector('.tabbar'));
   Object.entries(keep).forEach(([id, v]) => {
     const el = document.getElementById(id); if (!el) return;
@@ -1460,6 +1703,7 @@ async function responderYo(n, r) {
   if (!posOk) { try { await API.posiciones(n, (mismo && yo.clave) || claveDe(n), misPos(), miDispositivo()); posOk = true; } catch (e) { /* se reintenta después */ } }
   const res = await API.responder(n, r, (mismo && yo.clave) || claveDe(n), miDispositivo(), await miEquipo());
   setYo(n, res && res.clave);
+  { const pf = getPerfil(); if (pf.nac || misClubes(pf).length) sincPerfil(); }
   if (!posOk && res && (res.estado === 'anotado' || res.estado === 'suplente')) {
     try { await API.posiciones(n, (res && res.clave) || claveDe(n), misPos(), miDispositivo()); } catch (e) { /* no frena la anotación */ }
   }
@@ -1503,6 +1747,20 @@ async function guardarFoto(id, url) {
     else if (pid) await API.admin.editar(pid, { foto_url: url });
   }, url ? 'Foto guardada' : 'Foto quitada');
 }
+document.addEventListener('change', (e) => {   // perfil: se guarda al cambiar cada dato
+  const id = e.target.id;
+  if (id === 'perfNom') setPerfil({ nombre: e.target.value.trim().slice(0, 20) });
+  else if (e.target.classList.contains('perfClub') || e.target.classList.contains('perfOtro')) {
+    const L = misClubes().map((x) => ({ c: x.c, o: x.o || '' })), i = +e.target.dataset.i;
+    if (e.target.classList.contains('perfOtro')) { if (L[i]) L[i].o = e.target.value.trim().slice(0, 40); }
+    else { const v = e.target.value; if (clubDe(v) || v === 'otro') L[i] = { c: v, o: L[i] && L[i].c === v ? L[i].o : '' }; else L.splice(i, 1); }
+    setPerfil({ clubes: L.filter(Boolean).slice(0, 3), club: undefined, otro: undefined });
+    sincPerfil();
+  }
+  else if (id === 'perfNac') { setPerfil({ nac: /^\d{4}-\d\d-\d\d$/.test(e.target.value) ? e.target.value : '' }); sincPerfil(); }
+  else return;
+  render();
+});
 document.addEventListener('change', (e) => { if (e.target.id === 'statSel') { S.statJ = Number(e.target.value); render(); } });
 document.addEventListener('change', async (e) => {
   const inp = e.target; if (!inp.dataset || !inp.dataset.foto || !inp.files || !inp.files[0]) return;
@@ -1525,14 +1783,22 @@ document.addEventListener('click', (e) => {
   switch (a) {
     case 'tab': S.tab = b.dataset.t; render(); scrollTo(0, 0); if (S.tab === 'dueno' && (S.duenoGrupos === undefined || S.duenoGrupos.error)) cargarDueno(); break;
     case 'tema': {
-      const antes = leerTema(D.config.tema).color, nuevo = b.dataset.t;
+      const antes = colorGrupo(D.config.tema), nuevo = b.dataset.t;
       if (nuevo === antes) break;
       S.temaPrevio = true; aplicarTema(nuevo);
+      if (colorLocal()) toast('Color del grupo guardado. En tu celular sigue tu color personal (Apariencia → Del grupo para verlo).');
       hacer(async () => { try { await API.admin.config({ tema: nuevo }); } finally { S.temaPrevio = false; } }, 'Color: ' + TEMAS[nuevo].n,
         async () => { await API.admin.config({ tema: antes }); });
       break;
     }
-    case 'apariencia': S.apAbierta = !S.apAbierta; render(); break;
+    case 'apariencia': S.apAbierta = !S.apAbierta; S.perfAbierto = false; render(); break;
+    case 'cumpleOcultar': S.cumpleOculto = true; render(); break;
+    case 'perfil': S.perfAbierto = !S.perfAbierto; S.apAbierta = false; render(); break;
+    case 'colorSel': {   // color personal: solo en este celular ('' = el del grupo)
+      try { b.dataset.c ? localStorage.setItem(COLOR, b.dataset.c) : localStorage.removeItem(COLOR); } catch (e) {}
+      aplicarTema(D && D.config ? D.config.tema : TEMA.id); render();
+      break;
+    }
     case 'modoSel': {   // modo oscuro / claro: solo en este celular
       try { localStorage.setItem(MODO, b.dataset.m === 'claro' ? 'claro' : 'oscuro'); } catch (e) {}
       aplicarTema(D && D.config ? D.config.tema : TEMA.id); render();
@@ -1832,5 +2098,7 @@ try { if ('serviceWorker' in navigator && location.protocol === 'https:') naviga
     if (n && n.toLowerCase() !== actual.toLowerCase()) setYo(n, claveDe(n));
   } catch (e) {}
   await recargar();
+  arrancarPerfil();
+  cargarFeriados();
 })();
 }

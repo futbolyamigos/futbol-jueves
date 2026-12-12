@@ -1804,6 +1804,294 @@ grant execute on function mi_grupo() to anon, authenticated;
 select arreglar_duenos();
 
 
+-- ============================================================
+-- Actualización 16: sacarse del tercer tiempo (y bajarse) desde el mismo celular.
+-- Problema: si alguien se anotó desde otro navegador (por ejemplo, el que se abre
+-- dentro de WhatsApp), este celular no tenía su "clave" y no lo dejaba sacarse.
+-- Ahora, si este celular ya se anotó antes con ese nombre, vale como su clave.
+-- Se puede correr más de una vez.
+-- ============================================================
+
+-- ¿Este celular ya actuó como este jugador? (es su celular o se anotó desde acá)
+create or replace function clave_por_celular(p_jugador bigint, p_dispositivo text) returns uuid
+language plpgsql stable security definer set search_path = public as $$
+declare d text := left(coalesce(p_dispositivo, ''), 64);
+begin
+  if p_jugador is null or char_length(d) < 8 then return null; end if;
+  if exists (select 1 from celulares where dispositivo = d and jugador_id = p_jugador)
+     or exists (select 1 from registros where dispositivo = d and jugador_id = p_jugador and accion in ('voy', 'come')) then
+    return (select clave from claves where jugador_id = p_jugador);
+  end if;
+  return null;
+end $$;
+revoke execute on function clave_por_celular(bigint, text) from public, anon, authenticated;
+
+-- Tercer tiempo con el celular
+create or replace function comer_cel(p_nombre text, p_si boolean, p_clave uuid, p_dispositivo text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_j bigint; v_clave uuid;
+begin
+  select id into v_j from jugadores
+   where lower(nombre) = lower(regexp_replace(trim(coalesce(p_nombre, '')), '\s+', ' ', 'g'));
+  v_clave := coalesce(clave_por_celular(v_j, p_dispositivo), p_clave);
+  return comer(p_nombre, p_si, v_clave);
+end $$;
+revoke execute on function comer_cel(text, boolean, uuid, text) from public;
+grant execute on function comer_cel(text, boolean, uuid, text) to anon, authenticated;
+
+-- "Voy / No voy": además del celular asignado, vale el celular desde el que se anotó
+do $$
+declare def text; viejo text := 'if v_dueno is not null and v_dueno = v_j then';
+begin
+  def := pg_get_functiondef('responder_cel(text,text,uuid,text,text)'::regprocedure);
+  if position(viejo in def) > 0 then
+    execute replace(def, viejo, 'if v_j is not null and ((v_dueno is not null and v_dueno = v_j) or clave_por_celular(v_j, p_dispositivo) is not null) then');
+  end if;
+end $$;
+
+select arreglar_duenos();
+
+
+-- ============================================================
+-- Actualización 17: posiciones de juego y equipos parejos.
+-- - Cada jugador puede elegir una o varias posiciones al anotarse.
+-- - Solo las ve (y las puede cambiar) el organizador.
+-- - Los equipos se sortean parejos: un arquero por lado y las demás
+--   posiciones repartidas mitad y mitad.
+-- - El organizador puede sacar un titular y poner un suplente en su lugar.
+-- Se puede correr más de una vez.
+-- ============================================================
+
+create table if not exists posiciones (
+  jugador_id  bigint primary key references jugadores(id) on delete cascade,
+  grupo_id    bigint not null references grupos(id) on delete cascade default grupo_actual(),
+  pos         text[] not null default '{}',
+  actualizado timestamptz not null default now(),
+  constraint posiciones_validas check (pos <@ array['arquero','defensor','medio','delantero']::text[])
+);
+alter table posiciones enable row level security;
+revoke all on posiciones from anon, authenticated;
+grant select on posiciones to authenticated;
+drop policy if exists "app: solo su grupo" on posiciones;
+create policy "app: solo su grupo" on posiciones for all to app_owner
+  using (grupo_id = (select grupo_actual())) with check (grupo_id = (select grupo_actual()));
+drop policy if exists "organizador de su grupo" on posiciones;
+create policy "organizador de su grupo" on posiciones for select to authenticated
+  using (grupo_id = (select grupo_actual()) and es_admin());
+
+-- Deja solo posiciones válidas, sin repetir
+create or replace function limpiar_pos(p text[]) returns text[]
+language sql immutable set search_path = public as $$
+  select coalesce(array_agg(distinct x order by x), '{}')
+    from unnest(coalesce(p, '{}'::text[])) x
+   where x in ('arquero', 'defensor', 'medio', 'delantero')
+$$;
+
+-- El jugador guarda sus posiciones (desde el celular con el que se anotó)
+create or replace function mis_posiciones(p_nombre text, p_clave uuid, p_pos text[], p_dispositivo text default '')
+returns void language plpgsql security definer set search_path = public as $$
+declare v_j bigint;
+begin
+  if char_length(trim(coalesce(p_nombre, ''))) < 2 then raise exception 'Poné tu nombre'; end if;
+  v_j := jugador_por_nombre(p_nombre);   -- si es nuevo, lo crea (se guarda antes de anotarse)
+  if not (exists (select 1 from claves where jugador_id = v_j and clave = p_clave)
+          or clave_por_celular(v_j, p_dispositivo) is not null
+          or not exists (select 1 from claves where jugador_id = v_j)) then
+    raise exception 'Cambiá tus posiciones desde el celular con el que te anotaste.';
+  end if;
+  insert into posiciones (jugador_id, pos) values (v_j, limpiar_pos(p_pos))
+  on conflict (jugador_id) do update set pos = excluded.pos, actualizado = now();
+end $$;
+revoke execute on function mis_posiciones(text, uuid, text[], text) from public;
+grant execute on function mis_posiciones(text, uuid, text[], text) to anon, authenticated;
+
+-- El organizador pone o corrige las posiciones de cualquiera
+create or replace function admin_posiciones(p_jugador bigint, p_pos text[]) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform exigir_admin();
+  if not exists (select 1 from jugadores where id = p_jugador) then raise exception 'No encontré ese jugador'; end if;
+  insert into posiciones (jugador_id, pos) values (p_jugador, limpiar_pos(p_pos))
+  on conflict (jugador_id) do update set pos = excluded.pos, actualizado = now();
+end $$;
+revoke execute on function admin_posiciones(bigint, text[]) from public, anon;
+grant execute on function admin_posiciones(bigint, text[]) to authenticated;
+
+-- Sorteo parejo por posición
+-- 1) Arqueros: primero los que solo atajan, después los que también atajan. Uno por equipo.
+-- 2) El resto juega en una de las posiciones que eligió (la que menos gente eligió).
+-- 3) Cada grupo de posición se reparte mitad y mitad; el que sobra va al equipo con menos jugadores.
+create or replace function sortear_interno(p_partido bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  r record; x text; rol text; mejor int; c int;
+  cnt jsonb := '{}';                 -- cuántos eligieron cada posición
+  roles jsonb := '{}';               -- jugador -> posición asignada
+  arqs bigint[] := '{}';             -- arqueros elegidos (máx. 2)
+  a jsonb := '[]'; b jsonb := '[]';
+  ra int; rb int; n int := 0;
+  grupo text;
+begin
+  -- Cuántos eligieron cada posición (sin contar arquero)
+  for r in
+    select i.jugador_id id, coalesce(p.pos, '{}') pos
+      from inscripciones i left join posiciones p on p.jugador_id = i.jugador_id
+     where i.partido_id = p_partido and i.estado = 'anotado'
+  loop
+    n := n + 1;
+    foreach x in array r.pos loop
+      if x <> 'arquero' then cnt := jsonb_set(cnt, array[x], to_jsonb(coalesce((cnt->>x)::int, 0) + 1)); end if;
+    end loop;
+  end loop;
+  if n = 0 then update partidos set equipos = null where id = p_partido; return; end if;
+
+  -- Dos arqueros: primero los que solo atajan, después los que también atajan (al azar)
+  select coalesce(array_agg(id), '{}') into arqs from (
+    select i.jugador_id id
+      from inscripciones i join posiciones p on p.jugador_id = i.jugador_id
+     where i.partido_id = p_partido and i.estado = 'anotado' and 'arquero' = any(p.pos)
+     order by (p.pos = array['arquero']) desc, random()
+     limit 2) s;
+
+  -- Posición de cada uno
+  for r in
+    select i.jugador_id id, coalesce(p.pos, '{}') pos
+      from inscripciones i left join posiciones p on p.jugador_id = i.jugador_id
+     where i.partido_id = p_partido and i.estado = 'anotado'
+  loop
+    if r.id = any(arqs) or r.pos = array['arquero'] then
+      rol := 'arquero';
+    else
+      rol := 'libre'; mejor := null;
+      for x in select y from unnest(r.pos) y where y <> 'arquero' order by random() loop
+        c := coalesce((cnt->>x)::int, 0);
+        if mejor is null or c < mejor then mejor := c; rol := x; end if;
+      end loop;
+    end if;
+    roles := jsonb_set(roles, array[r.id::text], to_jsonb(rol));
+  end loop;
+
+  -- Repartir cada posición mitad y mitad (los arqueros primero)
+  foreach grupo in array array['arquero', 'defensor', 'delantero', 'medio', 'libre'] loop
+    for r in
+      select key::bigint id from jsonb_each_text(roles) where value = grupo order by random()
+    loop
+      ra := (select count(*) from jsonb_array_elements_text(a) e where roles->>e = grupo);
+      rb := (select count(*) from jsonb_array_elements_text(b) e where roles->>e = grupo);
+      if ra < rb or (ra = rb and (jsonb_array_length(a) < jsonb_array_length(b)
+                                  or (jsonb_array_length(a) = jsonb_array_length(b) and random() < .5))) then
+        a := a || to_jsonb(r.id);
+      else
+        b := b || to_jsonb(r.id);
+      end if;
+    end loop;
+  end loop;
+
+  -- Que los equipos no difieran en más de uno
+  while jsonb_array_length(a) - jsonb_array_length(b) > 1 loop
+    b := b || (a -> -1); a := a - (jsonb_array_length(a) - 1);
+  end loop;
+  while jsonb_array_length(b) - jsonb_array_length(a) > 1 loop
+    a := a || (b -> -1); b := b - (jsonb_array_length(b) - 1);
+  end loop;
+
+  update partidos set equipos = jsonb_build_object('a', a, 'b', b) where id = p_partido;
+end $$;
+
+-- El organizador saca a un titular y pone a un suplente en su lugar (y en su equipo).
+-- El que sale queda primero en la fila de suplentes.
+create or replace function cambiar_titular(p_partido bigint, p_sale bigint, p_entra bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_creado timestamptz; v_primero timestamptz; v jsonb; s jsonb := to_jsonb(p_sale); e jsonb := to_jsonb(p_entra);
+begin
+  perform exigir_admin();
+  perform 1 from partidos where id = p_partido and estado = 'abierto' for update;
+  if not found then raise exception 'No hay un partido abierto'; end if;
+  select creado into v_creado from inscripciones where partido_id = p_partido and jugador_id = p_sale and estado = 'anotado';
+  if v_creado is null then raise exception 'Ese jugador no está entre los titulares'; end if;
+  if not exists (select 1 from inscripciones where partido_id = p_partido and jugador_id = p_entra and estado = 'suplente') then
+    raise exception 'Ese jugador no está entre los suplentes';
+  end if;
+  select min(creado) into v_primero from inscripciones where partido_id = p_partido and estado = 'suplente';
+  update inscripciones set estado = 'suplente', creado = v_primero - interval '1 second', pago = false
+   where partido_id = p_partido and jugador_id = p_sale;
+  update inscripciones set estado = 'anotado', creado = v_creado
+   where partido_id = p_partido and jugador_id = p_entra;
+  -- En los equipos, el que entra ocupa el lugar del que sale
+  select equipos into v from partidos where id = p_partido;
+  if v is not null then
+    update partidos set equipos = jsonb_build_object(
+      'a', (select coalesce(jsonb_agg(case when x = s then e else x end), '[]') from jsonb_array_elements(v->'a') x),
+      'b', (select coalesce(jsonb_agg(case when x = s then e else x end), '[]') from jsonb_array_elements(v->'b') x))
+     where id = p_partido;
+  end if;
+end $$;
+revoke execute on function cambiar_titular(bigint, bigint, bigint) from public, anon;
+grant execute on function cambiar_titular(bigint, bigint, bigint) to authenticated;
+
+select arreglar_duenos();
+
+
+-- ============================================================
+-- Actualización 18: perfil de cada jugador.
+-- - Cada uno guarda su fecha de nacimiento y hasta 3 equipos de los que es hincha.
+-- - Los ven todos los del grupo (edad, equipos y aviso de cumpleaños).
+-- - Solo lo puede cambiar el mismo jugador, desde el celular con el que se anotó.
+-- Se puede correr más de una vez.
+-- ============================================================
+
+create table if not exists perfiles (
+  jugador_id  bigint primary key references jugadores(id) on delete cascade,
+  grupo_id    bigint not null references grupos(id) on delete cascade default grupo_actual(),
+  nacimiento  date,
+  clubes      jsonb not null default '[]',
+  actualizado timestamptz not null default now(),
+  constraint perfiles_nac_valida check (nacimiento is null or nacimiento between date '1920-01-01' and date '2030-01-01'),
+  constraint perfiles_clubes_validos check (jsonb_typeof(clubes) = 'array' and jsonb_array_length(clubes) <= 3)
+);
+alter table perfiles enable row level security;
+revoke all on perfiles from anon, authenticated;
+grant select on perfiles to anon, authenticated;
+drop policy if exists "app: solo su grupo" on perfiles;
+create policy "app: solo su grupo" on perfiles for all to app_owner
+  using (grupo_id = (select grupo_actual())) with check (grupo_id = (select grupo_actual()));
+drop policy if exists "ver su grupo" on perfiles;
+create policy "ver su grupo" on perfiles for select to anon, authenticated
+  using (grupo_id = (select grupo_actual()));
+
+-- Deja hasta 3 equipos con el formato [{"c": "talleres", "o": ""}, ...]
+create or replace function limpiar_clubes(p jsonb) returns jsonb
+language sql immutable set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('c', left(x->>'c', 30), 'o', left(coalesce(x->>'o', ''), 40)) order by n), '[]')
+    from (select x, n from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else '[]' end) with ordinality as e(x, n)
+           where jsonb_typeof(x) = 'object' and coalesce(x->>'c', '') ~ '^[a-z0-9-]{2,30}$'
+           order by n limit 3) s
+$$;
+
+-- El jugador guarda su perfil (desde el celular con el que se anotó)
+create or replace function mi_perfil(p_nombre text, p_clave uuid, p_nacimiento date, p_clubes jsonb, p_dispositivo text default '')
+returns void language plpgsql security definer set search_path = public as $$
+declare v_j bigint;
+begin
+  if char_length(trim(coalesce(p_nombre, ''))) < 2 then raise exception 'Poné tu nombre'; end if;
+  select id into v_j from jugadores where lower(nombre) = lower(regexp_replace(trim(p_nombre), '\s+', ' ', 'g'));
+  if v_j is null then raise exception 'Anotate a un partido para que el grupo vea tu perfil.'; end if;
+  if not (exists (select 1 from claves where jugador_id = v_j and clave = p_clave)
+          or clave_por_celular(v_j, p_dispositivo) is not null
+          or not exists (select 1 from claves where jugador_id = v_j)) then
+    raise exception 'Cambiá tu perfil desde el celular con el que te anotaste.';
+  end if;
+  if p_nacimiento is not null and (p_nacimiento < date '1920-01-01' or p_nacimiento > (now() at time zone 'America/Argentina/Cordoba')::date) then
+    raise exception 'Fecha de nacimiento inválida';
+  end if;
+  insert into perfiles (jugador_id, nacimiento, clubes) values (v_j, p_nacimiento, limpiar_clubes(p_clubes))
+  on conflict (jugador_id) do update set nacimiento = excluded.nacimiento, clubes = excluded.clubes, actualizado = now();
+end $$;
+revoke execute on function mi_perfil(text, uuid, date, jsonb, text) from public;
+grant execute on function mi_perfil(text, uuid, date, jsonb, text) to anon, authenticated;
+
+select arreglar_duenos();
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --

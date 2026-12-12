@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol de los jueves</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026120142">
+<link rel="manifest" href="manifest.webmanifest?v=2026121201">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -422,6 +422,8 @@ td.gan{color:var(--tint);font-weight:600}
 /* Apariencia en Ajustes */
 .nav-in{display:flex;align-items:center;gap:12px}.nav-t{flex:1;min-width:0}
 .aviso-enc{position:relative;margin:0 0 -8px}
+.aviso-cumple{margin:0 0 14px}.aviso-cumple .ae-ir{cursor:default;background:linear-gradient(135deg,#ff6fae 0%,#ff9f43 55%,#ffd23f 100%)!important;color:#3a1020;box-shadow:inset 0 1px 0 rgb(255 255 255/.6),0 8px 22px rgb(255 120 120/.35)!important;animation:none}
+.aviso-cumple .ae-x{color:#3a1020;background:rgb(255 255 255/.35)}
 .ae-ir{display:flex;align-items:center;gap:12px;width:100%;padding:14px 46px 14px 14px;border:0;border-radius:20px;text-align:left;color:#fff;cursor:pointer;
   background:linear-gradient(180deg,rgb(255 255 255/.28) 0%,rgb(255 255 255/.06) 48%,rgb(255 255 255/0) 50%),var(--gradB);box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 10px 24px var(--glow);animation:aeEntra .45s cubic-bezier(.2,.8,.2,1)}
 .ae-ico{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;font-size:22px;background:rgb(255 255 255/.22)}
@@ -436,19 +438,57 @@ td.gan{color:var(--tint);font-weight:600}
 .ap-panel p{margin:0 0 10px;font-weight:800;font-size:15px}.ap-panel small{font-weight:600;color:var(--mut)}
 .modos{display:flex;gap:6px;padding:5px;border-radius:999px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
 .modos button{flex:1;padding:11px 0;border:0;border-radius:999px;background:none;font-weight:700;font-size:15px;color:var(--mut);cursor:pointer}
+.ap-sub{margin:14px 0 8px!important;font-size:13px!important;color:var(--mut)}
+.bolas{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.bola{display:grid;justify-items:center;gap:5px;padding:4px 0;border:0;background:none;cursor:pointer;color:var(--mut);font-size:10px;font-weight:700;line-height:1.15;text-align:center}
+.bola i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 0 0 1px var(--sep)}
+.bola[aria-pressed=true]{color:var(--ink)}.bola[aria-pressed=true] i{box-shadow:0 0 0 2px var(--bg,#121214),0 0 0 4px rgb(var(--c1))}
 .modos button[aria-pressed=true]{color:#fff;background:var(--gradB);box-shadow:inset 0 1px 0 rgb(255 255 255/.4),0 4px 12px var(--glow)}
 #colores .temas{grid-template-columns:repeat(3,minmax(0,1fr))}
 #colores .tema{justify-items:center;text-align:center;padding:12px 6px}
 #colores .tema i{width:46px;height:46px;border-radius:50%;box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 6px 14px rgb(0 0 0/.25)}
 #colores .tema span{font-size:13.5px}#colores .tema small{display:block;font-size:11px;font-weight:600;color:var(--mut)}
 #colores .tema[aria-pressed=true] span::after{content:""}
+
+/* Feriados */
+.wferi{grid-column:1/-1;margin:2px 0 -2px;padding:6px 10px;border-radius:12px;background:rgb(255 255 255/.16);font-size:13px;font-weight:700;position:relative;z-index:1;justify-self:start}
+.aviso-fer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.aviso-fer li{display:grid;gap:2px;padding:10px 12px;border-radius:14px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
+.aviso-fer li span{font-size:13px;color:var(--mut)}
+/* Adornos de las fiestas: guirnalda 1/12–1/1, gorro 1/12–25/12 */
+.guirnalda{position:absolute;top:env(safe-area-inset-top);left:0;right:0;overflow:hidden;pointer-events:none;z-index:0}
+.guirnalda svg{display:block}
+.navidad .nav{position:relative;z-index:1;padding-top:calc(max(16px,env(safe-area-inset-top)) + 62px)}
+.luz path:first-of-type{filter:drop-shadow(0 0 5px var(--c));animation:prende 1.4s steps(1,end) infinite}
+.luz.g1 path:first-of-type{animation-delay:-.7s}
+@keyframes prende{0%{opacity:1}50%{opacity:.28;filter:none}}
+.con-gorro{position:relative}
+.gorro{position:absolute;z-index:3;left:6px;top:-26px;width:84px;transform:rotate(-16deg);pointer-events:none;filter:drop-shadow(0 3px 4px rgb(0 0 0/.35))}
+@media (prefers-reduced-motion:reduce){.luz path:first-of-type{animation:none}}
+
+/* Perfil */
+.nav-der{display:grid;justify-items:end;gap:8px;flex:none}
+.yo-btn{display:inline-flex;align-items:center;gap:7px;padding:4px 2px;border:0;background:none;color:var(--ink);font-weight:900;font-size:15px;letter-spacing:.04em;cursor:pointer;max-width:44vw}
+.yo-btn span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ins{flex:none;display:block}
+.chip-pf{display:inline-flex;align-items:center;gap:3px;margin-left:7px;vertical-align:-3px}.chip-pf small{margin-left:3px;font-size:12px;font-weight:600;color:var(--mut)}
+.ins.esc{object-fit:contain;filter:drop-shadow(0 1px 1.5px rgb(0 0 0/.35))}
+.ins-otro{display:grid;place-items:center;border-radius:50%;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);line-height:1}
+.perfil .pf-l{display:grid;gap:6px;margin:0 0 12px;font-size:13px;font-weight:700;color:var(--mut)}
+.perfil input,.perfil select{font:inherit;font-size:16px;font-weight:600;color:var(--ink);padding:11px 12px;border-radius:14px;border:0;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);width:100%;box-sizing:border-box}
+.pf-club{display:flex;align-items:center;gap:10px;margin-top:2px}
+.pf-otro{margin:2px 0 0 44px;width:calc(100% - 44px)!important}
+.perfil .pf-l small{font-weight:600}
+.yo-ins{display:inline-flex;gap:3px;font-style:normal}.pf-club select{flex:1;min-width:0}
+.pf-vacio{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--fill);flex:none}
+.pf-edad{margin:-2px 0 4px!important;font-size:15px!important;font-weight:600!important;color:var(--ink)}
 </style>
 </head>
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026120142"></script>
-<script src="api.js?v=2026120142"></script>
-<script src="app.js?v=2026120142"></script>
+<script src="config.js?v=2026121201"></script>
+<script src="api.js?v=2026121201"></script>
+<script src="app.js?v=2026121201"></script>
 </body>
 </html>

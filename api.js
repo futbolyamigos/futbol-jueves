@@ -80,7 +80,9 @@
         ]);
         // Posiciones de juego: la base solo se las da al organizador
         const posiciones = await sb.from('posiciones').select('jugador_id,pos').then((r) => (r.error ? [] : r.data || []), () => []);
-        return { grupo, historial, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias, posiciones };
+        // Perfiles (edad y equipos): los ve todo el grupo (actualización 18; si no está, vacío)
+        const perfiles = await sb.from('perfiles').select('jugador_id,nacimiento,clubes').then((r) => (r.error ? [] : r.data || []), () => []);
+        return { perfiles, grupo, historial, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias, posiciones };
       },
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
@@ -97,6 +99,9 @@
       // El jugador guarda sus posiciones (si la base todavía no tiene la actualización 17, no hace nada)
       posiciones: (nombre, clave, pos, disp) => sb.rpc('mis_posiciones', { p_nombre: nombre, p_clave: clave || null, p_pos: pos, p_dispositivo: disp || '' })
         .then((r) => { if (r.error && !/mis_posiciones/.test(r.error.message || '')) throw new Error(r.error.message); }),
+      // El jugador guarda su perfil (si la base todavía no tiene la actualización 18, no hace nada)
+      perfil: (nombre, clave, nac, clubes, disp) => sb.rpc('mi_perfil', { p_nombre: nombre, p_clave: clave || null, p_nacimiento: nac || null, p_clubes: clubes || [], p_dispositivo: disp || '' })
+        .then((r) => { if (r.error && !/mi_perfil|perfiles|schema cache/.test(r.error.message || '')) throw new Error(r.error.message); }),
       agregarGasto: (pagador, monto, detalle, disp) => q(sb.rpc('agregar_gasto', { p_pagador: pagador, p_monto: monto, p_detalle: detalle || '', p_dispositivo: disp })),
       borrarGasto: (id, disp) => q(sb.rpc('borrar_gasto', { p_gasto: id, p_dispositivo: disp })),
       crearEncuesta: (preg, ops, nombre, disp) => q(sb.rpc('crear_encuesta', { p_pregunta: preg, p_opciones: ops, p_nombre: nombre || '', p_dispositivo: disp })),
@@ -307,6 +312,12 @@
       if (!DB.registros) DB.registros = [];
       if (!DB.celulares) DB.celulares = {};
       if (!DB.gastos) DB.gastos = [];
+      if (!DB.perfiles) {   // perfiles de ejemplo (uno cumple hoy)
+        const md = window.hoyAR().slice(4), cl = [['boca'], ['river'], ['talleres', 'barcelona'], ['belgrano'], ['instituto'], ['racing', 'real-madrid'], ['independiente'], ['san-lorenzo']];
+        const nac = ['1991' + md, '1988-03-15', '1995-07-02', '1990-11-23', '1986-01-30', '1993-09-09', '1999-05-18', '1984-12-28'];
+        DB.perfiles = {};
+        DB.jugadores.slice(0, 8).forEach((j, k) => { DB.perfiles[j.id] = { nacimiento: nac[k], clubes: cl[k].map((c) => ({ c, o: '' })) }; });
+      }
       if (!DB.pos) {   // posiciones de ejemplo
         DB.pos = {};
         const ej = [['arquero'], ['arquero', 'defensor'], ['defensor'], ['defensor', 'medio'], ['medio'], ['medio', 'delantero'], ['delantero'], ['delantero'], ['defensor'], ['medio'], ['arquero'], ['delantero', 'medio']];
@@ -374,6 +385,7 @@
               encuestas: E.map(({ dispositivo, ...e }) => e),
               votos: DB.votos.filter((v) => ids.includes(v.encuesta_id)).map(({ dispositivo, ...v }) => v),
               mis: { votos: mv, creadas: DB.encuestas.filter((e) => e.dispositivo === disp).map((e) => e.id) },
+              perfiles: Object.entries(DB.perfiles || {}).map(([k, v]) => ({ jugador_id: +k, nacimiento: v.nacimiento || null, clubes: v.clubes || [] })),
               posiciones: logueado ? Object.entries(DB.pos || {}).map(([k, v]) => ({ jugador_id: +k, pos: v })) : [],
               sugerencias: logueado ? [...DB.sugerencias].sort((x, y) => y.id - x.id).map(({ dispositivo, ...s }) => {
                 const c = DB.celulares[dispositivo] || {}, regs = (DB.registros || []).filter((r) => r.dispositivo === dispositivo && r.accion !== 'amigo');
@@ -432,6 +444,11 @@
         else if (accion === 'come') sumarComida(pid, a, yo.id);
         else if (accion === 'no_come') DB.comida = DB.comida.filter((c) => !(c.partido_id === pid && c.jugador_id === a));
         return {};
+      }),
+      perfil: (nombre, clave, nac, clubes) => run(() => {
+        const n = String(nombre || '').trim().toLowerCase(), j = DB.jugadores.find((x) => x.nombre.toLowerCase() === n);
+        if (!j) throw new Error('Anotate a un partido para que el grupo vea tu perfil.');
+        DB.perfiles = DB.perfiles || {}; DB.perfiles[j.id] = { nacimiento: nac || null, clubes: (clubes || []).slice(0, 3) };
       }),
       posiciones: (nombre, clave, pos) => run(() => { const j = jugadorPorNombre(nombre); DB.pos = DB.pos || {}; DB.pos[j] = [...new Set(pos)]; }),
       sumarAComida: (nombre) => run(() => { const pid = partidoComida(); sumarComida(pid, jugadorPorNombre(nombre), null); }),
