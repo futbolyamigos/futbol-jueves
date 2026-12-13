@@ -2252,6 +2252,16 @@ grant execute on function dueno_dias_prueba(int) to authenticated;
 
 select arreglar_duenos();
 
+-- ============================================================
+-- Actualización 20: el organizador elige si las cuentas se redondean.
+-- - Redondeadas: cada uno pone un número redondo (a los $100 de arriba).
+-- - Exactas: se divide al peso.
+-- Vale para la cancha y para el tercer tiempo. Se puede correr más de una vez.
+-- ============================================================
+alter table config add column if not exists redondear boolean not null default true;
+
+select arreglar_duenos();
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --

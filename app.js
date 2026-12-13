@@ -10,14 +10,21 @@ const isoD = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const fechaLarga = (f) => { const d = dObj(f); return cap(DIAS[d.getDay()]) + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()]; };
 const fechaCorta = (f) => { const d = dObj(f); return d.getDate() + '/' + (d.getMonth() + 1); };
-const proxJueves = (despuesDe) => {
-  let desde = window.hoyAR();
-  if (despuesDe && despuesDe >= desde) { const x = dObj(despuesDe); x.setDate(x.getDate() + 1); desde = isoD(x); }
-  const d = dObj(desde); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7)); return isoD(d);
+// Próximo partido: el mismo día de la semana que el último (martes, jueves, sábado... el que juegue cada grupo).
+// Si todavía no hubo ninguno, propone hoy y el organizador elige.
+const proxPartido = (ultimo) => {
+  const hoy = window.hoyAR();
+  if (!ultimo) return hoy;
+  let desde = hoy;
+  if (ultimo >= desde) { const x = dObj(ultimo); x.setDate(x.getDate() + 1); desde = isoD(x); }
+  const d = dObj(desde); d.setDate(d.getDate() + ((dObj(ultimo).getDay() - d.getDay() + 7) % 7)); return isoD(d);
 };
 // 21:00 -> "21 hs"; 21:30 -> "21:30 hs"
 const hs = (h) => { const [a, b] = String(h || '21:00').split(':'); return (+a) + (b && b !== '00' ? ':' + b : '') + ' hs'; };
-const cadaUno = (precio, n) => (n ? Math.ceil(precio / n / 100) * 100 : 0);
+// Cuentas redondeadas (a los $100 de arriba) o exactas (al peso), según elija el organizador en Ajustes
+const redondeo = () => !(D && D.config && D.config.redondear === false);
+const dividir = (total, n) => (n && total ? (redondeo() ? Math.ceil(total / n / 100) * 100 : Math.ceil(total / n)) : 0);
+const cadaUno = (precio, n) => dividir(precio, n);
 const urlPublica = () => location.href.split('#')[0];
 const urlSegura = (u) => (/^https:\/\//i.test(u || '') ? u : '');
 const imgSegura = (u) => (/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(u || '') ? u : '');
@@ -384,7 +391,7 @@ const ESTADOS = { se_juega: ['SE JUEGA'], consultando: ['CONSULTANDO', 'A LA CAN
 const abierto = () => D.partido && D.esActual && D.partido.estado === 'abierto';
 const limpio = () => !D.partido || (!D.esActual && !D.reciente);
 // Cómo se divide la cancha: entre el cupo (o entre N a mano si falta alguno), o monto fijo.
-// Siempre redondeado hacia arriba a la centena: 6785 -> 6800.
+// Redondeado hacia arriba a la centena (6785 -> 6800) o exacto al peso (6786), según Ajustes.
 const division = () => {
   const p = D.partido, n = grupos().tit.length;
   const entre = p.dividir_entre || p.cupo;
@@ -524,7 +531,7 @@ function encuestas(admin) {
     <details id="dEnc" class="enc-nueva"><summary>➕ Nueva encuesta</summary>
     <p class="lbl" style="margin-top:10px">Ideas rápidas</p>
     <div class="chips izq">${[['comida', '🍖 Qué comemos'], ['dia', '📅 Qué día'], ['hora', '🕘 A qué hora'], ['sino', '👍 Sí / No']].map(([k, l]) => `<button class="pill btnpill" data-act="encPlantilla" data-k="${k}">${l}</button>`).join('')}</div>
-    <form id="fEnc" style="margin-top:10px"><label>Pregunta<input id="encPreg" name="pregunta" data-keep maxlength="120" placeholder="¿Qué comemos el jueves?" required></label>
+    <form id="fEnc" style="margin-top:10px"><label>Pregunta<input id="encPreg" name="pregunta" data-keep maxlength="120" placeholder="¿Qué comemos después del partido?" required></label>
       ${Array.from({ length: n }, (_, k) => `<label class="enc-op">Opción ${k + 1}<input id="encOp${k}" name="op${k}" data-keep maxlength="60" placeholder="${['Asado', 'Pizza', 'Empanadas', 'Hamburguesas', 'Choripán', 'Sushi', 'Milanesas', 'Otra'][k]}"></label>`).join('')}
       ${n < 8 ? '<button type="button" class="link" data-act="encMasOp">+ Agregar opción</button>' : ''}
       ${!yoN ? '<label>Tu nombre (opcional)<input id="encAutor" name="autor" data-keep maxlength="30" autocomplete="off" list="jlcE"></label>' : ''}
@@ -721,7 +728,7 @@ function googleCal() {
 const plegar = (l) => { const out = []; let x = [...l]; while (x.length > 70) { out.push(x.slice(0, 70).join('')); x = x.slice(70); } out.push(x.join('')); return out.join('\r\n '); };
 function archivoICS() {
   const p = D.partido, t = (s) => String(s).replace(/\\/g, '\\\\').replace(/[,;]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Futbol de los jueves//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Futbol con amigos//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
     'UID:partido-' + p.id + '-' + p.fecha + '@futbol', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''),
     'DTSTART:' + horasUTC(p, 0), 'DTEND:' + horasUTC(p, 1), 'SUMMARY:' + t('⚽ ' + D.config.nombre),
     'LOCATION:' + t(lugarTexto(p)), 'DESCRIPTION:' + t(detalleCal()),
@@ -850,11 +857,11 @@ const MIS_GASTOS = 'futbol-mis-gastos' + SUF;
 const misGastos = () => { try { return JSON.parse(localStorage.getItem(MIS_GASTOS)) || []; } catch (e) { return []; } };
 const guardarMiGasto = (id) => { try { const m = misGastos(); m.push(id); localStorage.setItem(MIS_GASTOS, JSON.stringify(m.slice(-50))); } catch (e) {} };
 
-// Cuentas: total entre los que se quedan, redondeado a la centena, y quién le pasa a quién
+// Cuentas: total entre los que se quedan (redondeado o exacto, según Ajustes) y quién le pasa a quién
 function cuentas() {
   const C = D.comida || [], G = D.gastos || [];
   const total = G.reduce((t, g) => t + (+g.monto || 0), 0), n = C.length;
-  const cada = n && total ? Math.ceil(total / n / 100) * 100 : 0;
+  const cada = dividir(total, n);
   const puso = {}; G.forEach((g) => { puso[g.jugador_id] = (puso[g.jugador_id] || 0) + (+g.monto || 0); });
   const saldo = C.map((c) => ({ id: c.jugador_id, v: (puso[c.jugador_id] || 0) - cada }));
   const acreedores = saldo.filter((x) => x.v > 0).sort((a, b) => b.v - a.v).map((x) => ({ ...x }));
@@ -903,7 +910,7 @@ function tercerTiempo(admin) {
       <div class="resumen"><div><span>Total</span><b>${pesos(k.total)}</b></div><div><span>Entre</span><b>${k.n}</b></div><div><span>Cada uno</span><b class="big">${pesos(k.cada)}</b></div></div>`;
     if (k.pasos.length) {
       h += `<p class="lbl" style="margin-top:12px">Quién le pasa a quién</p><ul class="lista pasos">${k.pasos.map((x) => `<li><span class="nm${yo && (yo.id === x.de || yo.id === x.a) ? ' mio' : ''}">${esc(nombre(x.de))} <span class="flecha">→</span> ${esc(nombre(x.a))}</span><b class="monto">${pesos(x.m)}</b></li>`).join('')}</ul>
-        <p class="hint">Cada uno pone ${pesos(k.cada)} (redondeado). Los que compraron reciben la diferencia.</p>`;
+        <p class="hint">Cada uno pone ${pesos(k.cada)}${redondeo() ? ' (redondeado)' : ''}. Los que compraron reciben la diferencia.</p>`;
     } else if (k.n) {
       h += '<p class="hint">Está todo parejo: nadie le debe a nadie.</p>';
     }
@@ -1028,7 +1035,7 @@ function respuesta() {
       : `<div class="paybox"><p class="pt">Transferí <b>${pesos(d.cu)}</b> al alias</p><p class="pa"><code>${esc(alias)}</code></p>
           <div class="dos"><button class="btn" data-act="copiar" data-txt="${esc(alias)}">Copiar alias</button><button class="btn ghost" data-act="copiar" data-txt="${d.cu}">Copiar monto</button></div>
           <button class="btn full ok-btn" style="margin-top:10px" data-act="avisoPago" data-s="1">✅ Ya transferí</button>
-          <p class="hint">Cancha ${pesos(D.partido.precio)} entre ${d.fijo ? 'todos' : d.entre}, redondeado. El organizador marca cuando le llega.</p></div>`)
+          <p class="hint">Cancha ${pesos(D.partido.precio)} entre ${d.fijo ? 'todos' : d.entre}${d.fijo || !redondeo() ? '' : ', redondeado'}. El organizador marca cuando le llega.</p></div>`)
     : (e === 'suplente' && alias ? `<p class="hint" style="margin:-4px 0 10px">Si entrás, te toca transferir ${pesos(d.cu)} a ${esc(alias)}.</p>` : '');
   return `<section class="card" id="resp"><h2>¿Vas, ${esc(yoN)}?</h2>
     <p class="yo ${e === 'anotado' ? 'ok' : ''}">${e ? textos[e] : 'Todavía no respondiste.'}</p>${transferir}
@@ -1573,13 +1580,13 @@ function campoFoto(id, url) {
 function tPartido() {
   const p = D.partido;
   if (!D.esActual) return `<section class="card"><h2>Abrir el próximo partido</h2><p>${p ? 'El último fue el ' + esc(fechaLarga(p.fecha).toLowerCase()) + '.' : 'Todavía no creaste ninguno.'}</p>
-    <form id="fNuevo"><div class="grid2"><label>Día<input type="date" name="fecha" id="nFecha" data-keep value="${proxJueves(p && p.fecha)}" min="${window.hoyAR()}" required></label>
+    <form id="fNuevo"><div class="grid2"><label>Día<input type="date" name="fecha" id="nFecha" data-keep value="${proxPartido(p && p.fecha)}" min="${window.hoyAR()}" required></label>
     <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
-    <p class="hint">Viene con el jueves que sigue, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
+    <p class="hint">Viene con el mismo día de la semana del último partido, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
     (D.reciente && p.estado === 'cancelado' ? estadoCard() + (p.comida_sigue === true ? tercerTiempo(true) : '') : '') +
     (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${estadoCard()}${resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${equipos(false)}` : '');
   const cancel = p.estado === 'cancelado';
-  return `${estadoCard()}<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿No se juega el jueves? Cambialo acá y avisá por WhatsApp.</p>
+  return `${estadoCard()}<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿Cambió el día o la hora? Cambialo acá y avisá por WhatsApp.</p>
       <form id="fDiaHora"><div class="grid2"><label>Día<input type="date" name="fecha" data-keep id="dFecha" value="${esc(p.fecha)}" required></label>
       <label>Hora<input type="time" name="hora" data-keep id="dHora" value="${esc(p.hora)}" required></label></div>
       <button class="btn full" type="submit">Guardar día y hora</button></form></section>
@@ -1614,11 +1621,14 @@ function tAjustes() {
   const c = D.config;
   const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const ta = { color: colorGrupo(c.tema) };
+  const redo = `<section class="card" id="redondeo"><h2>🧮 Cuentas</h2><p class="hint" style="margin:0 0 12px">Cómo se divide la cancha y el tercer tiempo.</p>
+    <div class="modos mod3" role="group" aria-label="Redondeo">${[[true, 'Redondeadas', 'Ej: $6.800'], [false, 'Exactas', 'Ej: $6.786']].map(([v, n, e]) => `<button type="button" data-act="redondear" data-v="${v}" aria-pressed="${redondeo() === v}">${n}<small>${e}</small></button>`).join('')}</div>
+    <p class="hint" style="margin:10px 0 0">${redondeo() ? 'Cada uno pone un número redondo, a los $100 de arriba. Lo que sobra queda para el que pagó.' : 'Se divide al peso, sin redondear.'}</p></section>`;
   const colores = `<section class="card" id="colores"><h2>🎨 Colores del grupo</h2><p class="hint" style="margin:0 0 12px">Es el color que ve todo el grupo de entrada. Cada uno puede cambiarlo en su celular desde «Perfil» → Apariencia, igual que el modo oscuro o claro.</p>
     <p class="lbl">Color de botones y detalles</p>
     <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === ta.color}"><i style="background:${lin(t.g)}"></i><span>${esc(t.n)}${k === 'verde' ? '<small>original</small>' : ''}</span></button>`).join('')}</div></section>`;
   const manual = `<a class="aviso-sug" href="info/manual.html" target="_blank" rel="noopener">📘 Manual del organizador: cómo usar cada parte de la app <span aria-hidden="true">›</span></a>`;
-  return manual + colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
+  return manual + colores + redo + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
     <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
     <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120"></label>
@@ -1830,6 +1840,13 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'apariencia': S.apAbierta = !S.apAbierta; S.perfAbierto = false; render(); break;
+    case 'redondear': {   // se guarda al tocar, con deshacer
+      const nuevo = b.dataset.v === 'true', antes = redondeo();
+      if (nuevo === antes) break;
+      hacer(async () => { await API.admin.config({ redondear: nuevo }); }, nuevo ? 'Cuentas redondeadas' : 'Cuentas exactas, al peso',
+        async () => { await API.admin.config({ redondear: antes }); });
+      break;
+    }
     case 'modalidad': {   // pone el cupo (sin guardar todavía: se guarda con el botón del formulario)
       const inp = document.getElementById(b.dataset.para);
       if (inp) { inp.value = +b.dataset.n * 2; inp.dataset.dirty = '1'; marcarModalidad(inp); }
