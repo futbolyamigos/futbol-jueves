@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121207">
+<link rel="manifest" href="manifest.webmanifest?v=2026121208">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -303,8 +303,9 @@ td.gan{color:var(--tint);font-weight:600}
 .daviso{margin:0 0 12px;padding:10px 14px;border-radius:14px;background:#fff1dc;color:#7a4300;font-size:14px;font-weight:600}
 .seg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
 .dgs{display:grid;gap:10px}
-.dg{padding:14px;border-radius:18px;background:rgb(255 255 255/.55);box-shadow:inset 0 0 0 1px rgb(0 80 80/.1)}
-.dg.off{opacity:.62}
+.dg{padding:14px;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
+.dg.mio{box-shadow:inset 0 0 0 1.5px rgb(var(--c1)/.55)}
+.dg.off .dg-nom b{color:var(--mut)}
 .dg-top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 .dg-nom{display:grid;min-width:0}
 .dg-nom b{font-size:16px;overflow-wrap:anywhere}
@@ -317,6 +318,9 @@ td.gan{color:var(--tint);font-weight:600}
 .dtag.ok{background:#d6f5ea;color:#0a6b4f}
 .dtag.no{background:#ffe9cc;color:#8a4b00}
 .dtag.tu{background:#dff1f7;color:#0b5566}
+:root[data-theme=dark] .dtag.ok{background:rgb(52 199 89/.18);color:#5fe08a}
+:root[data-theme=dark] .dtag.no{background:rgb(255 159 10/.18);color:#ffb340}
+:root[data-theme=dark] .dtag.tu{background:rgb(var(--c1)/.2);color:rgb(var(--c1))}
 .pos-t{margin:14px 0 8px;font-weight:800;font-size:15px}.pos-t small{font-weight:600;color:var(--mut);font-size:13px}
 .posel{display:flex;flex-wrap:wrap;gap:8px}
 .pchip{border:0;border-radius:999px;padding:9px 13px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer}
@@ -497,8 +501,8 @@ td.gan{color:var(--tint);font-weight:600}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121207"></script>
-<script src="api.js?v=2026121207"></script>
-<script src="app.js?v=2026121207"></script>
+<script src="config.js?v=2026121208"></script>
+<script src="api.js?v=2026121208"></script>
+<script src="app.js?v=2026121208"></script>
 </body>
 </html>

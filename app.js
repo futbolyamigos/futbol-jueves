@@ -1244,11 +1244,11 @@ function tDueno() {
     const uso = [g.jugadores + (g.jugadores === 1 ? ' jugador' : ' jugadores'), g.partidos + (g.partidos === 1 ? ' partido' : ' partidos')];
     if (g.ultimo) uso.push('último ' + fCorta(g.ultimo));
     const conf = S.confirmar === 'dact' + g.id;
-    return `<article class="dg${g.activo || g.en_prueba ? '' : ' off'}">
+    return `<article class="dg${g.mio ? ' mio' : g.activo || g.en_prueba ? '' : ' off'}">
       <div class="dg-top"><div class="dg-nom"><b>${esc(g.nombre)}</b><span>?g=${esc(g.slug)}</span></div>
         ${g.mio ? '<span class="dtag tu">Tu grupo</span>' : g.pagado_en ? `<span class="dtag ok">Pagó ${fCorta(g.pagado_en)}</span>` : g.en_prueba ? `<span class="dtag prueba">En prueba · ${diasQuedan(g.prueba_hasta)} d</span>` : '<span class="dtag no">Sin pagar</span>'}</div>
       ${g.email ? `<a class="dg-mail" href="mailto:${esc(g.email)}">${esc(g.email)}</a>` : ''}
-      <p class="dg-uso">Creado el ${fCorta(g.creado)} · ${uso.join(' · ')}${g.activo ? '' : g.en_prueba ? ` · Prueba hasta el ${fCorta(g.prueba_hasta)}` : g.prueba_hasta && !g.pagado_en ? ` · <b>Prueba vencida el ${fCorta(g.prueba_hasta)}</b>` : ' · <b>Desactivado</b>'}</p>
+      <p class="dg-uso">Creado el ${fCorta(g.creado)} · ${uso.join(' · ')}${g.activo || g.mio ? '' : g.en_prueba ? ` · Prueba hasta el ${fCorta(g.prueba_hasta)}` : g.prueba_hasta && !g.pagado_en ? ` · <b>Prueba vencida el ${fCorta(g.prueba_hasta)}</b>` : ' · <b>Desactivado</b>'}</p>
       <div class="dg-acts">
         ${g.mio ? '' : g.pagado_en ? `<button class="btn sm ghost" data-act="duenoPago" data-id="${g.id}" data-v="0">Quitar pago</button>` : `<button class="btn sm" data-act="duenoPago" data-id="${g.id}" data-v="1">Marcar pagado</button>`}
         ${g.mio || g.pagado_en || g.activo ? '' : `<button class="btn sm ghost" data-act="duenoExtender" data-id="${g.id}">+7 días de prueba</button>`}
