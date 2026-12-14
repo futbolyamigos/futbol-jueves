@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121212">
+<link rel="manifest" href="manifest.webmanifest?v=2026121214">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -528,13 +528,98 @@ td.gan{color:var(--tint);font-weight:600}
 .yo-ins{display:inline-flex;gap:3px;font-style:normal}.pf-club select{flex:1;min-width:0}
 .pf-vacio{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--fill);flex:none}
 .pf-edad{margin:-2px 0 4px!important;font-size:15px!important;font-weight:600!important;color:var(--ink)}
+
+/* Lista ordenada: filas parejas y botones del mismo ancho */
+.lista li.jf{display:grid;grid-template-columns:28px minmax(0,1fr) auto;column-gap:12px;align-items:center}
+.jf .nm{min-width:0;line-height:1.3}
+.jf-der{justify-self:end}
+.lista.adm li{margin:0 0 10px;padding:12px 14px;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
+.lista.adm li::before{display:none}
+.lista.adm li.libre{background:none;box-shadow:none;border:1.5px dashed var(--sep);padding:8px 14px;min-height:0}
+.lista li.adm{grid-template-columns:28px minmax(0,1fr);align-items:start;row-gap:10px}
+.lista li.adm .n{margin-top:-1px}
+.jf-c{min-width:0}
+.jf-c .nm{display:block;font-size:17px;font-weight:600}
+.jf-info{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px}
+.jf-c .cel{margin-top:5px;font-size:12.5px}
+.jf-bar{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin:0}
+.jf-bar .mini{justify-content:center;height:36px;padding:0 6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;text-decoration:none}
+.jf-bar.minis{margin:0}
+.jf-bar.minis .mini{flex-direction:column;height:48px;gap:1px;font-size:12px;padding:4px 2px;border-radius:14px}
+.jf-bar.minis .mi{font-size:16px;line-height:1}
+@media(max-width:345px){.jf-bar.est .mi{display:none}}
+@media(max-width:400px){.jf-bar .mini{font-size:12.5px;padding:0 3px;gap:3px}.jf-bar.minis .mini{font-size:11.5px}}
+.jf-bar.est{grid-template-columns:1.4fr 1fr 1fr}
+.mini.ok{color:#fff;background:var(--gradB);box-shadow:inset 0 1px 0 rgb(255 255 255/.35)}
+.mini.av{background:#fff1d6;color:#8a4b00;box-shadow:none}
+.mini.peligro.on{background:#ff6b5e;color:#fff;box-shadow:none}
+.jf-ed{grid-column:1/-1}
+.jf-ed .pf-edit,.jf-ed .celform,.jf-ed .renform{margin:0}
+.jf-pos .posel{display:grid;grid-template-columns:1fr 1fr;gap:6px}.jf-pos .pchip{padding:8px 6px;font-size:13px;text-align:center}
+.enc-wa{margin-top:10px}
+.enc .jf-bar{margin-top:8px}
+
+/* Recuadro del partido (jugadores): todo de un vistazo */
+.widget.wj{grid-template-columns:minmax(0,1fr);gap:12px;padding:18px}
+.wj .wtit{margin:0;font-size:19px}
+.wlugar{margin:-6px 0 0;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;opacity:.95;position:relative;z-index:1}
+.wlugar img{width:28px;height:28px;border-radius:8px;object-fit:cover}
+.wfila{display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative;z-index:1}
+.wj .wleft{gap:12px}.wj .ring{width:78px;height:78px}.wj .wnum{font-size:40px}.wj .wnum span{font-size:21px}.wj .wtxt{font-size:14.5px}
+.wvoy{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:118px}
+.wvoy-t{margin:0;font-size:22px;font-weight:900;text-align:right}
+.wvoy-n{margin:0;font-size:12.5px;font-weight:600;opacity:.85;text-align:right}
+.wvoy-baja{border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;text-decoration:underline;opacity:.85;text-align:right;padding:2px 0;cursor:pointer}
+.wbtn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border:0;border-radius:999px;font:inherit;font-size:15px;font-weight:700;color:#fff;background:rgb(255 255 255/.18);box-shadow:inset 0 0 0 1px rgb(255 255 255/.35);text-decoration:none;cursor:pointer}
+.wbtn.voy{background:#fff;color:#0b5f57;box-shadow:0 4px 12px rgb(0 0 0/.18)}
+.wbtn.no{background:rgb(0 0 0/.14)}
+.wbtn.chico{min-height:34px;padding:0 14px;font-size:14px}
+.wjest{display:flex;align-items:center;gap:10px;padding-top:12px;border-top:1px solid rgb(255 255 255/.3);position:relative;z-index:1}
+.wjest i{width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgb(255 255 255/.25);flex:none}
+.wjest b{font-size:26px;font-weight:900;letter-spacing:-.01em;line-height:1}
+.wjest span{margin-left:auto;font-size:13px;font-weight:700;opacity:.85}
+.e-consultando .wjest b{font-size:17px}
+.wtt span:first-child{min-width:0}
+.wtt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:16px;background:rgb(0 0 0/.14);font-weight:700;font-size:14.5px;position:relative;z-index:1}
+.wtt.si{background:rgb(255 255 255/.18)}
+.wtt-b{display:flex;gap:6px}
+.wbar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;position:relative;z-index:1}
+.wbar:empty{display:none}
+.e-consultando .wbtn{color:#4a2a00;background:rgb(255 255 255/.4);box-shadow:inset 0 0 0 1px rgb(74 42 0/.2)}
+.e-consultando .wbtn.voy{background:#fff}.e-consultando .wtt{background:rgb(255 255 255/.35)}
+.e-consultando .wjest{border-color:rgb(74 42 0/.22)}.e-consultando .wjest i{background:#e07000}
+/* La cancha, bien visible */
+.wcancha{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:rgb(255 255 255/.14);box-shadow:inset 0 0 0 1px rgb(255 255 255/.22);position:relative;z-index:1}
+.wcancha img{width:56px;height:56px;border-radius:14px;object-fit:cover;flex:none}
+.wc-ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:rgb(255 255 255/.2);flex:none}
+.wc-t{display:flex;flex-direction:column;min-width:0}
+.wc-t small{font-size:12px;font-weight:700;opacity:.8;text-transform:uppercase;letter-spacing:.04em}
+.wc-t b{font-size:20px;font-weight:800;line-height:1.2}
+.wc-t span{font-size:14.5px;font-weight:500;opacity:.92;margin-top:2px}
+.e-consultando .wcancha{background:rgb(255 255 255/.35);box-shadow:inset 0 0 0 1px rgb(74 42 0/.15)}
+.wbar .wbtn.voy{grid-column:span 1}
+/* Lista corta */
+.lmini{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.lmini li{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:12px;background:var(--fill)}
+.lmini li.yo{box-shadow:inset 0 0 0 1.5px rgb(var(--c1)/.7)}
+.lmini .n{width:22px;height:22px;font-size:11.5px}
+.lm-t{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.lm-t small{color:var(--mut);font-size:11.5px;font-weight:600;margin-top:1px}
+.lm-n{display:flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap;overflow:hidden;min-width:0}
+.lm-n .escs{flex:none}
+.lm-sub{margin:12px 0 6px;color:var(--mut);font-size:13px;font-weight:700}
+.lm-mas{margin:8px 0 0;color:var(--mut);font-size:13.5px;text-align:center}
+.lm-btns{margin-top:12px}.lm-btns .btn{white-space:nowrap;padding-left:8px;padding-right:8px}
+.soy{text-align:center;color:var(--mut);font-size:14px;margin:4px 0 14px}.soy .link{font-size:14px}
+.vsin{padding:18px 20px 4px}.vsin p{margin:0;color:var(--mut);font-size:13px;font-weight:600}.vsin h2{margin:2px 0 0}
+small.opc{color:var(--mut);font-weight:500}
 </style>
 </head>
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121212"></script>
-<script src="api.js?v=2026121212"></script>
-<script src="app.js?v=2026121212"></script>
+<script src="config.js?v=2026121214"></script>
+<script src="api.js?v=2026121214"></script>
+<script src="app.js?v=2026121214"></script>
 </body>
 </html>

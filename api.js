@@ -100,6 +100,8 @@
       },
       avisarPago: (nombre, clave, si) => q(sb.rpc('avisar_pago', { p_nombre: nombre, p_clave: clave || null, p_si: si })),
       sumarAComida: (nombre) => q(sb.rpc('sumar_a_comida', { p_nombre: nombre })),
+      // Nombre actual del jugador de esta clave (por si el organizador se lo corrigió)
+      miNombre: (clave, disp) => sb.rpc('mi_nombre', { p_clave: clave || null, p_dispositivo: disp || '' }).then((r) => (r.error ? null : r.data), () => null),
       // El jugador guarda sus posiciones (si la base todavía no tiene la actualización 17, no hace nada)
       posiciones: (nombre, clave, pos, disp) => sb.rpc('mis_posiciones', { p_nombre: nombre, p_clave: clave || null, p_pos: pos, p_dispositivo: disp || '' })
         .then((r) => { if (r.error && !/mis_posiciones/.test(r.error.message || '')) throw new Error(r.error.message); }),
@@ -474,6 +476,7 @@
       }),
       posiciones: (nombre, clave, pos) => run(() => { const j = jugadorPorNombre(nombre); DB.pos = DB.pos || {}; DB.pos[j] = [...new Set(pos)]; }),
       sumarAComida: (nombre) => run(() => { const pid = partidoComida(); sumarComida(pid, jugadorPorNombre(nombre), null); }),
+      miNombre: async (clave) => { const id = Object.keys(DB.claves || {}).find((k) => DB.claves[k] === clave); const j = id && DB.jugadores.find((x) => String(x.id) === String(id)); return j ? { nombre: j.nombre, clave } : null; },
       crearEncuesta: (preg, ops, nombre, disp) => run(() => {
         const q = String(preg || '').trim(); if (q.length < 3) throw new Error('Escribí la pregunta');
         const o = (ops || []).map((x) => String(x).trim().slice(0, 60)).filter(Boolean);
