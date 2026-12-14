@@ -787,7 +787,7 @@ function lista(admin) {
       <button class="btn sm warn" data-act="quitar" data-id="${id}" aria-label="Quitar de la lista">${q ? '¿Seguro?' : 'Quitar'}</button></span>`;
   };
   const cel = admin ? celulares() : null;
-  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${chipPerfil(i.jugador_id)}${amigoDe(i)}${admin ? posAdmin(i.jugador_id) + perfilAdmin(i.jugador_id) : ''} ${i.estado === 'anotado' ? (i.pago ? '<span class="tag">Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
+  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${chipPerfil(i.jugador_id)}${amigoDe(i)}${admin ? posAdmin(i.jugador_id) : ''} ${i.estado === 'anotado' ? (i.pago ? '<span class="tag">Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}${admin ? minisJugador(i.jugador_id, cel) + perfilAdmin(i.jugador_id) : ''}</span>${acciones(i)}</li>`;
   const slots = Array.from({ length: Math.max(p.cupo, tit.length) }, (_, k) => tit[k]
     ? fila(tit[k], k + 1)
     : `<li class="libre"><span class="n">${k + 1}</span><span class="nm">Lugar libre</span></li>`).join('');
@@ -820,7 +820,7 @@ function lista(admin) {
 function perfilAdmin(jid) {
   if (!esAdminVista()) return '';
   const ed = S.editPerf === jid;
-  if (!ed) return `<button class="link sm pf-adm" data-act="editPerf" data-id="${jid}">🛡️ ${perfilDe(jid) ? 'Editar perfil' : 'Cargar perfil'}</button>`;
+  if (!ed) return '';
   const pr = perfilDe(jid) || {}, L = misClubes({ clubes: pr.clubes || [] });
   const sel = (i) => { const x = L[i] || {}; return `<div class="pa-club"><select name="c${i}" class="paSel" aria-label="Equipo ${i + 1}"><option value="">${i ? 'Ninguno' : 'Elegí un equipo'}</option>${GRUPOS_CLUB.map(([g, G]) => `<optgroup label="${g}">${G.map(([k, n]) => `<option value="${k}"${k === x.c ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<option value="otro"${x.c === 'otro' ? ' selected' : ''}>Otro equipo…</option></select>
     <input name="o${i}" class="paOtro" maxlength="40" placeholder="Nombre del equipo" value="${esc(x.o || '')}"${x.c === 'otro' ? '' : ' hidden'} aria-label="Nombre del equipo ${i + 1}"></div>`; };
@@ -830,9 +830,20 @@ function perfilAdmin(jid) {
     <div class="row" style="margin-top:10px"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editPerf" data-id="${jid}">Cancelar</button></div>
     <p class="hint" style="margin:6px 0 0">Lo ven todos en la lista. Si después el jugador lo cambia desde su celular, queda el cambio más nuevo.</p></form>`;
 }
+// Botones chicos para editar cada jugador (organizador)
+function minisJugador(jid, cel) {
+  const r = cel && cel.porJugador[jid];
+  const b = (act, attr, ico, txt, on) => `<button type="button" class="mini${on ? ' on' : ''}" data-act="${act}" ${attr} aria-pressed="${!!on}">${ico} ${txt}</button>`;
+  const nomOn = S.editNom === jid, celOn = S.editCel === 'cel-' + jid;
+  return `<span class="minis">${b('editPos', `data-id="${jid}"`, '⚽', S.editPos === jid ? 'Listo' : 'Posición', S.editPos === jid)}`
+    + b('editPerf', `data-id="${jid}"`, '🛡️', 'Perfil', S.editPerf === jid)
+    + (cel ? b('editNom', `data-k="${nomOn ? '' : jid}"`, '✏️', 'Nombre', nomOn) : '')
+    + (r ? b('editCel', `data-k="${celOn ? '' : 'cel-' + jid}"`, '📱', 'Celular', celOn) : '')
+    + '</span>';
+}
 function posAdmin(jid) {
   const ps = posDe(jid), ed = S.editPos === jid;
-  return `<span class="posrow">${ps.length ? POS.filter(([k]) => ps.includes(k)).map(([, e, n]) => `<span class="ptag">${e} ${n}</span>`).join('') : '<span class="ptag vacio">Sin posición</span>'}<button class="link sm" data-act="editPos" data-id="${jid}">${ed ? 'Listo' : 'Cambiar'}</button></span>${ed ? elegirPos(ps, 'admPos', ` data-id="${jid}"`) : ''}`;
+  return `<span class="posrow">${ps.length ? POS.filter(([k]) => ps.includes(k)).map(([, e, n]) => `<span class="ptag">${e} ${n}</span>`).join('') : '<span class="ptag vacio">Sin posición</span>'}</span>${ed ? elegirPos(ps, 'admPos', ` data-id="${jid}"`) : ''}`;
 }
 function celulares() {
   const R = D.registros || [], porJugador = {}, propiosPorCel = {};
@@ -848,7 +859,7 @@ function lineaCelular(jid, cel) {
   const r = cel.porJugador[jid];
   const ren = S.editNom === jid
     ? `<form class="renform row" data-jid="${jid}"><input name="nombre" id="renInp" data-keep maxlength="30" value="${esc(nombre(jid))}" aria-label="Nombre corregido"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editNom" data-k="">Cancelar</button></form>`
-    : `<button class="link sm" data-act="editNom" data-k="${jid}">Corregir nombre</button>`;
+    : '';
   if (!r) return '<small class="cel">Sin dato del celular</small>' + ren;
   const c = celDe(r.dispositivo), etq = c.etiqueta || '';
   const dueno = c.jugador_id && c.jugador_id !== jid ? nombre(c.jugador_id) : '';
@@ -861,7 +872,7 @@ function lineaCelular(jid, cel) {
         <datalist id="jl2">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
         <div class="row"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editCel" data-k="">Cancelar</button></div>
         <button class="link sm peligro" type="button" data-act="borrarCel" data-disp="${esc(r.dispositivo)}">🗑️ Borrar datos de este celular</button></form>`
-    : `<button class="link sm" data-act="editCel" data-k="${clave}">${etq || c.jugador_id ? 'Editar celular' : 'Ponerle nombre al celular'}</button>`;
+    : '';
   return `<small class="cel">📱 ${etq ? `<b>${esc(etq)}</b> · ` : ''}${esc(r.equipo || 'Celular')} · cel ${esc(codigoCel(r.dispositivo))}${r.accion === 'amigo' ? ' (lo agregó como amigo)' : ''}</small>` +
     (dueno && r.accion !== 'amigo' ? `<small class="cel alerta">Este celular es de ${esc(dueno)}</small>` : '') +
     (otros.length && r.accion !== 'amigo' ? `<small class="cel alerta">Mismo celular que ${otros.map((x) => esc(nombre(x))).join(', ')}</small>` : '') +

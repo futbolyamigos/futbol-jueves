@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121210">
+<link rel="manifest" href="manifest.webmanifest?v=2026121211">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -433,7 +433,10 @@ td.gan{color:var(--tint);font-weight:600}
 .dprueba{display:flex;align-items:flex-end;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)}.dprueba label{flex:1;margin:0}.dprueba input{max-width:110px}
 .redo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 4px}.redo>span{font-size:13px;font-weight:700;color:var(--mut)}
 .redo .modos{flex:0 1 240px}.redo .modos button{padding:7px 0;font-size:14px}
-.pf-adm{display:inline-block;margin:4px 0 0}
+.minis{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.mini{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);color:var(--tint);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
+.mini:active{transform:scale(.97)}
+.mini.on{background:rgb(var(--c1)/.18);box-shadow:inset 0 0 0 1.5px rgb(var(--c1)/.6);color:var(--ink)}
 .pf-edit{margin:10px 0 4px;padding:12px;border-radius:16px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
 .pf-edit-t{margin:0 0 8px;font-weight:800}.pf-edit .lbl{display:block}
 .pf-edit select,.pf-edit input{width:100%;box-sizing:border-box;margin-top:6px}
@@ -522,8 +525,8 @@ td.gan{color:var(--tint);font-weight:600}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121210"></script>
-<script src="api.js?v=2026121210"></script>
-<script src="app.js?v=2026121210"></script>
+<script src="config.js?v=2026121211"></script>
+<script src="api.js?v=2026121211"></script>
+<script src="app.js?v=2026121211"></script>
 </body>
 </html>
