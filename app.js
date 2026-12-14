@@ -1777,11 +1777,83 @@ function tPartido() {
         <label>Jugadores en total<input type="number" name="cupo" data-keep id="eCupo" min="2" max="30" value="${p.cupo}" required></label>
         <label>Precio de la cancha<input type="number" name="precio" data-keep id="ePrecio" min="0" step="500" inputmode="numeric" value="${p.precio}" required></label></div>
         <label>Lugar<input name="lugar" data-keep id="eLugar" value="${esc(p.lugar)}" maxlength="60"></label>
-        <label>Dirección<input name="direccion" data-keep id="eDir" value="${esc(p.direccion)}" maxlength="120"></label>
-        <label>Link de Google Maps (opcional)<input name="maps_url" type="url" data-keep id="eMaps" value="${esc(p.maps_url)}" placeholder="https://maps.app.goo.gl/..."></label>
-        <p class="lbl">Foto del lugar <small class="opc">(opcional)</small></p>${campoFoto('eFoto', p.foto_url)}
+        <label>Dirección<input name="direccion" data-keep id="eDir" value="${esc(p.direccion)}" maxlength="120" autocomplete="off" placeholder="Empezá a escribir y elegí de la lista"></label>
+        <div class="dir-sug" id="eDirSug" role="listbox" aria-label="Direcciones sugeridas"></div>
+        <label>Link de Google Maps (se completa solo)<input name="maps_url" type="url" data-keep id="eMaps" value="${esc(p.maps_url)}" placeholder="Se arma solo con la dirección"></label>
+        <div class="mapa-prev" id="eMapPrev">${mapaPrev(p.maps_url, p.lugar, p.direccion)}</div>
+        <p class="lbl">Foto del lugar (opcional)</p>${campoFoto('eFoto', p.foto_url)}
         <button class="btn full" type="submit">Guardar cambios</button></form></details>
 </section>`;
+}
+
+
+/* ---------- Dirección de la cancha → link de Google Maps automático ----------
+   Mientras el organizador escribe la dirección se sugieren direcciones reales (Photon / OpenStreetMap, sin clave).
+   Al elegir una, el link de Maps se arma con las coordenadas (también sirven para el clima de esa zona).
+   Si no elige ninguna, el link se arma con el lugar y la dirección escritos. Si pega su propio link, se respeta. */
+const MAPS_BUSCA = 'https://www.google.com/maps/search/?api=1&query=';
+const esLinkAuto = (u) => !u || String(u).startsWith(MAPS_BUSCA);
+const linkMaps = (lugar, dir) => { const q = [lugar, dir].map((x) => String(x || '').trim()).filter(Boolean).join(', '); return q ? MAPS_BUSCA + encodeURIComponent(q) : ''; };
+function mapaPrev(url, lugar, dir) {
+  const u = urlSegura(url) || linkMaps(lugar, dir); if (!u) return '';
+  const m = String(u).match(/query=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/i);
+  const q = m ? m[1] + ',' + m[2] : [lugar, dir].filter(Boolean).join(', ');
+  return `${q ? `<iframe title="Mapa de la cancha" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed"></iframe>` : ''}
+    <a class="mini" href="${esc(u)}" target="_blank" rel="noopener">🗺️ Probar en Google Maps</a>`;
+}
+const SUG = { x: '', items: [], t: null, prev: null, pedido: 0 };
+const campo = (x, k) => document.getElementById(x + k);
+function ponerMaps(x, url) {
+  const m = campo(x, 'Maps'); if (!m) return;
+  m.value = url; m.dataset.dirty = '1';
+  clearTimeout(SUG.prev);
+  SUG.prev = setTimeout(() => { const pr = campo(x, 'MapPrev'); if (pr) pr.innerHTML = mapaPrev(m.value, (campo(x, 'Lugar') || {}).value, (campo(x, 'Dir') || {}).value); }, 700);
+}
+function sugerencias(x, items) {
+  const box = campo(x, 'DirSug'); if (!box) return;
+  SUG.x = x; SUG.items = items;
+  box.innerHTML = items.map((it, i) => `<button type="button" class="dsug" data-act="dirSug" data-x="${x}" data-i="${i}" role="option"><b>${esc(it.titulo)}</b>${it.resto ? `<small>${esc(it.resto)}</small>` : ''}</button>`).join('');
+}
+async function buscarDir(x, q) {
+  const n = ++SUG.pedido, [la, lo] = coordsCancha();
+  try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=5&lat=' + la + '&lon=' + lo + '&bbox=-73.6,-55.1,-53.6,-21.8&q=' + encodeURIComponent(q));
+    if (!r.ok || n !== SUG.pedido) return;
+    const j = await r.json(), vistos = new Set();
+    const items = (j.features || []).map((f) => {
+      const P = f.properties || {}, [lon, lat] = (f.geometry && f.geometry.coordinates) || [];
+      const calle = P.street ? P.street + (P.housenumber ? ' ' + P.housenumber : '') : (P.osm_key === 'highway' ? P.name : '');
+      const ciudad = P.city || P.town || P.village || P.district || P.county || '';
+      const nombre = P.name && P.name !== calle && P.osm_key !== 'highway' ? P.name : '';
+      const dir = [calle || (nombre ? '' : P.name), ciudad].filter(Boolean).join(', ');
+      const titulo = nombre || calle || P.name || ciudad, resto = [nombre ? calle : '', ciudad, P.state].filter(Boolean).join(', ');
+      return { titulo, resto, dir: dir || titulo, nombre, lat, lon };
+    }).filter((it) => it.titulo && typeof it.lat === 'number' && !vistos.has(it.titulo + it.resto) && vistos.add(it.titulo + it.resto));
+    if (document.activeElement === campo(x, 'Dir')) sugerencias(x, items);
+  } catch (e) { /* sin sugerencias: el link se arma igual con lo escrito */ }
+}
+document.addEventListener('input', (e) => {
+  const id = e.target.id || '', m = id.match(/^([ce])(Lugar|Dir|Maps)$/); if (!m) return;
+  const [, x, k] = m, mp = campo(x, 'Maps');
+  if (k === 'Maps') { S.mapManual = S.mapManual || {}; S.mapManual[x] = !esLinkAuto(mp.value); clearTimeout(SUG.prev); SUG.prev = setTimeout(() => { const pr = campo(x, 'MapPrev'); if (pr) pr.innerHTML = mapaPrev(mp.value, campo(x, 'Lugar').value, campo(x, 'Dir').value); }, 700); return; }
+  const manual = (S.mapManual && S.mapManual[x]) || (mp && !esLinkAuto(mp.value) && !mp.dataset.dirty);
+  if (mp && !manual) ponerMaps(x, linkMaps(campo(x, 'Lugar').value, campo(x, 'Dir').value));
+  if (k === 'Dir') {
+    clearTimeout(SUG.t); const q = e.target.value.trim();
+    if (q.length < 4) { sugerencias(x, []); return; }
+    SUG.t = setTimeout(() => buscarDir(x, q), 350);
+  }
+});
+document.addEventListener('focusout', (e) => { const m = (e.target.id || '').match(/^([ce])Dir$/); if (m) setTimeout(() => { if (!(document.activeElement && document.activeElement.classList.contains('dsug'))) sugerencias(m[1], []); }, 200); });
+function elegirDir(x, i) {
+  const it = SUG.items[i]; if (!it) return;
+  const d = campo(x, 'Dir'), l = campo(x, 'Lugar');
+  if (d) { d.value = it.dir; d.dataset.dirty = '1'; }
+  if (l && !l.value.trim() && it.nombre) { l.value = it.nombre; l.dataset.dirty = '1'; }
+  S.mapManual = S.mapManual || {}; S.mapManual[x] = false;
+  ponerMaps(x, MAPS_BUSCA + it.lat.toFixed(6) + ',' + it.lon.toFixed(6));
+  sugerencias(x, []);
+  toast('Listo: el link de Google Maps quedó con esa dirección. Tocá Guardar.');
 }
 
 // Modalidad: Fútbol 5, 7 u 11 (el cupo es el doble); si el cupo es otro número, se muestra "Otro"
@@ -1802,9 +1874,11 @@ function tAjustes() {
   return contactoDueno() + manual + colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
     <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
-    <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120"></label>
-    <label>Link de Google Maps (opcional)<input name="maps_url" type="url" data-keep id="cMaps" value="${esc(c.maps_url)}" placeholder="https://maps.app.goo.gl/..."></label>
-    <p class="lbl">Foto del lugar <small class="opc">(opcional)</small></p>${campoFoto('cFoto', c.foto_url)}
+    <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120" autocomplete="off" placeholder="Empezá a escribir y elegí de la lista"></label>
+    <div class="dir-sug" id="cDirSug" role="listbox" aria-label="Direcciones sugeridas"></div>
+        <label>Link de Google Maps (se completa solo)<input name="maps_url" type="url" data-keep id="cMaps" value="${esc(c.maps_url)}" placeholder="Se arma solo con la dirección"></label>
+        <div class="mapa-prev" id="cMapPrev">${mapaPrev(c.maps_url, c.lugar, c.direccion)}</div>
+    <p class="lbl">Foto del lugar (opcional)</p>${campoFoto('cFoto', c.foto_url)}
     ${selModalidad('cCupo', c.cupo)}
     <div class="grid2"><label>Hora<input type="time" name="hora" data-keep id="cHora" value="${esc(c.hora)}" required></label>
     <label>Jugadores en total<input type="number" name="cupo" data-keep id="cCupo" min="2" max="30" value="${c.cupo}" required></label>
@@ -2110,6 +2184,7 @@ document.addEventListener('click', (e) => {
       if (S.confirmar !== 'bajarme') { S.confirmar = 'bajarme'; render(); }
       else { S.confirmar = null; let r; hacer(async () => { r = await responderYo(yo.nombre, 'no_voy'); }, () => textoEstado[r && r.estado] || 'Listo'); }
       break;
+    case 'dirSug': elegirDir(b.dataset.x, +b.dataset.i); break;
     case 'voyNombre': S.formVoy = b.dataset.r || null; render(); if (S.formVoy) setTimeout(() => { const n = document.getElementById('nom'); if (n) { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); n.focus(); } }, 50); break;
     case 'ttNo': try { localStorage.setItem(TTNO, String(D.partido.id)); } catch (e) {} render(); break;
     case 'agendar': S.agendar = !S.agendar; render(); break;
