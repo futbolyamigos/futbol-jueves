@@ -69,10 +69,14 @@
             sb.from('gastos').select('id,jugador_id,monto,detalle,creado').eq('partido_id', partido.id).order('creado').then((r) => r.data || [], () => [])
           ]);
         }
-        // Encuestas (abiertas o cerradas hace menos de 3 días) y sugerencias (estas solo le llegan al organizador)
+        // Encuestas: las abiertas y el historial de las finalizadas (las últimas 30). Las sugerencias solo le llegan al organizador.
         const disp = (window.miDispositivo && window.miDispositivo()) || '';
-        const hace3 = new Date(Date.now() - 3 * 864e5).toISOString();
-        const encuestas = await sb.from('encuestas').select('id,pregunta,opciones,creado_por,cerrada,cerrada_en,creado').or('cerrada.eq.false,cerrada_en.gt.' + hace3).order('creado', { ascending: false }).limit(10).then((r) => r.data || [], () => []);
+        const COLS = 'id,pregunta,opciones,creado_por,cerrada,cerrada_en,creado';
+        const [abiertas, finalizadas] = await Promise.all([
+          sb.from('encuestas').select(COLS).eq('cerrada', false).order('creado', { ascending: false }).limit(10).then((r) => r.data || [], () => []),
+          sb.from('encuestas').select(COLS).eq('cerrada', true).order('cerrada_en', { ascending: false }).limit(30).then((r) => r.data || [], () => [])
+        ]);
+        const encuestas = abiertas.concat(finalizadas);
         const [votos, mis, sugerencias] = await Promise.all([
           encuestas.length ? sb.from('votos').select('encuesta_id,jugador_id,opcion,creado').in('encuesta_id', encuestas.map((e) => e.id)).order('creado').then((r) => r.data || [], () => []) : [],
           sb.rpc('mis_encuestas', { p_dispositivo: disp }).then((r) => r.data || { votos: {}, creadas: [] }, () => ({ votos: {}, creadas: [] })),
@@ -394,8 +398,9 @@
           celulares: logueado ? Object.entries(DB.celulares).map(([dispositivo, c]) => ({ dispositivo, etiqueta: c.etiqueta || '', jugador_id: c.jugador_id || null })) : [],
           totalJugados: DB.partidos.filter((p) => p.estado !== 'cancelado' && window.terminado(p) && p.fecha >= (DB.config.stats_desde || '0000-00-00')).length,
           ...(() => {
-            const disp = (window.miDispositivo && window.miDispositivo()) || '', lim = Date.now() - 3 * 864e5;
-            const E = DB.encuestas.filter((e) => !e.cerrada || new Date(e.cerrada_en).getTime() > lim).sort((x, y) => y.id - x.id).slice(0, 10);
+            const disp = (window.miDispositivo && window.miDispositivo()) || '';
+            const E = DB.encuestas.filter((e) => !e.cerrada).sort((x, y) => y.id - x.id).slice(0, 10)
+              .concat(DB.encuestas.filter((e) => e.cerrada).sort((x, y) => String(y.cerrada_en).localeCompare(String(x.cerrada_en))).slice(0, 30));
             const ids = E.map((e) => e.id), mv = {};
             DB.votos.filter((v) => v.dispositivo === disp).forEach((v) => (mv[v.encuesta_id] = v.opcion));
             return {

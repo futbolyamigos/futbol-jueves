@@ -515,26 +515,38 @@ const PLANTILLAS = {
   hora: ['¿A qué hora jugamos?', ['20 hs', '21 hs', '22 hs']],
   sino: ['', ['Sí', 'No']]
 };
+// Resultado de una encuesta: quién ganó (o empate / sin votos)
+function ganadorEnc(e, vs) {
+  const cuenta = e.opciones.map((_, k) => vs.filter((v) => v.opcion === k).length), max = Math.max(0, ...cuenta), tot = vs.length;
+  if (!max) return 'Sin votos';
+  const G = e.opciones.filter((_, k) => cuenta[k] === max), pct = Math.round((max / tot) * 100);
+  return G.length > 1 ? `Empate: ${G.join(' y ')} (${max} c/u)` : `${G[0]} · ${pct}% (${max} ${max === 1 ? 'voto' : 'votos'})`;
+}
 function encuestas(admin) {
-  const E = D.encuestas || [], V = D.votos || [], mis = D.mis || { votos: {}, creadas: [] }, yoN = getYo().nombre || '';
+  const T = D.encuestas || [], V = D.votos || [], mis = D.mis || { votos: {}, creadas: [] }, yoN = getYo().nombre || '';
+  const E = T.filter((e) => !e.cerrada), H = T.filter((e) => e.cerrada);
   const n = S.encOps || 3;
-  let h = `<section class="card" id="encuestas"><div class="ttop"><h2>📊 Encuestas</h2>${E.length ? `<span class="cuenta"><b>${E.filter((e) => !e.cerrada).length}</b> abiertas</span>` : ''}</div>`;
-  if (!E.length) h += '<p class="hint" style="margin:0 0 12px">Armá una votación: qué comemos, qué día jugamos o lo que se te ocurra. Después mandala al grupo.</p>';
+  const opciones = (e, vs, mio) => {
+    const tot = vs.length, max = Math.max(0, ...e.opciones.map((_, k) => vs.filter((v) => v.opcion === k).length));
+    return `<div class="opcs">${e.opciones.map((o, k) => {
+      const quien = vs.filter((v) => v.opcion === k), c = quien.length, pct = tot ? Math.round((c / tot) * 100) : 0;
+      return `<button class="opc${mio === k ? ' mia' : ''}${e.cerrada && c && c === max ? ' gana' : ''}" data-act="votar" data-e="${e.id}" data-o="${k}" ${e.cerrada ? 'disabled' : ''} aria-pressed="${mio === k}">
+        <span class="bar" style="width:${pct}%"></span><span class="ot">${mio === k ? '✓ ' : ''}${esc(o)}</span><span class="oc">${c ? pct + '% · ' + c : '0'}</span>
+        ${c ? `<small class="ov">${quien.map((v) => esc(nombre(v.jugador_id))).join(', ')}</small>` : ''}</button>`;
+    }).join('')}</div>`;
+  };
+  let h = `<section class="card" id="encuestas"><div class="ttop"><h2>📊 Encuestas</h2>${T.length ? `<span class="cuenta"><b>${E.length}</b> ${E.length === 1 ? 'abierta' : 'abiertas'}</span>` : ''}</div>`;
+  if (!E.length) h += `<p class="hint" style="margin:0 0 12px">${H.length ? 'No hay encuestas abiertas. Las finalizadas quedan en el historial, más abajo.' : 'Armá una votación: qué comemos, qué día jugamos o lo que se te ocurra. Después mandala al grupo.'}</p>`;
   if (E.length && !yoN) h += `<label class="enc-nom">Tu nombre para votar<input id="encNombre" data-keep maxlength="30" autocomplete="off" list="jlcE" placeholder="Tu nombre"></label>`;
   E.forEach((e) => {
     const vs = V.filter((v) => v.encuesta_id === e.id), tot = vs.length, mio = mis.votos[e.id] ?? mis.votos[String(e.id)];
-    const maneja = admin || (mis.creadas || []).includes(e.id), max = Math.max(0, ...e.opciones.map((_, k) => vs.filter((v) => v.opcion === k).length));
-    h += `<div class="enc${e.cerrada ? ' cerrada' : ''}" id="enc-${e.id}"><p class="enc-q">${esc(e.pregunta)}</p>
-      <p class="enc-meta">${e.creado_por ? 'Por ' + esc(nombre(e.creado_por)) + ' · ' : ''}${tot === 1 ? '1 voto' : tot + ' votos'}${e.cerrada ? ' · 🔒 Cerrada' : ''}</p>
-      <div class="opcs">${e.opciones.map((o, k) => {
-        const quien = vs.filter((v) => v.opcion === k), c = quien.length, pct = tot ? Math.round((c / tot) * 100) : 0;
-        return `<button class="opc${mio === k ? ' mia' : ''}${e.cerrada && c && c === max ? ' gana' : ''}" data-act="votar" data-e="${e.id}" data-o="${k}" ${e.cerrada ? 'disabled' : ''} aria-pressed="${mio === k}">
-          <span class="bar" style="width:${pct}%"></span><span class="ot">${mio === k ? '✓ ' : ''}${esc(o)}</span><span class="oc">${c ? pct + '% · ' + c : '0'}</span>
-          ${c ? `<small class="ov">${quien.map((v) => esc(nombre(v.jugador_id))).join(', ')}</small>` : ''}</button>`;
-      }).join('')}</div>
+    const maneja = admin || (mis.creadas || []).includes(e.id);
+    h += `<div class="enc" id="enc-${e.id}"><p class="enc-q">${esc(e.pregunta)}</p>
+      <p class="enc-meta">${e.creado_por ? 'Por ' + esc(nombre(e.creado_por)) + ' · ' : ''}${tot === 1 ? '1 voto' : tot + ' votos'}</p>
+      ${opciones(e, vs, mio)}
       <div class="enc-acts"><a class="btn sm" href="${esc(wa(mensajeEncuesta(e)))}" target="_blank" rel="noopener">📲 Mandar al grupo</a>
-        ${mio !== undefined && !e.cerrada ? `<button class="btn sm ghost" data-act="quitarVoto" data-e="${e.id}">Quitar mi voto</button>` : ''}
-        ${maneja ? `<button class="btn sm ghost" data-act="cerrarEnc" data-e="${e.id}" data-c="${e.cerrada ? 0 : 1}">${e.cerrada ? 'Reabrir' : 'Cerrar'}</button><button class="btn sm warn" data-act="borrarEnc" data-e="${e.id}">Borrar</button>` : ''}</div></div>`;
+        ${mio !== undefined ? `<button class="btn sm ghost" data-act="quitarVoto" data-e="${e.id}">Quitar mi voto</button>` : ''}
+        ${maneja ? `<button class="btn sm ghost" data-act="cerrarEnc" data-e="${e.id}" data-c="1">🏁 Finalizar</button><button class="btn sm warn" data-act="borrarEnc" data-e="${e.id}">Borrar</button>` : ''}</div></div>`;
   });
   h += `<datalist id="jlcE">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
     <details id="dEnc" class="enc-nueva"><summary>➕ Nueva encuesta</summary>
@@ -544,12 +556,27 @@ function encuestas(admin) {
       ${Array.from({ length: n }, (_, k) => `<label class="enc-op">Opción ${k + 1}<input id="encOp${k}" name="op${k}" data-keep maxlength="60" placeholder="${['Asado', 'Pizza', 'Empanadas', 'Hamburguesas', 'Choripán', 'Sushi', 'Milanesas', 'Otra'][k]}"></label>`).join('')}
       ${n < 8 ? '<button type="button" class="link" data-act="encMasOp">+ Agregar opción</button>' : ''}
       ${!yoN ? '<label>Tu nombre (opcional)<input id="encAutor" name="autor" data-keep maxlength="30" autocomplete="off" list="jlcE"></label>' : ''}
-      <button class="btn full" type="submit" style="margin-top:10px">Crear encuesta</button></form></details></section>`;
-  return h;
+      <button class="btn full" type="submit" style="margin-top:10px">Crear encuesta</button></form></details>`;
+  // Historial: las finalizadas, con su resultado
+  if (H.length) {
+    h += `<details id="dEncHist" class="enc-hist"><summary>🗂️ Historial de encuestas <span class="cuenta"><b>${H.length}</b></span></summary><div class="hist-encs">`;
+    H.forEach((e) => {
+      const vs = V.filter((v) => v.encuesta_id === e.id), tot = vs.length, maneja = admin || (mis.creadas || []).includes(e.id), ver = S.encVer === e.id;
+      h += `<div class="enc cerrada" id="enc-${e.id}"><p class="enc-q">${esc(e.pregunta)}</p>
+        <p class="enc-meta">🏁 Finalizada${e.cerrada_en ? ' el ' + esc(fCorta(e.cerrada_en)) : ''} · ${tot === 1 ? '1 voto' : tot + ' votos'}${e.creado_por ? ' · Por ' + esc(nombre(e.creado_por)) : ''}</p>
+        <p class="enc-gana">🏆 ${esc(ganadorEnc(e, vs))}</p>
+        ${ver ? opciones(e, vs, undefined) : ''}
+        <div class="enc-acts"><button class="mini${ver ? ' on' : ''}" data-act="encVer" data-e="${e.id}" aria-pressed="${ver}">📊 ${ver ? 'Ocultar votos' : 'Ver votos'}</button>
+          <a class="mini" href="${esc(wa(mensajeEncuesta(e)))}" target="_blank" rel="noopener">📲 Mandar</a>
+          ${maneja ? `<button class="mini" data-act="cerrarEnc" data-e="${e.id}" data-c="0">↩️ Reabrir</button><button class="mini peligro" data-act="borrarEnc" data-e="${e.id}" data-h="1">🗑️ Borrar</button>` : ''}</div></div>`;
+    });
+    h += '</div></details>';
+  }
+  return h + '</section>';
 }
 function mensajeEncuesta(e) {
   const vs = (D.votos || []).filter((v) => v.encuesta_id === e.id);
-  return `📊 ${e.pregunta}${e.cerrada ? ' (cerrada)' : ''}\n\n${e.opciones.map((o, k) => { const c = vs.filter((v) => v.opcion === k).length; return `${k + 1}. ${o}${c ? ' — ' + c + (c === 1 ? ' voto' : ' votos') : ''}`; }).join('\n')}\n\n${e.cerrada ? 'Mirá el resultado' : 'Votá acá'} 👇\n${urlPublica()}`;
+  return `📊 ${e.pregunta}${e.cerrada ? ' (finalizada)' : ''}\n\n${e.opciones.map((o, k) => { const c = vs.filter((v) => v.opcion === k).length; return `${k + 1}. ${o}${c ? ' — ' + c + (c === 1 ? ' voto' : ' votos') : ''}`; }).join('\n')}\n\n${e.cerrada ? 'Mirá el resultado' : 'Votá acá'} 👇\n${urlPublica()}`;
 }
 
 /* ---------- Sugerencias ---------- */
@@ -2029,8 +2056,9 @@ document.addEventListener('click', (e) => {
       hacer(() => API.votar(e, o, n, miDispositivo()), 'Votaste: ' + ((D.encuestas || []).find((x) => x.id === e) || { opciones: [] }).opciones[o]); break;
     }
     case 'quitarVoto': hacer(() => API.quitarVoto(+b.dataset.e, miDispositivo()), 'Voto quitado'); break;
-    case 'cerrarEnc': { const c = b.dataset.c === '1'; hacer(() => API.cerrarEncuesta(+b.dataset.e, c, miDispositivo()), c ? 'Encuesta cerrada' : 'Encuesta reabierta'); break; }
-    case 'borrarEnc': if (confirm('¿Borrar la encuesta y sus votos?')) hacer(() => API.borrarEncuesta(+b.dataset.e, miDispositivo()), 'Encuesta borrada'); break;
+    case 'cerrarEnc': { const c = b.dataset.c === '1'; hacer(() => API.cerrarEncuesta(+b.dataset.e, c, miDispositivo()), c ? 'Encuesta finalizada: quedó en el historial' : 'Encuesta reabierta'); break; }
+    case 'borrarEnc': if (confirm(b.dataset.h ? '¿Borrar esta encuesta del historial? Se borran también sus votos y no se puede deshacer.' : '¿Borrar la encuesta y sus votos?')) hacer(() => API.borrarEncuesta(+b.dataset.e, miDispositivo()), b.dataset.h ? 'Encuesta borrada del historial' : 'Encuesta borrada'); break;
+    case 'encVer': { const e = +b.dataset.e; S.encVer = S.encVer === e ? null : e; render(); break; }
     case 'encMasOp': S.encOps = Math.min((S.encOps || 3) + 1, 8); render(); { const x = document.getElementById('encOp' + (S.encOps - 1)); if (x) x.focus(); } break;
     case 'encPlantilla': {
       const [preg, ops] = PLANTILLAS[b.dataset.k]; S.encOps = Math.max(ops.length, 2); render();
