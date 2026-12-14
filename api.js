@@ -81,7 +81,7 @@
         // Posiciones de juego: la base solo se las da al organizador
         const posiciones = await sb.from('posiciones').select('jugador_id,pos').then((r) => (r.error ? [] : r.data || []), () => []);
         // Perfiles (edad y equipos): los ve todo el grupo (actualización 18; si no está, vacío)
-        const perfiles = await sb.from('perfiles').select('jugador_id,nacimiento,clubes').then((r) => (r.error ? [] : r.data || []), () => []);
+        const perfiles = await sb.from('perfiles').select('jugador_id,nacimiento,clubes,actualizado').then((r) => (r.error ? [] : r.data || []), () => []);
         return { perfiles, grupo, historial, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias, posiciones };
       },
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
@@ -137,6 +137,11 @@
       diasPrueba: () => sb.rpc('dias_prueba').then((r) => (r.error ? null : r.data), () => null),
       duenoDiasPrueba: (n) => q(sb.rpc('dueno_dias_prueba', { p_dias: n })),
       duenoExtender: (id, dias) => q(sb.rpc('dueno_extender_prueba', { p_id: id, p_dias: dias })),
+      // Mensajes de los organizadores al dueño (actualización 21)
+      contactarDueno: (tipo, texto) => q(sb.rpc('contactar_dueno', { p_tipo: tipo, p_texto: texto })),
+      misMensajesDueno: () => sb.rpc('mis_mensajes_dueno').then((r) => (r.error ? null : r.data || []), () => null),
+      duenoMensajes: () => sb.rpc('dueno_mensajes').then((r) => (r.error ? null : r.data || []), () => null),
+      duenoMensajeLeido: (id, leido) => q(sb.rpc('dueno_mensaje_leido', { p_id: id, p_leido: leido })),
       slugLibre: (slug) => q(sb.rpc('slug_libre', { p_slug: slug })),
       async entrar(email, pass) {
         const { error } = await sb.auth.signInWithPassword({ email, password: pass });
@@ -179,6 +184,7 @@
         division: (p, entre, monto) => q(sb.rpc('ajustar_division', { p_partido: p, p_entre: entre, p_monto: monto })),
         nombreCelular: (disp, etiqueta, jugadorId) => q(sb.rpc('asignar_celular', { p_dispositivo: disp, p_etiqueta: etiqueta || '', p_jugador: jugadorId || null })),
         renombrar: (j, nombre) => q(sb.rpc('renombrar_jugador', { p_jugador: j, p_nombre: nombre })),
+        perfil: (jid, nac, clubes) => q(sb.rpc('admin_perfil', { p_jugador: jid, p_nacimiento: nac || null, p_clubes: clubes || [] })),
         config: (c) => q(sb.from('config').update(c).eq('id', 1))
       }
     };
@@ -188,12 +194,18 @@
   window.crearApiDemo = function () {
     const hace = (d) => new Date(Date.now() - d * 864e5).toISOString();
     const DUENO = [
-      { id: 1, slug: 'demo', nombre: 'Fútbol de los jueves', email: 'demo@ejemplo.com', activo: true, pagado_en: hace(60), creado: hace(60), mio: true, jugadores: 18, partidos: 9, ultimo: hace(1).slice(0, 10) },
+      { id: 1, slug: 'demo', nombre: 'Fútbol del barrio', email: 'demo@ejemplo.com', activo: true, pagado_en: hace(60), creado: hace(60), mio: true, jugadores: 18, partidos: 9, ultimo: hace(1).slice(0, 10) },
       { id: 4, slug: 'los-pibes-del-sur', nombre: 'Los pibes del sur', email: 'martin.sur@gmail.com', activo: false, pagado_en: null, creado: hace(1), prueba_hasta: hace(-6), en_prueba: true, mio: false, jugadores: 3, partidos: 0, ultimo: null },
       { id: 3, slug: 'martes-f5', nombre: 'Martes F5', email: 'lucas.f5@hotmail.com', activo: true, pagado_en: hace(6), creado: hace(7), mio: false, jugadores: 12, partidos: 2, ultimo: hace(3).slice(0, 10) },
       { id: 2, slug: 'veteranos', nombre: 'Veteranos del barrio', email: 'carlos.vet@gmail.com', activo: false, pagado_en: null, creado: hace(25), prueba_hasta: hace(18), en_prueba: false, mio: false, jugadores: 1, partidos: 0, ultimo: null }
     ];
     const DIAS_PRUEBA_DEMO = { n: 7 };
+    // Mensajes de ejemplo que los organizadores le mandan al dueño
+    const MSJ = [
+      { id: 3, tipo: 'sugerencia', texto: 'Estaría bueno poder cargar quién hizo los goles en cada partido.', creado: hace(0), leido: false, email: 'martin.sur@gmail.com', grupo: 'Los pibes del sur', slug: 'los-pibes-del-sur' },
+      { id: 2, tipo: 'problema', texto: 'A un jugador no le aparece el botón para anotarse desde el iPhone.', creado: hace(1), leido: false, email: 'lucas.f5@hotmail.com', grupo: 'Martes F5', slug: 'martes-f5' },
+      { id: 1, tipo: 'otro', texto: '¡Gracias! Al grupo le encantó lo de los equipos parejos.', creado: hace(4), leido: true, email: 'carlos.vet@gmail.com', grupo: 'Veteranos del barrio', slug: 'veteranos' }
+    ];
     const KEY = 'futbol-demo-v5';
     const NOMBRES = ['Nacho', 'Juan', 'Pedro', 'Lucas', 'Martín', 'Diego', 'Seba', 'Fede', 'Rodri', 'Tincho', 'Gonza', 'Pablo', 'Leo', 'Mati', 'Facu', 'Santi', 'Agus', 'Nico', 'Tomi'];
     const pad = (n) => String(n).padStart(2, '0');
@@ -290,10 +302,10 @@
     const sumarComida = (pid, j, inv) => { if (!DB.comida.some((c) => c.partido_id === pid && c.jugador_id === j)) DB.comida.push({ partido_id: pid, jugador_id: j, invitado_por: inv || null, creado: sello() }); };
 
     function semilla() {
-      DB = { seq: 0, t: 0, claves: {}, config: { id: 1, nombre: 'Fútbol de los jueves', lugar: 'Cancha El Potrero', direccion: 'Dirección de ejemplo, Córdoba', maps_url: '', foto_url: '', hora: '21:00', cupo: 14, precio: 95000, alias_pago: 'nachomema.mp' }, jugadores: [], partidos: [], ins: [], bajas: [], comida: [] };
+      DB = { seq: 0, t: 0, claves: {}, config: { id: 1, nombre: 'Fútbol del barrio', lugar: 'Cancha El Potrero', direccion: 'Dirección de ejemplo, Córdoba', maps_url: '', foto_url: '', hora: '20:00', cupo: 14, precio: 95000, alias_pago: 'nachomema.mp' }, jugadores: [], partidos: [], ins: [], bajas: [], comida: [] };
       NOMBRES.forEach((n) => DB.jugadores.push({ id: ++DB.seq, nombre: n }));
       const hoy = new Date(window.hoyAR() + 'T12:00:00');
-      const prox = new Date(hoy); prox.setDate(prox.getDate() + ((4 - prox.getDay() + 7) % 7));
+      const prox = new Date(hoy); prox.setDate(prox.getDate() + 1 + ((2 - prox.getDay() - 1 + 14) % 7));   // la demo juega los martes
       const c = DB.config;
       for (let w = 6; w >= 0; w--) {
         const d = new Date(prox); d.setDate(d.getDate() - 7 * w);
@@ -390,7 +402,7 @@
               encuestas: E.map(({ dispositivo, ...e }) => e),
               votos: DB.votos.filter((v) => ids.includes(v.encuesta_id)).map(({ dispositivo, ...v }) => v),
               mis: { votos: mv, creadas: DB.encuestas.filter((e) => e.dispositivo === disp).map((e) => e.id) },
-              perfiles: Object.entries(DB.perfiles || {}).map(([k, v]) => ({ jugador_id: +k, nacimiento: v.nacimiento || null, clubes: v.clubes || [] })),
+              perfiles: Object.entries(DB.perfiles || {}).map(([k, v]) => ({ jugador_id: +k, nacimiento: v.nacimiento || null, clubes: v.clubes || [], actualizado: v.actualizado || '2026-01-01T00:00:00Z' })),
               posiciones: logueado ? Object.entries(DB.pos || {}).map(([k, v]) => ({ jugador_id: +k, pos: v })) : [],
               sugerencias: logueado ? [...DB.sugerencias].sort((x, y) => y.id - x.id).map(({ dispositivo, ...s }) => {
                 const c = DB.celulares[dispositivo] || {}, regs = (DB.registros || []).filter((r) => r.dispositivo === dispositivo && r.accion !== 'amigo');
@@ -453,7 +465,7 @@
       perfil: (nombre, clave, nac, clubes) => run(() => {
         const n = String(nombre || '').trim().toLowerCase(), j = DB.jugadores.find((x) => x.nombre.toLowerCase() === n);
         if (!j) throw new Error('Anotate a un partido para que el grupo vea tu perfil.');
-        DB.perfiles = DB.perfiles || {}; DB.perfiles[j.id] = { nacimiento: nac || null, clubes: (clubes || []).slice(0, 3) };
+        DB.perfiles = DB.perfiles || {}; DB.perfiles[j.id] = { nacimiento: nac || null, clubes: (clubes || []).slice(0, 3), actualizado: new Date().toISOString() };
       }),
       posiciones: (nombre, clave, pos) => run(() => { const j = jugadorPorNombre(nombre); DB.pos = DB.pos || {}; DB.pos[j] = [...new Set(pos)]; }),
       sumarAComida: (nombre) => run(() => { const pid = partidoComida(); sumarComida(pid, jugadorPorNombre(nombre), null); }),
@@ -528,6 +540,10 @@
       diasPrueba: () => ok(DIAS_PRUEBA_DEMO.n),
       duenoDiasPrueba: (n) => { DIAS_PRUEBA_DEMO.n = n; return ok(); },
       duenoExtender: (id, dias) => { const g = DUENO.find((x) => x.id === id); if (g) { const base = Math.max(Date.now(), g.prueba_hasta ? new Date(g.prueba_hasta).getTime() : 0); g.prueba_hasta = new Date(base + dias * 864e5).toISOString(); g.en_prueba = !g.activo; } return ok(); },
+      contactarDueno: (tipo, texto) => { if (String(texto || '').trim().length < 3) return Promise.reject(new Error('Escribí tu mensaje')); MSJ.unshift({ id: Date.now(), tipo, texto: String(texto).trim(), creado: new Date().toISOString(), leido: false, email: 'demo@ejemplo.com', grupo: 'Fútbol del barrio', slug: 'demo', mio: true }); return ok(); },
+      misMensajesDueno: () => ok(MSJ.filter((m) => m.mio).map((m) => ({ ...m }))),
+      duenoMensajes: () => ok(MSJ.map((m) => ({ ...m }))),
+      duenoMensajeLeido: (id, leido) => { const m = MSJ.find((x) => x.id === id); if (m) m.leido = leido !== false; return ok(); },
       duenoGrupo: (id, activo, pagado) => {
         const g = DUENO.find((x) => x.id === id); if (!g) return Promise.reject(new Error('No encontré ese grupo'));
         if (activo !== null) g.activo = activo;
@@ -622,6 +638,10 @@
           return 'unido';
         }),
         division: (pid, entre, monto) => adm(() => { const p = part(pid); p.dividir_entre = entre || null; p.monto_cada = monto == null ? null : monto; }),
+        perfil: (jid, nac, clubes) => adm(() => {
+          if (!DB.jugadores.find((j) => j.id === jid)) throw new Error('No encontré ese jugador');
+          DB.perfiles = DB.perfiles || {}; DB.perfiles[jid] = { nacimiento: nac || null, clubes: (clubes || []).slice(0, 3), actualizado: new Date().toISOString() };
+        }),
         config: (c) => adm(() => { Object.assign(DB.config, c); })
       }
     };

@@ -2262,6 +2262,109 @@ alter table config add column if not exists redondear boolean not null default t
 
 select arreglar_duenos();
 
+-- ============================================================
+-- Actualización 21: los organizadores le escriben al dueño de la app.
+-- - Cada organizador (el que creó un grupo) manda un problema, una sugerencia u otra consulta.
+-- - El dueño los ve en su panel, los marca como leídos y contesta por mail.
+-- - Cada organizador ve solo los suyos; nadie más los puede leer.
+-- - Además: el tercer tiempo tiene su propio "redondeado / exacto", aparte del de la cancha.
+-- Se puede correr más de una vez.
+-- ============================================================
+
+alter table config add column if not exists redondear_tercer boolean not null default true;
+
+create table if not exists mensajes_dueno (
+  id       bigint generated always as identity primary key,
+  grupo_id bigint references grupos(id) on delete set null,
+  autor    uuid not null,
+  email    text,
+  tipo     text not null check (tipo in ('problema', 'sugerencia', 'otro')),
+  texto    text not null check (char_length(texto) between 3 and 2000),
+  creado   timestamptz not null default now(),
+  leido    boolean not null default false
+);
+create index if not exists mensajes_dueno_autor on mensajes_dueno (autor, creado desc);
+alter table mensajes_dueno enable row level security;
+revoke all on mensajes_dueno from anon, authenticated;
+drop policy if exists "app maneja mensajes" on mensajes_dueno;
+create policy "app maneja mensajes" on mensajes_dueno for all to app_owner using (true) with check (true);
+
+-- El organizador manda un mensaje (hasta 10 por día, para evitar abusos)
+create or replace function contactar_dueno(p_tipo text, p_texto text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_yo uuid := public.yo(); g grupos; t text := trim(coalesce(p_texto, ''));
+begin
+  if v_yo is null then raise exception 'Entrá con tu cuenta para escribir'; end if;
+  select * into g from grupos where owner = v_yo order by id limit 1;
+  if not found then raise exception 'Solo los organizadores pueden escribir desde acá'; end if;
+  if p_tipo not in ('problema', 'sugerencia', 'otro') then raise exception 'Elegí si es un problema, una sugerencia u otra cosa'; end if;
+  if char_length(t) < 3 then raise exception 'Escribí tu mensaje'; end if;
+  if (select count(*) from mensajes_dueno where autor = v_yo and creado > now() - interval '1 day') >= 10 then
+    raise exception 'Ya mandaste varios mensajes hoy. Probá de nuevo mañana.';
+  end if;
+  insert into mensajes_dueno (grupo_id, autor, email, tipo, texto)
+  values (g.id, v_yo, coalesce(g.email, nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'email'), p_tipo, left(t, 2000));
+end $$;
+
+-- El organizador ve los que mandó (y si ya los leíste)
+create or replace function mis_mensajes_dueno() returns json
+language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object('id', id, 'tipo', tipo, 'texto', texto, 'creado', creado, 'leido', leido) order by creado desc), '[]')
+    from (select * from mensajes_dueno where autor = public.yo() order by creado desc limit 20) m
+$$;
+
+-- El dueño ve todos
+create or replace function dueno_mensajes() returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not es_dueno() then raise exception 'Solo el dueño de la app puede ver esto'; end if;
+  return (select coalesce(json_agg(json_build_object('id', m.id, 'tipo', m.tipo, 'texto', m.texto, 'creado', m.creado, 'leido', m.leido,
+                   'email', m.email, 'grupo', g.nombre, 'slug', g.slug) order by m.creado desc), '[]')
+            from (select * from mensajes_dueno order by creado desc limit 200) m left join grupos g on g.id = m.grupo_id);
+end $$;
+
+-- El dueño marca un mensaje como leído (o no leído)
+create or replace function dueno_mensaje_leido(p_id bigint, p_leido boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not es_dueno() then raise exception 'Solo el dueño de la app puede hacer esto'; end if;
+  update mensajes_dueno set leido = coalesce(p_leido, true) where id = p_id;
+end $$;
+
+revoke execute on function contactar_dueno(text, text) from public, anon;
+revoke execute on function mis_mensajes_dueno() from public, anon;
+revoke execute on function dueno_mensajes() from public, anon;
+revoke execute on function dueno_mensaje_leido(bigint, boolean) from public, anon;
+grant execute on function contactar_dueno(text, text) to authenticated;
+grant execute on function mis_mensajes_dueno() to authenticated;
+grant execute on function dueno_mensajes() to authenticated;
+grant execute on function dueno_mensaje_leido(bigint, boolean) to authenticated;
+
+select arreglar_duenos();
+
+-- ============================================================
+-- Actualización 22: el organizador carga o cambia el perfil de cualquier jugador
+-- de su grupo (equipos de los que es hincha y fecha de nacimiento).
+-- Si el jugador y el organizador lo cambian, queda el cambio más reciente.
+-- Se puede correr más de una vez.
+-- ============================================================
+
+create or replace function admin_perfil(p_jugador bigint, p_nacimiento date, p_clubes jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not es_admin() then raise exception 'Solo el organizador puede hacer esto'; end if;
+  if not exists (select 1 from jugadores where id = p_jugador) then raise exception 'No encontré ese jugador'; end if;
+  if p_nacimiento is not null and (p_nacimiento < date '1920-01-01' or p_nacimiento > (now() at time zone 'America/Argentina/Cordoba')::date) then
+    raise exception 'Fecha de nacimiento inválida';
+  end if;
+  insert into perfiles (jugador_id, nacimiento, clubes) values (p_jugador, p_nacimiento, limpiar_clubes(p_clubes))
+  on conflict (jugador_id) do update set nacimiento = excluded.nacimiento, clubes = excluded.clubes, actualizado = now();
+end $$;
+revoke execute on function admin_perfil(bigint, date, jsonb) from public, anon;
+grant execute on function admin_perfil(bigint, date, jsonb) to authenticated;
+
+select arreglar_duenos();
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --

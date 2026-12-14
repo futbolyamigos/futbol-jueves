@@ -22,9 +22,12 @@ const proxPartido = (ultimo) => {
 // 21:00 -> "21 hs"; 21:30 -> "21:30 hs"
 const hs = (h) => { const [a, b] = String(h || '21:00').split(':'); return (+a) + (b && b !== '00' ? ':' + b : '') + ' hs'; };
 // Cuentas redondeadas (a los $100 de arriba) o exactas (al peso), según elija el organizador en Ajustes
-const redondeo = () => !(D && D.config && D.config.redondear === false);
-const dividir = (total, n) => (n && total ? (redondeo() ? Math.ceil(total / n / 100) * 100 : Math.ceil(total / n)) : 0);
-const cadaUno = (precio, n) => dividir(precio, n);
+// Cada cuenta tiene su propio ajuste: la cancha (config.redondear) y el tercer tiempo (config.redondear_tercer)
+const redondeo = (cual) => !(D && D.config && D.config[cual === 'tercer' ? 'redondear_tercer' : 'redondear'] === false);
+const dividir = (total, n, cual) => (n && total ? (redondeo(cual) ? Math.ceil(total / n / 100) * 100 : Math.ceil(total / n)) : 0);
+const cadaUno = (precio, n) => dividir(precio, n, 'cancha');
+// Selector "Redondeado / Exacto" al lado de cada cuenta (solo lo ve el organizador)
+const selRedondeo = (cual) => `<div class="redo"><span>Cuentas</span><div class="modos" role="group" aria-label="Redondeo de ${cual === 'tercer' ? 'el tercer tiempo' : 'la cancha'}">${[[true, 'Redondeado'], [false, 'Exacto']].map(([v, n]) => `<button type="button" data-act="redondear" data-c="${cual}" data-v="${v}" aria-pressed="${redondeo(cual) === v}">${n}</button>`).join('')}</div></div>`;
 const urlPublica = () => location.href.split('#')[0];
 const urlSegura = (u) => (/^https:\/\//i.test(u || '') ? u : '');
 const imgSegura = (u) => (/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(u || '') ? u : '');
@@ -175,7 +178,7 @@ function sincPerfil(ya) {
       await API.perfil(yo.nombre, yo.clave || claveDe(yo.nombre), pf.nac || null, misClubes(pf), miDispositivo());
       S.perfErr = null;
       const jid = miJugadorId();
-      if (jid && D) { D.perfiles = (D.perfiles || []).filter((x) => x.jugador_id !== jid).concat({ jugador_id: jid, nacimiento: pf.nac || null, clubes: misClubes(pf) }); }
+      if (jid && D) { D.perfiles = (D.perfiles || []).filter((x) => x.jugador_id !== jid).concat({ jugador_id: jid, nacimiento: pf.nac || null, clubes: misClubes(pf), actualizado: new Date().toISOString() }); }
     } catch (e) { S.perfErr = e.message || 'No se pudo guardar el perfil'; }
     render();
   };
@@ -185,8 +188,14 @@ function sincPerfil(ya) {
 // Al abrir: si este celular no tiene perfil pero la base sí (celular nuevo), lo trae; si difieren, sube el del celular
 function arrancarPerfil() {
   const jid = miJugadorId(), pr = jid && perfilDe(jid), pf = getPerfil(), L = misClubes(pf);
-  if (pr && !pf.nac && !L.length) { setPerfil({ nac: pr.nacimiento || '', clubes: misClubes({ clubes: pr.clubes || [] }) }); render(); return; }
-  if (jid && (pf.nac || L.length) && (!pr || (pr.nacimiento || '') !== (pf.nac || '') || JSON.stringify(misClubes({ clubes: pr.clubes || [] })) !== JSON.stringify(L))) sincPerfil(true);
+  if (!jid) return;
+  const remotoL = pr ? misClubes({ clubes: pr.clubes || [] }) : [], tRem = pr && pr.actualizado ? Date.parse(pr.actualizado) : 0;
+  const distinto = !pr || (pr.nacimiento || '') !== (pf.nac || '') || JSON.stringify(remotoL) !== JSON.stringify(L);
+  if (!distinto) return;
+  // El de la base es más nuevo (o el celular no tiene nada): lo trae, por ejemplo si el organizador lo cambió
+  if (pr && (tRem > (pf.t || 0) || (!pf.nac && !L.length))) { setPerfil({ nac: pr.nacimiento || '', clubes: remotoL, t: tRem || Date.now() }); render(); return; }
+  // El del celular es más nuevo: lo sube
+  if (pf.nac || L.length) sincPerfil(true);
 }
 // ---------- Cumpleaños ----------
 const esBisiesto = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
@@ -778,7 +787,7 @@ function lista(admin) {
       <button class="btn sm warn" data-act="quitar" data-id="${id}" aria-label="Quitar de la lista">${q ? '¿Seguro?' : 'Quitar'}</button></span>`;
   };
   const cel = admin ? celulares() : null;
-  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${chipPerfil(i.jugador_id)}${amigoDe(i)}${admin ? posAdmin(i.jugador_id) : ''} ${i.estado === 'anotado' ? (i.pago ? '<span class="tag">Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
+  const fila = (i, k) => `<li><span class="n">${k}</span><span class="nm">${esc(nombre(i.jugador_id))}${chipPerfil(i.jugador_id)}${amigoDe(i)}${admin ? posAdmin(i.jugador_id) + perfilAdmin(i.jugador_id) : ''} ${i.estado === 'anotado' ? (i.pago ? '<span class="tag">Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : ''}${cel ? lineaCelular(i.jugador_id, cel) : ''}</span>${acciones(i)}</li>`;
   const slots = Array.from({ length: Math.max(p.cupo, tit.length) }, (_, k) => tit[k]
     ? fila(tit[k], k + 1)
     : `<li class="libre"><span class="n">${k + 1}</span><span class="nm">Lugar libre</span></li>`).join('');
@@ -807,6 +816,20 @@ function lista(admin) {
 
 // Para cada jugador: el último celular que lo anotó, y si ese celular anotó a otros por su cuenta
 // Posiciones del jugador para el organizador, con opción de cambiarlas
+// El organizador carga o cambia el perfil de un jugador (equipos y fecha de nacimiento)
+function perfilAdmin(jid) {
+  if (!esAdminVista()) return '';
+  const ed = S.editPerf === jid;
+  if (!ed) return `<button class="link sm pf-adm" data-act="editPerf" data-id="${jid}">🛡️ ${perfilDe(jid) ? 'Editar perfil' : 'Cargar perfil'}</button>`;
+  const pr = perfilDe(jid) || {}, L = misClubes({ clubes: pr.clubes || [] });
+  const sel = (i) => { const x = L[i] || {}; return `<div class="pa-club"><select name="c${i}" class="paSel" aria-label="Equipo ${i + 1}"><option value="">${i ? 'Ninguno' : 'Elegí un equipo'}</option>${GRUPOS_CLUB.map(([g, G]) => `<optgroup label="${g}">${G.map(([k, n]) => `<option value="${k}"${k === x.c ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<option value="otro"${x.c === 'otro' ? ' selected' : ''}>Otro equipo…</option></select>
+    <input name="o${i}" class="paOtro" maxlength="40" placeholder="Nombre del equipo" value="${esc(x.o || '')}"${x.c === 'otro' ? '' : ' hidden'} aria-label="Nombre del equipo ${i + 1}"></div>`; };
+  return `<form class="pf-edit" id="fPerfAdm" data-id="${jid}"><p class="pf-edit-t">Perfil de ${esc(nombre(jid))}</p>
+    <span class="lbl">Hincha de (hasta 3)</span>${sel(0)}${sel(1)}${sel(2)}
+    <label class="lbl" style="margin-top:8px">Fecha de nacimiento<input type="date" name="nac" value="${esc(pr.nacimiento || '')}" max="${window.hoyAR()}"></label>
+    <div class="row" style="margin-top:10px"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editPerf" data-id="${jid}">Cancelar</button></div>
+    <p class="hint" style="margin:6px 0 0">Lo ven todos en la lista. Si después el jugador lo cambia desde su celular, queda el cambio más nuevo.</p></form>`;
+}
 function posAdmin(jid) {
   const ps = posDe(jid), ed = S.editPos === jid;
   return `<span class="posrow">${ps.length ? POS.filter(([k]) => ps.includes(k)).map(([, e, n]) => `<span class="ptag">${e} ${n}</span>`).join('') : '<span class="ptag vacio">Sin posición</span>'}<button class="link sm" data-act="editPos" data-id="${jid}">${ed ? 'Listo' : 'Cambiar'}</button></span>${ed ? elegirPos(ps, 'admPos', ` data-id="${jid}"`) : ''}`;
@@ -861,7 +884,7 @@ const guardarMiGasto = (id) => { try { const m = misGastos(); m.push(id); localS
 function cuentas() {
   const C = D.comida || [], G = D.gastos || [];
   const total = G.reduce((t, g) => t + (+g.monto || 0), 0), n = C.length;
-  const cada = dividir(total, n);
+  const cada = dividir(total, n, 'tercer');
   const puso = {}; G.forEach((g) => { puso[g.jugador_id] = (puso[g.jugador_id] || 0) + (+g.monto || 0); });
   const saldo = C.map((c) => ({ id: c.jugador_id, v: (puso[c.jugador_id] || 0) - cada }));
   const acreedores = saldo.filter((x) => x.v > 0).sort((a, b) => b.v - a.v).map((x) => ({ ...x }));
@@ -907,10 +930,10 @@ function tercerTiempo(admin) {
   h += `<h3 class="sub" style="margin-top:22px">Cuentas 🧾</h3>`;
   if (G.length) {
     h += `<ul class="lista gastos">${G.map((g) => `<li><span class="nm"><b>${esc(nombre(g.jugador_id))}</b> puso <b>${pesos(g.monto)}</b>${g.detalle ? ` <small class="amigo">· ${esc(g.detalle)}</small>` : ''}</span>${ab && (admin || mios.includes(g.id)) ? `<span class="acts"><button class="btn sm warn" data-act="borrarGasto" data-id="${g.id}">Borrar</button></span>` : ''}</li>`).join('')}</ul>
-      <div class="resumen"><div><span>Total</span><b>${pesos(k.total)}</b></div><div><span>Entre</span><b>${k.n}</b></div><div><span>Cada uno</span><b class="big">${pesos(k.cada)}</b></div></div>`;
+      <div class="resumen"><div><span>Total</span><b>${pesos(k.total)}</b></div><div><span>Entre</span><b>${k.n}</b></div><div><span>Cada uno</span><b class="big">${pesos(k.cada)}</b></div></div>${admin ? selRedondeo('tercer') : ''}`;
     if (k.pasos.length) {
       h += `<p class="lbl" style="margin-top:12px">Quién le pasa a quién</p><ul class="lista pasos">${k.pasos.map((x) => `<li><span class="nm${yo && (yo.id === x.de || yo.id === x.a) ? ' mio' : ''}">${esc(nombre(x.de))} <span class="flecha">→</span> ${esc(nombre(x.a))}</span><b class="monto">${pesos(x.m)}</b></li>`).join('')}</ul>
-        <p class="hint">Cada uno pone ${pesos(k.cada)}${redondeo() ? ' (redondeado)' : ''}. Los que compraron reciben la diferencia.</p>`;
+        <p class="hint">Cada uno pone ${pesos(k.cada)}${redondeo('tercer') ? ' (redondeado)' : ''}. Los que compraron reciben la diferencia.</p>`;
     } else if (k.n) {
       h += '<p class="hint">Está todo parejo: nadie le debe a nadie.</p>';
     }
@@ -935,6 +958,7 @@ function pagar(admin) {
   else if (!d.auto) { const f = p.cupo - d.entre; detalle = f > 0 ? `Se divide entre ${d.entre}: ${f === 1 ? 'falta 1' : 'faltan ' + f}.` : `Se divide entre ${d.entre}.`; }
   return `<section class="card" id="pagar"><h2>La cancha</h2>
     <div class="cobro"><span>${pesos(p.precio)}${d.fijo ? '' : ` entre ${d.entre}`}</span><span class="big">${pesos(d.cu)} c/u</span></div>
+    ${admin && !d.fijo ? selRedondeo('cancha') : ''}
     ${detalle ? `<p class="hint">${detalle}</p>` : ''}
     ${c.alias_pago ? `<div class="alias"><span>Alias</span><code>${esc(c.alias_pago)}</code><button class="btn sm ghost" data-act="copiar" data-txt="${esc(c.alias_pago)}">Copiar alias</button></div>` : ''}
     ${admin ? `<form id="fPrecio" class="row precio-row"><label class="sr-only" for="pPrecio">Precio de la cancha</label><span class="lbl-in">Precio de la cancha $</span><input type="number" name="precio" id="pPrecio" data-keep min="0" step="500" inputmode="numeric" value="${p.precio}" required><button class="btn" type="submit">Cambiar</button></form>` : ''}
@@ -1035,7 +1059,7 @@ function respuesta() {
       : `<div class="paybox"><p class="pt">Transferí <b>${pesos(d.cu)}</b> al alias</p><p class="pa"><code>${esc(alias)}</code></p>
           <div class="dos"><button class="btn" data-act="copiar" data-txt="${esc(alias)}">Copiar alias</button><button class="btn ghost" data-act="copiar" data-txt="${d.cu}">Copiar monto</button></div>
           <button class="btn full ok-btn" style="margin-top:10px" data-act="avisoPago" data-s="1">✅ Ya transferí</button>
-          <p class="hint">Cancha ${pesos(D.partido.precio)} entre ${d.fijo ? 'todos' : d.entre}${d.fijo || !redondeo() ? '' : ', redondeado'}. El organizador marca cuando le llega.</p></div>`)
+          <p class="hint">Cancha ${pesos(D.partido.precio)} entre ${d.fijo ? 'todos' : d.entre}${d.fijo || !redondeo('cancha') ? '' : ', redondeado'}. El organizador marca cuando le llega.</p></div>`)
     : (e === 'suplente' && alias ? `<p class="hint" style="margin:-4px 0 10px">Si entrás, te toca transferir ${pesos(d.cu)} a ${esc(alias)}.</p>` : '');
   return `<section class="card" id="resp"><h2>¿Vas, ${esc(yoN)}?</h2>
     <p class="yo ${e === 'anotado' ? 'ok' : ''}">${e ? textos[e] : 'Todavía no respondiste.'}</p>${transferir}
@@ -1213,11 +1237,11 @@ function vAdmin() {
   const ic = ICONOS;
   ic.dueno = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 18h16l1-10-5 3.5L12 5l-4 6.5L3 8z"/><path d="M4 21h16"/></svg>';
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
-  if (S.sesion.dueno) tabs.push(['dueno', 'Dueño']);
+  if (S.sesion.dueno) { tabs.push(['dueno', 'Dueño']); if (S.duenoMsj === undefined) setTimeout(cargarDuenoMsj, 0); }
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
   const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   const nav = navGrupo(), cab = cabecera();
-  return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav>`;
+  return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>`;
 }
 
 /* ---------- Panel del dueño de la app ---------- */
@@ -1233,9 +1257,43 @@ async function cambiarDueno(id, activo, pagado) {
   await API.duenoGrupo(id, activo, pagado);
   S.duenoGrupos = await API.duenoGrupos();
 }
+// ---------- Mensajes de los organizadores al dueño de la app ----------
+const TIPOS_MSJ = { problema: ['⚠️', 'Problema'], sugerencia: ['💡', 'Sugerencia'], otro: ['💬', 'Otro'] };
+async function cargarMisMsj() { S.misMsj = 'cargando'; try { S.misMsj = API.misMensajesDueno ? await API.misMensajesDueno() : null; } catch (e) { S.misMsj = null; } render(); }
+async function cargarDuenoMsj() { S.duenoMsj = 'cargando'; try { S.duenoMsj = API.duenoMensajes ? await API.duenoMensajes() : null; } catch (e) { S.duenoMsj = null; } render(); }
+const sinLeer = () => (Array.isArray(S.duenoMsj) ? S.duenoMsj.filter((m) => !m.leido).length : 0);
+const fHora = (ts) => { const d = new Date(ts); return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone: 'America/Argentina/Cordoba' }) + ' · ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Cordoba' }); };
+// Cajón en Ajustes para que el organizador te escriba
+function contactoDueno() {
+  if (!S.sesion || S.sesion.dueno) return '';
+  if (S.misMsj === undefined) setTimeout(cargarMisMsj, 0);
+  if (S.misMsj === null) return '';   // la base todavía no tiene la actualización 21
+  const tipo = S.contTipo || 'problema', L = Array.isArray(S.misMsj) ? S.misMsj : [];
+  return `<section class="card" id="contacto"><h2>💬 Escribile al creador de la app</h2>
+    <p class="hint" style="margin:0 0 12px">¿Algo no funciona o se te ocurre una mejora? Mandá tu mensaje y te contesto a tu mail${S.sesion.email ? ` (<b>${esc(S.sesion.email)}</b>)` : ''}.</p>
+    <form id="fContacto"><div class="modos mod3" role="group" aria-label="Tipo de mensaje">${Object.entries(TIPOS_MSJ).map(([k, [e, n]]) => `<button type="button" data-act="contTipo" data-v="${k}" aria-pressed="${tipo === k}">${e} ${n}</button>`).join('')}</div>
+      <label class="sr" for="contTexto">Tu mensaje</label><textarea id="contTexto" name="texto" data-keep rows="4" maxlength="2000" required placeholder="${tipo === 'problema' ? 'Contame qué pasó: en qué pantalla, qué tocaste y qué te apareció' : tipo === 'sugerencia' ? '¿Qué te gustaría que tenga la app?' : 'Escribí tu mensaje'}"></textarea>
+      <button class="btn full" type="submit" style="margin-top:10px">Enviar mensaje</button></form>
+    ${L.length ? `<p class="lbl" style="margin:16px 0 8px">Tus mensajes</p><ul class="msjs">${L.slice(0, 5).map((m) => `<li><div class="msj-top"><span class="mtag ${m.tipo}">${TIPOS_MSJ[m.tipo] ? TIPOS_MSJ[m.tipo].join(' ') : esc(m.tipo)}</span><small>${esc(fHora(m.creado))} · ${m.leido ? '✓ Leído' : 'Enviado'}</small></div><p>${esc(m.texto)}</p></li>`).join('')}</ul>` : ''}</section>`;
+}
+// Bandeja en tu panel de Dueño
+function bandejaDueno() {
+  const M = S.duenoMsj;
+  if (M === undefined) setTimeout(cargarDuenoMsj, 0);
+  if (M === null) return '';
+  if (!Array.isArray(M)) return '<section class="card" id="bandeja"><h2>💬 Mensajes de organizadores</h2><p class="hint">Cargando…</p></section>';
+  const n = sinLeer(), f = S.msjFiltro || 'sinleer', ver = M.filter((m) => f === 'todos' || !m.leido);
+  const item = (m) => `<li class="${m.leido ? '' : 'nuevo'}"><div class="msj-top"><span class="mtag ${m.tipo}">${TIPOS_MSJ[m.tipo] ? TIPOS_MSJ[m.tipo].join(' ') : esc(m.tipo)}</span><small>${esc(fHora(m.creado))}</small></div>
+      <p class="msj-de"><b>${esc(m.grupo || 'Grupo borrado')}</b>${m.email ? ` · ${esc(m.email)}` : ''}</p><p>${esc(m.texto)}</p>
+      <div class="dg-acts">${m.email ? `<a class="btn sm" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: tu mensaje sobre Fútbol con amigos')}&body=${encodeURIComponent('Hola! Gracias por escribir.\n\n\n---\nTu mensaje: ' + m.texto)}">Responder por mail</a>` : ''}
+      <button class="btn sm ghost" data-act="msjLeido" data-id="${m.id}" data-v="${m.leido ? '0' : '1'}">${m.leido ? 'Marcar no leído' : 'Marcar leído'}</button></div></li>`;
+  return `<section class="card" id="bandeja"><h2>💬 Mensajes de organizadores${n ? ` <span class="badge">${n}</span>` : ''}</h2>
+    <div class="modos" role="group" aria-label="Qué mensajes ver" style="margin:0 0 12px">${[['sinleer', 'Sin leer (' + n + ')'], ['todos', 'Todos (' + M.length + ')']].map(([k, l]) => `<button type="button" data-act="msjFiltro" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
+    ${ver.length ? `<ul class="msjs">${ver.map(item).join('')}</ul>` : `<p class="empty">${f === 'sinleer' ? 'No tenés mensajes sin leer.' : 'Todavía no te escribió nadie.'}</p>`}</section>`;
+}
 function tDueno() {
   const L = S.duenoGrupos;
-  if (L === undefined || L === 'cargando') return '<section class="card"><h2>Panel del dueño</h2><p class="hint">Cargando grupos…</p></section>';
+  if (L === undefined || L === 'cargando') return bandejaDueno() + '<section class="card"><h2>Panel del dueño</h2><p class="hint">Cargando grupos…</p></section>';
   if (L.error) return `<section class="card"><h2>Panel del dueño</h2><p class="empty">${esc(L.error)}</p><button class="btn" data-act="duenoCargar">Reintentar</button></section>`;
   const otros = L.filter((g) => !g.mio), pagaron = otros.filter((g) => g.pagado_en), deben = otros.filter((g) => !g.pagado_en);
   const f = S.duenoFiltro || 'todos';
@@ -1256,7 +1314,7 @@ function tDueno() {
         <a class="btn sm ghost" href="${esc(linkGrupo(g.slug))}" target="_blank" rel="noopener">Abrir ↗</a>
       </div></article>`;
   };
-  return `<section class="card"><div class="bar"><h2>👑 Panel del dueño</h2><button class="btn sm ghost" data-act="duenoCargar">Actualizar</button></div>
+  return bandejaDueno() + `<section class="card"><div class="bar"><h2>👑 Panel del dueño</h2><button class="btn sm ghost" data-act="duenoCargar">Actualizar</button></div>
     <p class="hint" style="margin:0 0 12px">Todos los grupos que usan la app. Esto lo ves solo vos.</p>
     <div class="dres"><div><b>${otros.length}</b><span>${otros.length === 1 ? 'grupo' : 'grupos'}</span></div><div><b>${pagaron.length}</b><span>pagaron</span></div><div><b>${pesos(pagaron.length * PRECIO_APP)}</b><span>cobrado</span></div></div>
     ${deben.length ? `<p class="daviso">⏳ ${deben.length === 1 ? '1 grupo todavía no pagó' : deben.length + ' grupos todavía no pagaron'}.</p>` : ''}
@@ -1621,14 +1679,11 @@ function tAjustes() {
   const c = D.config;
   const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const ta = { color: colorGrupo(c.tema) };
-  const redo = `<section class="card" id="redondeo"><h2>🧮 Cuentas</h2><p class="hint" style="margin:0 0 12px">Cómo se divide la cancha y el tercer tiempo.</p>
-    <div class="modos mod3" role="group" aria-label="Redondeo">${[[true, 'Redondeadas', 'Ej: $6.800'], [false, 'Exactas', 'Ej: $6.786']].map(([v, n, e]) => `<button type="button" data-act="redondear" data-v="${v}" aria-pressed="${redondeo() === v}">${n}<small>${e}</small></button>`).join('')}</div>
-    <p class="hint" style="margin:10px 0 0">${redondeo() ? 'Cada uno pone un número redondo, a los $100 de arriba. Lo que sobra queda para el que pagó.' : 'Se divide al peso, sin redondear.'}</p></section>`;
   const colores = `<section class="card" id="colores"><h2>🎨 Colores del grupo</h2><p class="hint" style="margin:0 0 12px">Es el color que ve todo el grupo de entrada. Cada uno puede cambiarlo en su celular desde «Perfil» → Apariencia, igual que el modo oscuro o claro.</p>
     <p class="lbl">Color de botones y detalles</p>
     <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === ta.color}"><i style="background:${lin(t.g)}"></i><span>${esc(t.n)}${k === 'verde' ? '<small>original</small>' : ''}</span></button>`).join('')}</div></section>`;
   const manual = `<a class="aviso-sug" href="info/manual.html" target="_blank" rel="noopener">📘 Manual del organizador: cómo usar cada parte de la app <span aria-hidden="true">›</span></a>`;
-  return manual + colores + redo + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
+  return contactoDueno() + manual + colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
     <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
     <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120"></label>
@@ -1795,6 +1850,10 @@ async function guardarFoto(id, url) {
     else if (pid) await API.admin.editar(pid, { foto_url: url });
   }, url ? 'Foto guardada' : 'Foto quitada');
 }
+document.addEventListener('change', (e) => {   // editor del organizador: mostrar el nombre si eligió "Otro equipo"
+  if (!e.target.classList || !e.target.classList.contains('paSel')) return;
+  const o = e.target.parentElement.querySelector('.paOtro'); if (o) { o.hidden = e.target.value !== 'otro'; if (!o.hidden) o.focus(); }
+});
 document.addEventListener('change', (e) => {   // perfil: se guarda al cambiar cada dato
   const id = e.target.id;
   if (id === 'perfNom') setPerfil({ nombre: e.target.value.trim().slice(0, 20) });
@@ -1802,10 +1861,10 @@ document.addEventListener('change', (e) => {   // perfil: se guarda al cambiar c
     const L = misClubes().map((x) => ({ c: x.c, o: x.o || '' })), i = +e.target.dataset.i;
     if (e.target.classList.contains('perfOtro')) { if (L[i]) L[i].o = e.target.value.trim().slice(0, 40); }
     else { const v = e.target.value; if (clubDe(v) || v === 'otro') L[i] = { c: v, o: L[i] && L[i].c === v ? L[i].o : '' }; else L.splice(i, 1); }
-    setPerfil({ clubes: L.filter(Boolean).slice(0, 3), club: undefined, otro: undefined });
+    setPerfil({ clubes: L.filter(Boolean).slice(0, 3), club: undefined, otro: undefined, t: Date.now() });
     sincPerfil();
   }
-  else if (id === 'perfNac') { setPerfil({ nac: /^\d{4}-\d\d-\d\d$/.test(e.target.value) ? e.target.value : '' }); sincPerfil(); }
+  else if (id === 'perfNac') { setPerfil({ nac: /^\d{4}-\d\d-\d\d$/.test(e.target.value) ? e.target.value : '', t: Date.now() }); sincPerfil(); }
   else return;
   render();
 });
@@ -1840,11 +1899,20 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'apariencia': S.apAbierta = !S.apAbierta; S.perfAbierto = false; render(); break;
-    case 'redondear': {   // se guarda al tocar, con deshacer
-      const nuevo = b.dataset.v === 'true', antes = redondeo();
+    case 'contTipo': S.contTipo = b.dataset.v; render(); break;
+    case 'msjFiltro': S.msjFiltro = b.dataset.v; render(); break;
+    case 'msjLeido': {
+      const id = +b.dataset.id, v = b.dataset.v === '1';
+      hacer(async () => { await API.duenoMensajeLeido(id, v); S.duenoMsj = await API.duenoMensajes(); }, v ? 'Marcado como leído' : 'Marcado como no leído');
+      break;
+    }
+    case 'redondear': {   // cada cuenta por separado; se guarda al tocar, con deshacer
+      const cual = b.dataset.c === 'tercer' ? 'tercer' : 'cancha', campo = cual === 'tercer' ? 'redondear_tercer' : 'redondear';
+      const nuevo = b.dataset.v === 'true', antes = redondeo(cual);
       if (nuevo === antes) break;
-      hacer(async () => { await API.admin.config({ redondear: nuevo }); }, nuevo ? 'Cuentas redondeadas' : 'Cuentas exactas, al peso',
-        async () => { await API.admin.config({ redondear: antes }); });
+      const que = cual === 'tercer' ? 'Tercer tiempo' : 'Cancha';
+      hacer(async () => { await API.admin.config({ [campo]: nuevo }); }, que + (nuevo ? ': cuentas redondeadas' : ': cuentas exactas, al peso'),
+        async () => { await API.admin.config({ [campo]: antes }); });
       break;
     }
     case 'modalidad': {   // pone el cupo (sin guardar todavía: se guarda con el botón del formulario)
@@ -1974,6 +2042,7 @@ document.addEventListener('click', (e) => {
     case 'selJug': S.selJug = S.selJug === id || !id ? null : id; render(); break;
     case 'titular': { const ent = Number(b.dataset.e); S.selJug = null; hacer(() => API.admin.titular(pid, id, ent), nombre(ent) + ' entra por ' + nombre(id)); break; }
     case 'editPos': S.editPos = S.editPos === id ? null : id; render(); break;
+    case 'editPerf': S.editPerf = S.editPerf === id ? null : id; render(); break;
     case 'admPos': { const ps = posDe(id), k = b.dataset.p, nuevo = ps.includes(k) ? ps.filter((x) => x !== k) : [...ps, k]; hacer(() => API.admin.posiciones(id, nuevo), 'Posiciones de ' + nombre(id) + ' guardadas'); break; }
     case 'posSel': { const k = b.dataset.p, m = misPos(); setMisPos(m.includes(k) ? m.filter((x) => x !== k) : [...m, k]); b.setAttribute('aria-pressed', String(misPos().includes(k))); break; }
     case 'posMia': {
@@ -2011,6 +2080,23 @@ document.addEventListener('click', (e) => {
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target, v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+  if (f.id === 'fPerfAdm') {
+    const jid = +f.dataset.id, nac = v('nac'), clubes = [];
+    for (let i = 0; i < 3; i++) { const c = v('c' + i); if (clubDe(c) || c === 'otro') clubes.push({ c, o: c === 'otro' ? v('o' + i).slice(0, 40) : '' }); }
+    if (nac && !/^\d{4}-\d\d-\d\d$/.test(nac)) { toast('Revisá la fecha de nacimiento'); return; }
+    hacer(async () => { await API.admin.perfil(jid, nac || null, clubes); S.editPerf = null; }, 'Perfil de ' + nombre(jid) + ' guardado');
+    return;
+  }
+  if (f.id === 'fContacto') {
+    const t = v('texto');
+    if (t.length < 3) { toast('Escribí tu mensaje'); return; }
+    hacer(async () => {
+      await API.contactarDueno(S.contTipo || 'problema', t);
+      const x = document.getElementById('contTexto'); if (x) { x.value = ''; delete x.dataset.dirty; }
+      S.misMsj = await API.misMensajesDueno();
+    }, '¡Mensaje enviado! Te contesto por mail.');
+    return;
+  }
   if (f.id === 'fDiasPrueba') {
     const n = Math.round(+v('dias'));
     if (!(n >= 0 && n <= 90)) { toast('Poné entre 0 y 90 días'); return; }
