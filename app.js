@@ -1684,7 +1684,8 @@ async function compartirImagen(armar, texto, archivo) {
   try { blob = await armar(); } catch (e) { toast('No se pudo armar la imagen. Mandá el link.'); window.open(wa(texto), '_blank'); return; }
   try {
     const file = new File([blob], archivo, { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: texto }); return; }
+    // Va casi solo la imagen: el texto que la acompaña es únicamente el link
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: urlPublica() }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   try {
     const url = URL.createObjectURL(blob), l = document.createElement('a');
@@ -1692,14 +1693,14 @@ async function compartirImagen(armar, texto, archivo) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   } catch (e) {}
   toast('Se bajó la imagen. Adjuntala en el chat de WhatsApp.');
-  setTimeout(() => window.open(wa(texto), '_blank'), 600);
+  setTimeout(() => window.open(wa(urlPublica()), '_blank'), 600);
 }
 const compartirEstado = () => compartirImagen(imagenEstado, mensajeEstado(), 'estado-futbol.png');
 
 async function compartirLista() {
   let blob;
   try { blob = await imagenLista(); } catch (e) { toast('No se pudo armar la imagen. Mandá el link.'); window.open(wa(mensajeLista()), '_blank'); return; }
-  const texto = mensajeLista();
+  const texto = urlPublica();   // casi solo la imagen: el texto es únicamente el link
   try {
     const file = new File([blob], 'lista-futbol.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -1707,7 +1708,7 @@ async function compartirLista() {
       return;
     }
   } catch (e) { if (e && e.name === 'AbortError') return; }
-  // Sin "compartir" del celular: se baja la imagen y se abre WhatsApp con el texto y el link
+  // Sin "compartir" del celular: se baja la imagen y se abre WhatsApp solo con el link
   try {
     const url = URL.createObjectURL(blob), l = document.createElement('a');
     l.href = url; l.download = 'lista-futbol.png'; document.body.appendChild(l); l.click(); l.remove();
@@ -1758,7 +1759,7 @@ function tPartido() {
     <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
     <p class="hint">Viene con el mismo día de la semana del último partido, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
     (D.reciente && p.estado === 'cancelado' ? estadoCard() + (p.comida_sigue === true ? tercerTiempo(true) : '') : '') +
-    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${estadoCard()}${resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${equipos(false)}` : '');
+    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${estadoCard()}${resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${equipos(false)}` : '') + mensajeGrupo();
   const cancel = p.estado === 'cancelado';
   return `${estadoCard()}<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿Cambió el día o la hora? Cambialo acá y avisá por WhatsApp.</p>
       <form id="fDiaHora"><div class="grid2"><label>Día<input type="date" name="fecha" data-keep id="dFecha" value="${esc(p.fecha)}" required></label>
@@ -1770,6 +1771,7 @@ function tPartido() {
       <button class="btn" data-act="compartirLista">📸 Compartir lista (imagen)</button>
       <button class="btn" data-act="compartirEstado">📣 Compartir estado (imagen)</button>
       <button class="btn ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar link</button></div></section>
+    ${mensajeGrupo()}
     ${cancel ? '<p class="empty">Este partido está suspendido. Los jugadores lo ven así en el link.</p>' : ''}
     ${lista(true)}${tercerTiempo(true)}${pagar(true)}${equipos(true)}${resultadoCard()}${lugar(true)}
     <section class="card"><details id="dEditar"><summary>Editar partido</summary>
@@ -1856,6 +1858,96 @@ function elegirDir(x, i) {
   toast('Listo: el link de Google Maps quedó con esa dirección. Tocá Guardar.');
 }
 
+
+/* ---------- Mensaje para el grupo (el organizador arma un aviso y lo manda como imagen, sin texto) ---------- */
+const MSJ_EMOS = ['📣', '⚽', '🦺', '💵', '⏰', '🍖', '🍺', '⚠️', '🎉'];
+function plantillasMsj() {
+  const p = D.partido, d = p ? division() : null, alias = D.config.alias_pago;
+  return {
+    pecheras: ['🦺', '¡No se olviden las pecheras!', 'El que tenga pecheras que las traiga. Nos vemos en la cancha.'],
+    pago: ['💵', 'Recuerden transferir', d ? `Los que todavía no pagaron la cancha, transfieran ${pesos(d.cu)}${alias ? ' al alias ' + alias : ''}. ¡Gracias!` : 'Los que todavía no pagaron la cancha, transfieran. ¡Gracias!'],
+    horario: ['⏰', 'Cambio de horario', p ? `El partido es el ${fechaLarga(p.fecha).toLowerCase()} a las ${hs(p.hora)}. ¡No lleguen tarde!` : 'Cambió el horario del partido. ¡No lleguen tarde!'],
+    tercer: ['🍖', 'Tercer tiempo', 'Después del partido nos quedamos a comer. Anótense en la app así sabemos cuánto comprar.'],
+    lluvia: ['⚠️', 'Se suspende por lluvia', 'Hoy no se juega. Avisamos la nueva fecha por acá.'],
+    saludo: ['🎉', '¡Felices fiestas!', 'Gracias por un año de fútbol con amigos. ¡Nos vemos en la cancha!']
+  };
+}
+const PLANT_MSJ = [['pecheras', '🦺 Pecheras'], ['pago', '💵 Pagos'], ['horario', '⏰ Horario'], ['tercer', '🍖 Tercer tiempo'], ['lluvia', '⚠️ Lluvia'], ['saludo', '🎉 Saludo']];
+function mensajeGrupo() {
+  const emo = S.msjEmo || '📣';
+  return `<section class="card" id="msjGrupo"><h2>📣 Mensaje para el grupo</h2>
+    <p class="hint" style="margin:0 0 12px">Armá un aviso y mandalo al grupo como imagen. Se manda solo la imagen, sin texto.</p>
+    <p class="lbl">Ideas rápidas</p>
+    <div class="chips izq">${PLANT_MSJ.map(([k, l]) => `<button type="button" class="pill btnpill" data-act="msjPlantilla" data-k="${k}">${l}</button>`).join('')}</div>
+    <p class="lbl" style="margin-top:12px">Dibujo</p>
+    <div class="msj-emos" role="group" aria-label="Dibujo del mensaje">${MSJ_EMOS.map((e) => `<button type="button" data-act="msjEmo" data-e="${e}" aria-pressed="${e === emo}">${e}</button>`).join('')}</div>
+    <label style="margin-top:12px">Título<input id="mTit" data-keep maxlength="40" placeholder="¡Atención!" autocomplete="off"></label>
+    <label>Mensaje<textarea id="mTxt" data-keep maxlength="220" rows="3" placeholder="Escribí lo que querés avisar"></textarea></label>
+    <p class="lbl" style="margin-top:12px">Así se ve</p>
+    <div class="msj-prev"><img id="mPrev" alt="Vista previa del mensaje"></div>
+    <button class="btn full" style="margin-top:12px" data-act="msjCompartir">📲 Compartir imagen en el grupo</button></section>`;
+}
+// Parte un texto en renglones que entren en el ancho
+function renglones(g, txt, max) {
+  const out = [];
+  String(txt || '').split('\n').forEach((par) => {
+    let l = '';
+    par.split(/\s+/).filter(Boolean).forEach((w) => { const t = l ? l + ' ' + w : w; if (g.measureText(t).width <= max || !l) l = t; else { out.push(l); l = w; } });
+    out.push(l);
+  });
+  return out.map((l) => cortar(g, l, max));
+}
+async function imagenMensaje() {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const c = D.config, F = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
+  const v = (id) => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+  const tit = v('mTit') || '¡Atención!', txt = v('mTxt'), emo = S.msjEmo || '📣';
+  const W = 1080, H = 1350, X = 90, ancho = W - 2 * X;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, TEMA.b[0]); gr.addColorStop(0.55, TEMA.b[1]); gr.addColorStop(1, TEMA.b[2]);
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const br = g.createRadialGradient(140, 80, 10, 140, 80, 700); br.addColorStop(0, 'rgba(255,255,255,0.28)'); br.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = br; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ffffff'; g.textAlign = 'left';
+  // Encabezado: nombre del grupo
+  rrect(g, X, 80, ancho, 92, 46); g.fillStyle = 'rgba(0,0,0,0.16)'; g.fill();
+  g.fillStyle = '#ffffff'; g.font = '800 40px ' + F; g.fillText(cortar(g, '⚽ ' + c.nombre, ancho - 70), X + 36, 140);
+  // Medidas: dibujo, título y mensaje se centran en el espacio libre
+  const arriba = 230, abajo = H - 140;
+  let tt = 96; g.font = '900 ' + tt + 'px ' + F; let lt = renglones(g, tit, ancho);
+  while (lt.length > 2 && tt > 56) { tt -= 4; g.font = '900 ' + tt + 'px ' + F; lt = renglones(g, tit, ancho); }
+  lt = lt.slice(0, 3);
+  const altoEmo = 170, altoTit = lt.length * tt * 1.04;
+  let tm = 50, lm = [];
+  if (txt) { const libre = abajo - arriba - altoEmo - altoTit - 40; g.font = '600 ' + tm + 'px ' + F; lm = renglones(g, txt, ancho);
+    while (lm.length * tm * 1.3 > libre && tm > 30) { tm -= 2; g.font = '600 ' + tm + 'px ' + F; lm = renglones(g, txt, ancho); }
+    while (lm.length && lm.length * tm * 1.3 > libre) lm.pop(); }
+  const altoTxt = lm.length ? 40 + lm.length * tm * 1.3 : 0, total = altoEmo + altoTit + altoTxt;
+  let y = arriba + Math.max(0, (abajo - arriba - total) / 2);
+  g.fillStyle = '#ffffff'; g.font = '150px ' + F; g.fillText(emo, X - 6, y + 140); y += altoEmo;
+  g.font = '900 ' + tt + 'px ' + F; lt.forEach((l) => { g.fillText(l, X, y + tt * 0.85); y += tt * 1.04; });
+  if (lm.length) { y += 40; g.font = '600 ' + tm + 'px ' + F; g.globalAlpha = 0.95; lm.forEach((l) => { g.fillText(l, X, y + tm * 0.9); y += tm * 1.3; }); g.globalAlpha = 1; }
+  // Pie: la app
+  g.fillStyle = '#ffffff'; g.globalAlpha = 0.75; g.font = '700 26px ' + F; g.fillText('⚽ Fútbol con amigos', X, H - 92);
+  g.globalAlpha = 0.9; g.font = '600 30px ' + F; g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), ancho), X, H - 50); g.globalAlpha = 1;
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo armar la imagen'))), 'image/png'));
+}
+let tMsj = null, urlMsj = '';
+function previaMensaje() {
+  const im = document.getElementById('mPrev'); if (!im) return;
+  clearTimeout(tMsj);
+  tMsj = setTimeout(async () => { try { const b = await imagenMensaje(); const u = URL.createObjectURL(b); const i2 = document.getElementById('mPrev'); if (i2) { i2.src = u; if (urlMsj) URL.revokeObjectURL(urlMsj); urlMsj = u; } } catch (e) {} }, 250);
+}
+document.addEventListener('input', (e) => { if (['mTit', 'mTxt'].includes(e.target.id)) previaMensaje(); });
+async function compartirMensaje() {
+  if (!(document.getElementById('mTit') || {}).value && !(document.getElementById('mTxt') || {}).value) { toast('Escribí un título o un mensaje'); return; }
+  let blob; try { blob = await imagenMensaje(); } catch (e) { toast('No se pudo armar la imagen'); return; }
+  const file = new File([blob], 'mensaje-futbol.png', { type: 'image/png' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { const u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = 'mensaje-futbol.png'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); } catch (e) {}
+  toast('Se bajó la imagen. Mandala al grupo de WhatsApp.');
+}
+
 // Modalidad: Fútbol 5, 7 u 11 (el cupo es el doble); si el cupo es otro número, se muestra "Otro"
 const MODALIDADES = [5, 7, 11];
 const modalidadTxt = (cupo) => (cupo % 2 === 0 ? (MODALIDADES.includes(cupo / 2) ? 'Fútbol ' + cupo / 2 : cupo / 2 + ' vs ' + cupo / 2) : '');
@@ -1934,6 +2026,7 @@ function render() {
   if (foco) { const el = document.getElementById(foco); if (el && el.focus) el.focus({ preventScroll: true }); }
   try { pedirClima(); } catch (e) {}
   ajustarEstado();
+  if (document.getElementById('mPrev')) previaMensaje();
 }
 
 // Achica el cartel grande (SE JUEGA / SUSPENDIDO…) hasta que entre en su lugar, con cualquier tipografía y ancho.
@@ -2184,6 +2277,11 @@ document.addEventListener('click', (e) => {
       if (S.confirmar !== 'bajarme') { S.confirmar = 'bajarme'; render(); }
       else { S.confirmar = null; let r; hacer(async () => { r = await responderYo(yo.nombre, 'no_voy'); }, () => textoEstado[r && r.estado] || 'Listo'); }
       break;
+    case 'msjEmo': S.msjEmo = b.dataset.e; document.querySelectorAll('.msj-emos button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.e === S.msjEmo)); previaMensaje(); break;
+    case 'msjPlantilla': { const t = plantillasMsj()[b.dataset.k]; if (!t) break; S.msjEmo = t[0];
+      const a = document.getElementById('mTit'), m = document.getElementById('mTxt'); a.value = t[1]; m.value = t[2]; a.dataset.dirty = m.dataset.dirty = '1';
+      document.querySelectorAll('.msj-emos button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.e === S.msjEmo)); previaMensaje(); break; }
+    case 'msjCompartir': compartirMensaje(); break;
     case 'dirSug': elegirDir(b.dataset.x, +b.dataset.i); break;
     case 'voyNombre': S.formVoy = b.dataset.r || null; render(); if (S.formVoy) setTimeout(() => { const n = document.getElementById('nom'); if (n) { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); n.focus(); } }, 50); break;
     case 'ttNo': try { localStorage.setItem(TTNO, String(D.partido.id)); } catch (e) {} render(); break;

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121215">
+<link rel="manifest" href="manifest.webmanifest?v=2026121218">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -608,6 +608,14 @@ td.gan{color:var(--tint);font-weight:600}
 .mapa-prev:empty{display:none}
 .mapa-prev iframe{width:100%;height:170px;border:0;border-radius:14px;box-shadow:inset 0 0 0 1px var(--sep);background:var(--fill)}
 .mapa-prev .mini{justify-self:start;text-decoration:none}
+/* Mensaje para el grupo */
+.msj-emos{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+@media(max-width:375px){.msj-emos{grid-template-columns:repeat(5,1fr)}}
+.msj-emos button{height:42px;padding:0;border:0;border-radius:11px;font-size:19px;line-height:1;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer}
+.msj-emos button[aria-pressed=true]{box-shadow:inset 0 0 0 2px rgb(var(--c1));background:rgb(var(--c1)/.16)}
+#msjGrupo textarea{width:100%;resize:vertical;min-height:84px;color:var(--ink)}
+.msj-prev{border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--sep);background:var(--fill);aspect-ratio:4/5}
+.msj-prev img{display:block;width:100%;height:100%;object-fit:cover}
 /* Lista corta */
 .lmini{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 .lmini li{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:12px;background:var(--fill)}
@@ -628,8 +636,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121215"></script>
-<script src="api.js?v=2026121215"></script>
-<script src="app.js?v=2026121215"></script>
+<script src="config.js?v=2026121218"></script>
+<script src="api.js?v=2026121218"></script>
+<script src="app.js?v=2026121218"></script>
 </body>
 </html>
