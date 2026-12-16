@@ -207,7 +207,7 @@ function cumpleHoy(nac) {
 function avisoCumple() {
   if (S.cumpleOculto || !D || D.sinGrupo) return '';
   const pf = getPerfil(), mio = cumpleHoy(pf.nac), yoId = miJugadorId(), primer = (n) => String(n || '').trim().split(/\s+/)[0];
-  const otros = ((D && D.perfiles) || []).filter((x) => x.jugador_id !== yoId && cumpleHoy(x.nacimiento))
+  const otros = ((D && D.perfiles) || []).filter((x) => x.jugador_id !== yoId && cumpleHoy(x.nacimiento) && !cumplesOcultos().includes(x.jugador_id))
     .map((x) => { const j = (D.jugadores || []).find((y) => y.id === x.jugador_id); return j ? { n: j.nombre, e: edadDe(x.nacimiento) } : null; }).filter(Boolean);
   if (!mio && !otros.length) return '';
   const lista = (L) => L.map((x) => esc(x.n) + (x.e !== null ? ` (${x.e})` : '')).join(L.length > 2 ? ', ' : ' y ').replace(/, ([^,]*)$/, ' y $1');
@@ -1244,7 +1244,7 @@ function vPublica() {
   } else if (t === 'tercer') {
     cuerpo = (!limpio() && tercerTiempo(false)) || (D.partido && comidaAbierta() && tercerTiempo(false)) || vacio(sinPartido);
   } else if (t === 'stats') {
-    cuerpo = estadisticas() || vacio('Todavía no hay estadísticas.');
+    cuerpo = (cumpleanos(false) + estadisticas()) || vacio('Todavía no hay estadísticas.');
   } else {
     const todos = S.histTodos; S.histTodos = true;
     cuerpo = historialSeccion() || vacio('Todavía no hay partidos anteriores.');
@@ -1355,7 +1355,7 @@ function vAdmin() {
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) { tabs.push(['dueno', 'Dueño']); if (S.duenoMsj === undefined) setTimeout(cargarDuenoMsj, 0); }
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
-  const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
+  const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => cumpleanos(true) + estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   const nav = navGrupo(), cab = cabecera();
   return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>`;
 }
@@ -1948,6 +1948,49 @@ async function compartirMensaje() {
   toast('Se bajó la imagen. Mandala al grupo de WhatsApp.');
 }
 
+
+/* ---------- Cumpleaños del grupo, mes por mes (organizador) ---------- */
+const cumplesOcultos = () => ((D && D.config && D.config.cumples_ocultos) || []).map(Number);
+const MESES_L = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const DIAS_C = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+function cumpleanos(admin) {
+  const h = window.hoyAR(), aH = +h.slice(0, 4), mH = +h.slice(5, 7), dH = +h.slice(8, 10);
+  const hoyT = Date.UTC(aH, mH - 1, dH), ids = new Set(D.jugadores.map((j) => j.id));
+  const oc = cumplesOcultos(), conFecha = (D.perfiles || []).filter((x) => ids.has(x.jugador_id) && /^\d{4}-\d\d-\d\d$/.test(x.nacimiento || ''));
+  const P = conFecha.filter((x) => !oc.includes(x.jugador_id)), O = conFecha.filter((x) => oc.includes(x.jugador_id));
+  const meses = [];
+  for (let k = 0; k < 12; k++) {
+    const m = ((mH - 1 + k) % 12) + 1, anio = aH + (mH - 1 + k >= 12 ? 1 : 0);
+    const L = P.filter((x) => +x.nacimiento.slice(5, 7) === m).map((x) => {
+      let d = +x.nacimiento.slice(8, 10);
+      if (m === 2 && d === 29 && !esBisiesto(anio)) d = 28;
+      const t = Date.UTC(anio, m - 1, d), dias = Math.round((t - hoyT) / 864e5), cumple = anio - +x.nacimiento.slice(0, 4);
+      return { id: x.jugador_id, d, dias, cumple, dow: DIAS_C[new Date(t).getUTCDay()] };
+    }).sort((a, b) => a.d - b.d);
+    if (L.length) meses.push({ m, anio, L });
+  }
+  const sinFecha = grupos().tit.concat(grupos().sup).filter((i) => !conFecha.some((x) => x.jugador_id === i.jugador_id)).length;
+  const todo = !!S.cumpleTodo, ver = todo ? meses : meses.slice(0, 3);
+  const cuando = (x) => x.dias === 0 ? '<b class="cu-hoy">¡Hoy! 🎉</b>' : x.dias === 1 ? '<b>Mañana</b>' : x.dias < 0 ? 'Ya cumplió' : x.dias <= 31 ? `En ${x.dias} días` : '';
+  if (!admin && !P.length) return '';
+  let h2 = `<section class="card${admin ? '' : ' cu-ver'}" id="cumples"><div class="ttop"><h2>🎂 Cumpleaños</h2>${P.length ? `<span class="cuenta"><b>${P.length}</b> con fecha</span>` : ''}</div>`;
+  if (!P.length) h2 += '<p class="empty">Todavía nadie cargó su fecha de nacimiento. Cada uno la pone en <b>Perfil</b>, o se la cargás vos con 🛡️ Perfil en la lista.</p>';
+  ver.forEach(({ m, anio, L }) => {
+    h2 += `<div class="cu-mes"><p class="cu-tit">${MESES_L[m - 1]}${anio !== aH ? ' ' + anio : ''}<span>${L.length === 1 ? '1 cumple' : L.length + ' cumples'}</span></p><ul class="cu-lista">${L.map((x) => `
+      <li class="${x.dias < 0 ? 'pasado' : x.dias === 0 ? 'hoy' : ''}"><span class="cu-dia"><b>${x.d}</b><small>${x.dow}</small></span>
+        <span class="cu-nom"><span>${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><small>${x.dias < 0 ? 'Cumplió' : 'Cumple'} ${x.cumple}</small></span>
+        <span class="cu-cuando">${cuando(x)}</span>
+        ${admin ? `<button class="cu-x" data-act="cuSacar" data-id="${x.id}" aria-label="Sacar a ${esc(nombre(x.id))} de cumpleaños" title="Sacar de la lista">✕</button>` : ''}</li>`).join('')}</ul></div>`;
+  });
+  if (meses.length > 3) h2 += `<button class="btn ghost full" style="margin-top:12px" data-act="cumpleTodo" aria-expanded="${todo}">${todo ? 'Ver menos' : `📅 Ver todo el año (${P.length})`}</button>`;
+  if (admin && O.length) h2 += `<details class="cu-ocultos" id="dCuOc"><summary>🙈 Sacados de la lista <span class="cuenta"><b>${O.length}</b></span></summary>
+    <ul class="cu-lista">${O.map((x) => `<li class="oc"><span class="cu-nom"><span>${esc(nombre(x.jugador_id))}${escuditos(x.jugador_id, 15)}</span><small>${+x.nacimiento.slice(8, 10)} de ${MESES_L[+x.nacimiento.slice(5, 7) - 1].toLowerCase()}</small></span>
+      <button class="mini" data-act="cuVolver" data-id="${x.jugador_id}">↩️ Volver a agregar</button></li>`).join('')}</ul></details>`;
+  if (admin && P.length && sinFecha) h2 += `<p class="hint" style="margin:12px 0 0;text-align:center">${sinFecha === 1 ? '1 anotado no cargó' : sinFecha + ' anotados no cargaron'} su fecha. Se la podés poner con 🛡️ Perfil en la lista.</p>`;
+  if (!admin && !(miJugadorId() && P.some((x) => x.jugador_id === miJugadorId()))) h2 += '<p class="hint" style="margin:12px 0 0;text-align:center">¿No estás? Cargá tu fecha de nacimiento en <button class="link" data-act="perfil">Perfil</button>.</p>';
+  return h2 + '</section>';
+}
+
 // Modalidad: Fútbol 5, 7 u 11 (el cupo es el doble); si el cupo es otro número, se muestra "Otro"
 const MODALIDADES = [5, 7, 11];
 const modalidadTxt = (cupo) => (cupo % 2 === 0 ? (MODALIDADES.includes(cupo / 2) ? 'Fútbol ' + cupo / 2 : cupo / 2 + ' vs ' + cupo / 2) : '');
@@ -2277,6 +2320,12 @@ document.addEventListener('click', (e) => {
       if (S.confirmar !== 'bajarme') { S.confirmar = 'bajarme'; render(); }
       else { S.confirmar = null; let r; hacer(async () => { r = await responderYo(yo.nombre, 'no_voy'); }, () => textoEstado[r && r.estado] || 'Listo'); }
       break;
+    case 'cuSacar': case 'cuVolver': {
+      const id = +b.dataset.id, antes = cumplesOcultos(), sacar = b.dataset.act === 'cuSacar';
+      const nuevo = sacar ? [...new Set(antes.concat(id))] : antes.filter((x) => x !== id), n = nombre(id);
+      hacer(() => API.admin.config({ cumples_ocultos: nuevo }), sacar ? `Sacaste a ${n} de cumpleaños` : `${n} volvió a cumpleaños`, () => API.admin.config({ cumples_ocultos: antes }));
+      break; }
+    case 'cumpleTodo': S.cumpleTodo = !S.cumpleTodo; render(); break;
     case 'msjEmo': S.msjEmo = b.dataset.e; document.querySelectorAll('.msj-emos button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.e === S.msjEmo)); previaMensaje(); break;
     case 'msjPlantilla': { const t = plantillasMsj()[b.dataset.k]; if (!t) break; S.msjEmo = t[0];
       const a = document.getElementById('mTit'), m = document.getElementById('mTxt'); a.value = t[1]; m.value = t[2]; a.dataset.dirty = m.dataset.dirty = '1';

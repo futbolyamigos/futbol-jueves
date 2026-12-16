@@ -336,10 +336,10 @@
       if (!DB.celulares) DB.celulares = {};
       if (!DB.gastos) DB.gastos = [];
       if (!DB.perfiles) {   // perfiles de ejemplo (uno cumple hoy)
-        const md = window.hoyAR().slice(4), cl = [['boca'], ['river'], ['talleres', 'barcelona'], ['belgrano'], ['instituto'], ['racing', 'real-madrid'], ['independiente'], ['san-lorenzo']];
-        const nac = ['1991' + md, '1988-03-15', '1995-07-02', '1990-11-23', '1986-01-30', '1993-09-09', '1999-05-18', '1984-12-28'];
+        const md = window.hoyAR().slice(4), cl = [['boca'], ['river'], ['talleres', 'barcelona'], ['belgrano'], ['instituto'], ['racing', 'real-madrid'], ['independiente'], ['san-lorenzo'], ['talleres'], ['boca', 'barcelona'], ['belgrano'], ['river']];
+        const nac = ['1991' + md, '1988-03-15', '1995-07-02', '1990-11-23', '1986-01-30', '1993-09-09', '1999-05-18', '1984-12-28', '1992-12-05', '1994-01-12', '1989-02-20', '1997-12-21'];
         DB.perfiles = {};
-        DB.jugadores.slice(0, 8).forEach((j, k) => { DB.perfiles[j.id] = { nacimiento: nac[k], clubes: cl[k].map((c) => ({ c, o: '' })) }; });
+        DB.jugadores.slice(0, 12).forEach((j, k) => { DB.perfiles[j.id] = { nacimiento: nac[k], clubes: cl[k].map((c) => ({ c, o: '' })) }; });
       }
       if (!DB.pos) {   // posiciones de ejemplo
         DB.pos = {};

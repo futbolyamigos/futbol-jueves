@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121218">
+<link rel="manifest" href="manifest.webmanifest?v=2026121219">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -616,6 +616,30 @@ td.gan{color:var(--tint);font-weight:600}
 #msjGrupo textarea{width:100%;resize:vertical;min-height:84px;color:var(--ink)}
 .msj-prev{border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--sep);background:var(--fill);aspect-ratio:4/5}
 .msj-prev img{display:block;width:100%;height:100%;object-fit:cover}
+/* Cumpleaños */
+.cu-mes+.cu-mes{margin-top:14px}
+.cu-tit{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 8px;font-size:17px;font-weight:800;color:rgb(var(--c1))}
+.cu-tit span{font-size:12.5px;font-weight:600;color:var(--mut)}
+.cu-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cu-lista li{display:grid;grid-template-columns:46px minmax(0,1fr) auto 30px;align-items:center;gap:12px;padding:8px 12px 8px 8px;border-radius:14px;background:var(--fill)}
+.cu-lista li.pasado>span{opacity:.5}
+.cu-x{width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--mut);font-size:14px;font-weight:700;cursor:pointer}
+.cu-x:hover,.cu-x:focus{background:rgb(255 107 94/.14);color:#ff6b5e}
+.cu-ocultos{margin-top:14px;padding-top:12px;border-top:1px solid var(--sep)}
+.cu-ocultos summary{cursor:pointer;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px;min-height:40px}
+.cu-ocultos summary::-webkit-details-marker{display:none}
+.cu-ocultos .cu-lista{margin-top:8px}
+.cu-ver .hint .link{display:inline;min-height:0;padding:0;font-size:inherit;vertical-align:baseline}
+.cu-ver .cu-lista li{grid-template-columns:46px minmax(0,1fr) auto}
+.cu-lista li.oc{grid-template-columns:minmax(0,1fr) auto;padding:8px 12px}
+.cu-lista li.hoy{box-shadow:inset 0 0 0 2px rgb(var(--c1));background:rgb(var(--c1)/.14)}
+.cu-dia{display:flex;flex-direction:column;align-items:center;justify-content:center;height:46px;border-radius:12px;background:var(--card,rgb(255 255 255/.06));box-shadow:inset 0 0 0 1px var(--sep);line-height:1}
+.cu-dia b{font-size:19px;font-weight:800}.cu-dia small{font-size:11px;color:var(--mut);font-weight:600;margin-top:2px}
+.cu-nom{display:flex;flex-direction:column;min-width:0}
+.cu-nom>span{display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap;overflow:hidden}
+.cu-nom small{font-size:12.5px;color:var(--mut);font-weight:500}
+.cu-cuando{font-size:13px;color:var(--mut);text-align:right;white-space:nowrap}
+.cu-cuando b{color:var(--ink)}.cu-hoy{color:rgb(var(--c1))!important}
 /* Lista corta */
 .lmini{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 .lmini li{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:12px;background:var(--fill)}
@@ -636,8 +660,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121218"></script>
-<script src="api.js?v=2026121218"></script>
-<script src="app.js?v=2026121218"></script>
+<script src="config.js?v=2026121219"></script>
+<script src="api.js?v=2026121219"></script>
+<script src="app.js?v=2026121219"></script>
 </body>
 </html>
