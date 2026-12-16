@@ -85,36 +85,29 @@ try { aplicarTema(localStorage.getItem('futbol-tema' + SUF)); } catch (e) {}
 // Insignia propia con los colores de cada club (no son los escudos oficiales).
 // estilo: l=liso, r=rayas verticales, b=banda horizontal, d=banda diagonal, m=mitades, v=V
 const CLUBES = [
-  ['aldosivi', 'Aldosivi', 'r', '#0f7a3b', '#f6c400'], ['argentinos', 'Argentinos Juniors', 'l', '#d7263d', '#fff'], ['arsenal', 'Arsenal de Sarandí', 'b', '#4fc3f7', '#d7263d'],
+  ['aldosivi', 'Aldosivi', 'r', '#0f7a3b', '#f6c400'], ['argentinos', 'Argentinos Juniors', 'l', '#d7263d', '#fff'],
   ['atl-tucuman', 'Atlético Tucumán', 'r', '#4fc3f7', '#fff'], ['banfield', 'Banfield', 'r', '#0f7a3b', '#fff'], ['barracas', 'Barracas Central', 'r', '#d7263d', '#fff'],
   ['belgrano', 'Belgrano', 'l', '#4fc3f7', '#fff'], ['boca', 'Boca Juniors', 'b', '#0a3d91', '#f6c400'], ['central-cba', 'Central Córdoba (SdE)', 'r', '#111', '#fff'],
-  ['chacarita', 'Chacarita', 'r', '#d7263d', '#111'], ['colon', 'Colón', 'm', '#d7263d', '#111'], ['defensa', 'Defensa y Justicia', 'm', '#f6c400', '#0f7a3b'],
+  ['colon', 'Colón', 'm', '#d7263d', '#111'], ['defensa', 'Defensa y Justicia', 'm', '#f6c400', '#0f7a3b'],
   ['riestra', 'Deportivo Riestra', 'l', '#111', '#fff'], ['estudiantes', 'Estudiantes (LP)', 'r', '#d7263d', '#fff'], ['estudiantes-rc', 'Estudiantes (Río Cuarto)', 'r', '#4fc3f7', '#fff'],
-  ['ferro', 'Ferro Carril Oeste', 'l', '#0f7a3b', '#fff'], ['gimnasia', 'Gimnasia (LP)', 'b', '#fff', '#0a3d91'], ['gimnasia-mza', 'Gimnasia (Mendoza)', 'r', '#fff', '#111'],
+  ['gimnasia', 'Gimnasia (LP)', 'b', '#fff', '#0a3d91'], ['gimnasia-mza', 'Gimnasia (Mendoza)', 'r', '#fff', '#111'],
   ['godoy-cruz', 'Godoy Cruz', 'r', '#0a3d91', '#fff'], ['huracan', 'Huracán', 'l', '#fff', '#d7263d'], ['independiente', 'Independiente', 'l', '#d7263d', '#fff'],
   ['ind-rivadavia', 'Independiente Rivadavia', 'l', '#0a3d91', '#fff'], ['instituto', 'Instituto', 'r', '#d7263d', '#fff'], ['lanus', 'Lanús', 'l', '#7a1f2b', '#fff'],
-  ['newells', "Newell's Old Boys", 'm', '#d7263d', '#111'], ['platense', 'Platense', 'b', '#fff', '#5a3a1a'], ['quilmes', 'Quilmes', 'l', '#fff', '#0a3d91'],
+  ['newells', "Newell's Old Boys", 'm', '#d7263d', '#111'], ['platense', 'Platense', 'b', '#fff', '#5a3a1a'],
   ['racing', 'Racing Club', 'r', '#4fc3f7', '#fff'], ['racing-cba', 'Racing de Córdoba', 'r', '#4fc3f7', '#fff'], ['river', 'River Plate', 'd', '#fff', '#d7263d'],
-  ['rosario-central', 'Rosario Central', 'r', '#0a3d91', '#f6c400'], ['san-lorenzo', 'San Lorenzo', 'r', '#0a3d91', '#d7263d'], ['san-martin-sj', 'San Martín (San Juan)', 'r', '#0f7a3b', '#111'],
+  ['rosario-central', 'Rosario Central', 'r', '#0a3d91', '#f6c400'], ['san-lorenzo', 'San Lorenzo', 'r', '#0a3d91', '#d7263d'],
   ['sarmiento', 'Sarmiento', 'l', '#0f7a3b', '#fff'], ['talleres', 'Talleres', 'r', '#0a3d91', '#fff'], ['tigre', 'Tigre', 'b', '#0a3d91', '#d7263d'],
   ['union', 'Unión', 'r', '#d7263d', '#fff'], ['velez', 'Vélez Sarsfield', 'v', '#fff', '#0a3d91'],
-  ['all-boys', 'All Boys', 'l', '#fff', '#111'], ['almirante-brown', 'Almirante Brown', 'r', '#f6c400', '#111'], ['atlanta', 'Atlanta', 'h', '#f6c400', '#0a3d91'],
-  ['atl-rafaela', 'Atlético Rafaela', 'r', '#4fc3f7', '#fff'], ['chaco-for-ever', 'Chaco For Ever', 'r', '#111', '#fff'], ['defensores-belgrano', 'Defensores de Belgrano', 'r', '#d7263d', '#111'],
-  ['los-andes', 'Los Andes', 'b', '#fff', '#d7263d'], ['mitre', 'Mitre (Santiago del Estero)', 'r', '#f6c400', '#111'], ['nueva-chicago', 'Nueva Chicago', 'r', '#0f7a3b', '#111'],
-  ['olimpo', 'Olimpo', 'b', '#f6c400', '#111'], ['patronato', 'Patronato', 'r', '#d7263d', '#111'], ['san-martin-tuc', 'San Martín (Tucumán)', 'r', '#d7263d', '#fff'],
-  ['temperley', 'Temperley', 'l', '#4fc3f7', '#fff'], ['sportivo-belgrano', 'Sportivo Belgrano (San Francisco)', 'l', '#0f7a3b', '#fff']
+  ['sportivo-belgrano', 'Sportivo Belgrano (San Francisco)', 'l', '#0f7a3b', '#fff']
 ].sort((x, y) => x[1].localeCompare(y[1], 'es'));
 const CLUBES_MUNDO = [
   ['real-madrid', 'Real Madrid', 'l', '#fff', '#d4af37'], ['barcelona', 'Barcelona', 'r', '#a50044', '#004d98'], ['atletico-madrid', 'Atlético de Madrid', 'r', '#d7263d', '#fff'],
-  ['sevilla', 'Sevilla', 'l', '#fff', '#d7263d'], ['juventus', 'Juventus', 'r', '#111', '#fff'], ['milan', 'Milan', 'r', '#d7263d', '#111'], ['inter', 'Inter de Milán', 'r', '#0a3d91', '#111'],
-  ['napoli', 'Napoli', 'l', '#4fc3f7', '#fff'], ['roma', 'Roma', 'l', '#8e1f2f', '#f6c400'], ['bayern', 'Bayern Múnich', 'l', '#d7263d', '#fff'], ['dortmund', 'Borussia Dortmund', 'b', '#f6c400', '#111'],
+  ['juventus', 'Juventus', 'r', '#111', '#fff'], ['milan', 'Milan', 'r', '#d7263d', '#111'], ['inter', 'Inter de Milán', 'r', '#0a3d91', '#111'],
+  ['roma', 'Roma', 'l', '#8e1f2f', '#f6c400'], ['bayern', 'Bayern Múnich', 'l', '#d7263d', '#fff'], ['dortmund', 'Borussia Dortmund', 'b', '#f6c400', '#111'],
   ['man-united', 'Manchester United', 'l', '#d7263d', '#111'], ['man-city', 'Manchester City', 'l', '#6cabdd', '#fff'], ['liverpool', 'Liverpool', 'l', '#c8102e', '#fff'],
   ['chelsea', 'Chelsea', 'l', '#034694', '#fff'], ['arsenal-fc', 'Arsenal (Inglaterra)', 'c', '#fff', '#d7263d'], ['tottenham', 'Tottenham', 'l', '#fff', '#132257'],
-  ['psg', 'Paris Saint-Germain', 'c', '#0b1f4d', '#d7263d'], ['marsella', 'Olympique de Marsella', 'l', '#fff', '#4fc3f7'], ['ajax', 'Ajax', 'c', '#fff', '#d7263d'],
-  ['benfica', 'Benfica', 'l', '#d7263d', '#fff'], ['porto', 'Porto', 'r', '#0a3d91', '#fff'], ['sporting', 'Sporting de Lisboa', 'h', '#0f7a3b', '#fff'], ['celtic', 'Celtic', 'h', '#0f7a3b', '#fff'],
-  ['flamengo', 'Flamengo', 'h', '#d7263d', '#111'], ['palmeiras', 'Palmeiras', 'l', '#0f7a3b', '#fff'], ['santos', 'Santos', 'l', '#fff', '#111'], ['corinthians', 'Corinthians', 'l', '#fff', '#111'],
-  ['penarol', 'Peñarol', 'r', '#f6c400', '#111'], ['nacional-uy', 'Nacional (Uruguay)', 'b', '#fff', '#0a3d91'], ['colo-colo', 'Colo-Colo', 'l', '#fff', '#111'],
-  ['america', 'Club América', 'l', '#f6c400', '#0a3d91'], ['chivas', 'Chivas', 'r', '#d7263d', '#fff'], ['inter-miami', 'Inter Miami', 'l', '#f7b5cd', '#111'], ['al-nassr', 'Al Nassr', 'l', '#f6c400', '#0a3d91'],
+  ['psg', 'Paris Saint-Germain', 'c', '#0b1f4d', '#d7263d'], ['ajax', 'Ajax', 'c', '#fff', '#d7263d'],
+  ['inter-miami', 'Inter Miami', 'l', '#f7b5cd', '#111'], ['al-nassr', 'Al Nassr', 'l', '#f6c400', '#0a3d91'],
   ['lyon', 'Olympique de Lyon', 'l', '#fff', '#0a3d91'], ['psv', 'PSV Eindhoven', 'r', '#d7263d', '#fff'], ['feyenoord', 'Feyenoord', 'm', '#d7263d', '#fff'],
   ['universitario', 'Universitario (Perú)', 'l', '#f3e9d2', '#8e1f2f'], ['alianza-lima', 'Alianza Lima', 'r', '#0b1f4d', '#fff'], ['sporting-cristal', 'Sporting Cristal', 'l', '#4fc3f7', '#fff']
 ].sort((x, y) => x[1].localeCompare(y[1], 'es'));
@@ -125,11 +118,13 @@ const GRUPOS_CLUB = [['Argentina', CLUBES.slice(0, N_AR)], ['Del mundo', CLUBES_
 // Escudos cargados en la carpeta escudos/ (los que no están se muestran con los colores del club)
 const ESCUDOS = new Set('ajax,al-nassr,aldosivi,alianza-lima,argentinos,arsenal-fc,atl-tucuman,atletico-madrid,banfield,barcelona,barracas,bayern,belgrano,boca,central-cba,chelsea,colon,defensa,dortmund,estudiantes,estudiantes-rc,feyenoord,gimnasia,gimnasia-mza,godoy-cruz,huracan,ind-rivadavia,independiente,instituto,inter,inter-miami,juventus,lanus,liverpool,lyon,man-city,man-united,milan,newells,platense,psg,psv,racing,racing-cba,real-madrid,riestra,river,roma,rosario-central,san-lorenzo,sarmiento,seleccion-argentina,seleccion-peru,sporting-cristal,sportivo-belgrano,talleres,tigre,tottenham,union,universitario,velez'.split(','));
 const clubDe = (id) => CLUBES.find((c) => c[0] === id) || null;
+// Equipos que ya no se ofrecen (no tienen escudo). Si alguien los había elegido, quedan como "otro" con su nombre.
+const QUITADOS = { 'arsenal': 'Arsenal de Sarandí', 'chacarita': 'Chacarita', 'ferro': 'Ferro Carril Oeste', 'quilmes': 'Quilmes', 'san-martin-sj': 'San Martín (San Juan)', 'all-boys': 'All Boys', 'almirante-brown': 'Almirante Brown', 'atlanta': 'Atlanta', 'atl-rafaela': 'Atlético Rafaela', 'chaco-for-ever': 'Chaco For Ever', 'defensores-belgrano': 'Defensores de Belgrano', 'los-andes': 'Los Andes', 'mitre': 'Mitre (Santiago del Estero)', 'nueva-chicago': 'Nueva Chicago', 'olimpo': 'Olimpo', 'patronato': 'Patronato', 'san-martin-tuc': 'San Martín (Tucumán)', 'temperley': 'Temperley', 'sevilla': 'Sevilla', 'napoli': 'Napoli', 'marsella': 'Olympique de Marsella', 'benfica': 'Benfica', 'porto': 'Porto', 'sporting': 'Sporting de Lisboa', 'celtic': 'Celtic', 'flamengo': 'Flamengo', 'palmeiras': 'Palmeiras', 'santos': 'Santos', 'corinthians': 'Corinthians', 'penarol': 'Peñarol', 'nacional-uy': 'Nacional (Uruguay)', 'colo-colo': 'Colo-Colo', 'america': 'Club América', 'chivas': 'Chivas' };
 // Hasta 3 equipos: [{ c: id del club o 'otro', o: nombre si es otro }]
 const misClubes = (pf) => {
   pf = pf || getPerfil();
   const L = Array.isArray(pf.clubes) ? pf.clubes : (pf.club ? [{ c: pf.club, o: pf.otro || '' }] : []);
-  return L.filter((x) => x && (clubDe(x.c) || x.c === 'otro')).slice(0, 3);
+  return L.map((x) => (x && QUITADOS[x.c] ? { c: 'otro', o: x.o || QUITADOS[x.c] } : x)).filter((x) => x && (clubDe(x.c) || x.c === 'otro')).slice(0, 3);
 };
 function insignia(id, tam, otro) {
   const t0 = tam || 22;
