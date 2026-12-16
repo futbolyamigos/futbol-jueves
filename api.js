@@ -191,6 +191,9 @@
         nombreCelular: (disp, etiqueta, jugadorId) => q(sb.rpc('asignar_celular', { p_dispositivo: disp, p_etiqueta: etiqueta || '', p_jugador: jugadorId || null })),
         renombrar: (j, nombre) => q(sb.rpc('renombrar_jugador', { p_jugador: j, p_nombre: nombre })),
         perfil: (jid, nac, clubes) => q(sb.rpc('admin_perfil', { p_jugador: jid, p_nacimiento: nac || null, p_clubes: clubes || [] })),
+        convocar: (p, j, rol) => q(sb.rpc('convocar', { p_partido: p, p_jugador: j, p_rol: rol })),
+        plantelAgregar: (nombre) => q(sb.rpc('plantel_agregar', { p_nombre: nombre })),
+        formacion: (p, f) => q(sb.rpc('guardar_formacion', { p_partido: p, p_formacion: f })),
         config: (c) => q(sb.from('config').update(c).eq('id', 1))
       }
     };
@@ -276,6 +279,7 @@
     function reacomodar(pid) {
       const p = part(pid), I = DB.ins.filter((i) => i.partido_id === pid);
       I.filter((i) => i.estado === 'anotado').sort(porLlegada).slice(p.cupo).forEach((i) => (i.estado = 'suplente'));
+      if (DB.config.modo === 'convocatoria') return;   // el organizador elige a los titulares
       const hay = I.filter((i) => i.estado === 'anotado').length;
       I.filter((i) => i.estado === 'suplente').sort(porLlegada).slice(0, Math.max(p.cupo - hay, 0)).forEach((i) => (i.estado = 'anotado'));
       const ids = I.filter((i) => i.estado === 'anotado').sort(porLlegada).map((i) => i.jugador_id);
@@ -650,7 +654,17 @@
           if (!DB.jugadores.find((j) => j.id === jid)) throw new Error('No encontré ese jugador');
           DB.perfiles = DB.perfiles || {}; DB.perfiles[jid] = { nacimiento: nac || null, clubes: (clubes || []).slice(0, 3), actualizado: new Date().toISOString() };
         }),
-        config: (c) => adm(() => { Object.assign(DB.config, c); })
+        config: (c) => adm(() => { Object.assign(DB.config, c); }),
+        convocar: (pid, j, rol) => adm(() => {
+          const p = part(pid); if (!p) throw new Error('No hay partido');
+          const i = insDe(pid, j);
+          if (rol === 'no') { DB.ins = DB.ins.filter((x) => !(x.partido_id === pid && x.jugador_id === j)); return; }
+          if (rol === 'titular' && DB.ins.filter((x) => x.partido_id === pid && x.estado === 'anotado' && x.jugador_id !== j).length >= p.cupo) throw new Error('Ya tenés ' + p.cupo + ' titulares. Pasá uno a suplente primero.');
+          const e = rol === 'titular' ? 'anotado' : 'suplente';
+          if (i) i.estado = e; else DB.ins.push({ partido_id: pid, jugador_id: j, estado: e, pago: false, creado: sello(), invitado_por: null });
+        }),
+        plantelAgregar: (n) => adm(() => { const id = jugadorPorNombre(n); DB.config.plantel_fuera = (DB.config.plantel_fuera || []).filter((x) => x !== id); return id; }),
+        formacion: (pid, f) => adm(() => { const p = part(pid); if (!p) throw new Error('No hay partido'); p.formacion = JSON.parse(JSON.stringify(f || {})); })
       }
     };
   };

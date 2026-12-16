@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121220">
+<link rel="manifest" href="manifest.webmanifest?v=2026121221">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -640,6 +640,53 @@ td.gan{color:var(--tint);font-weight:600}
 .cu-nom small{font-size:12.5px;color:var(--mut);font-weight:500}
 .cu-cuando{font-size:13px;color:var(--mut);text-align:right;white-space:nowrap}
 .cu-cuando b{color:var(--ink)}.cu-hoy{color:rgb(var(--c1))!important}
+
+/* Modo del grupo */
+.tg{display:grid;gap:10px}.tg button{display:grid;grid-template-columns:40px 1fr 22px;align-items:center;gap:12px;text-align:left;padding:14px;border:0;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);color:var(--ink);font:inherit;cursor:pointer}
+.tg button.on{box-shadow:inset 0 0 0 2px rgb(var(--c1));background:rgb(var(--c1)/.12)}.tg .ico{font-size:28px;text-align:center}.tg b{display:block;font-size:16.5px}.tg small{display:block;color:var(--mut);font-size:13px;margin-top:2px;line-height:1.3}
+.tg .rad{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--sep)}.tg .on .rad{box-shadow:inset 0 0 0 7px rgb(var(--c1))}
+/* Rival y convocados */
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}.segb{position:relative;margin:0}.segb input{position:absolute;opacity:0;pointer-events:none}
+.segb span{display:grid;place-items:center;height:44px;border-radius:12px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);font-weight:700;cursor:pointer}
+.segb input:checked+span{background:var(--grad);color:#fff;box-shadow:none}.segb input:focus-visible+span{outline:2px solid rgb(var(--c1));outline-offset:2px}
+.cnt{display:flex;gap:8px;margin:0 0 12px}.cnt span{flex:1;text-align:center;padding:8px 4px;border-radius:12px;background:var(--fill);font-size:12.5px;color:var(--mut)}.cnt b{display:block;font-size:20px;color:var(--ink)}.cnt b small{font-size:13px;color:var(--mut)}
+.plant{list-style:none;margin:0;padding:0;display:grid;gap:6px}.plant li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 8px 7px 8px;border-radius:14px;background:var(--fill)}
+.plant .ck{width:30px;height:30px;border:0;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:15px;background:none;color:#fff;box-shadow:inset 0 0 0 2px var(--sep);cursor:pointer}
+.plant li.si .ck{background:rgb(var(--c1));box-shadow:none}.plant li.no .nm2{opacity:.6}
+.nm2{display:flex;flex-direction:column;min-width:0}.nm2>span{font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}.nm2 small{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rol{border:0;font:inherit;font-size:12.5px;font-weight:800;padding:0 12px;height:32px;border-radius:999px;background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer;white-space:nowrap}
+.rol.t{background:rgb(var(--c1)/.18);color:rgb(var(--c1));box-shadow:none}.pl-acc{display:flex;align-items:center;gap:2px}
+/* Widget en convocatoria */
+.wvs{margin:-4px 0 0;font-size:24px;font-weight:900;position:relative;z-index:1;line-height:1.15}.wvs small{font-size:14px;font-weight:700;opacity:.85;margin-left:8px;white-space:nowrap}
+.wconv{position:relative;z-index:1}.wcv-t{margin:0;font-size:26px;font-weight:900;letter-spacing:-.02em;line-height:1.1}.wcv-t.no{font-size:20px}.wcv-s{margin:4px 0 0;font-size:15px;font-weight:700;opacity:.9}.wcv-s .link{color:inherit;text-decoration:underline;font-size:14px;min-height:0;padding:0}
+.wsoy{display:grid;grid-template-columns:1fr auto;gap:8px}.wsoy select{height:44px;border-radius:12px;border:0;padding:0 12px;font:inherit;font-weight:600;color:#0b5f57;background:#fff}
+/* Cancha de formación */
+.esq{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.esq button{border:0;font:inherit;padding:7px 14px;border-radius:999px;font-weight:800;font-size:14px;background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer}.esq button.on{background:var(--grad);color:#fff;box-shadow:none}
+.eqt{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}.eqt button{border:0;font:inherit;height:40px;border-radius:12px;font-weight:800;font-size:13.5px;background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}.eqt button.on{box-shadow:inset 0 0 0 2px rgb(var(--c1));background:rgb(var(--c1)/.12)}
+.cancha{position:relative;width:100%;aspect-ratio:3/4.4;max-height:620px;border-radius:18px;overflow:hidden;background:repeating-linear-gradient(180deg,#2f8f4e 0 10%,#2a8447 10% 20%);box-shadow:inset 0 0 0 2px rgb(255 255 255/.55);user-select:none;-webkit-user-select:none}
+.cancha.dos-eq{aspect-ratio:3/4.8;max-height:680px}
+.cancha .ln{position:absolute;border:2px solid rgb(255 255 255/.55);pointer-events:none}.cancha .med{left:0;right:0;top:50%;height:0;border-width:2px 0 0}
+.cancha .cir{left:50%;top:50%;width:24%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%)}
+.cancha .ar1{left:22%;right:22%;bottom:0;height:15%;border-bottom:0}.cancha .ar2{left:22%;right:22%;top:0;height:15%;border-top:0}
+.cancha .ch1{left:38%;right:38%;bottom:0;height:6%;border-bottom:0}.cancha .ch2{left:38%;right:38%;top:0;height:6%;border-top:0}
+.sl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;width:76px}
+.sl .c{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;background:#fff;color:#0b5f57;box-shadow:0 3px 8px rgb(0 0 0/.35);touch-action:none;cursor:grab}
+.sl.pe .c{background:var(--grad);color:#fff;box-shadow:0 3px 8px rgb(0 0 0/.35),inset 0 0 0 2px rgb(255 255 255/.85)}
+.sl .t{font-size:11.5px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgb(0 0 0/.7);white-space:nowrap;max-width:76px;overflow:hidden;text-overflow:ellipsis}
+.sl.vac .c{background:rgb(255 255 255/.12);color:#fff;outline:2px dashed rgb(255 255 255/.75);outline-offset:-2px;box-shadow:none;font-size:20px;font-weight:600;cursor:pointer}
+.sl.ok .c{outline:3px solid #2fd8cc;outline-offset:2px;box-shadow:0 0 0 8px rgb(47 216 204/.25)}.sl.vac.ok .c{background:rgb(3 191 181/.3)}
+.sl.sobre .c{transform:scale(1.18);background:rgb(3 191 181/.55)}.sl.sel .c{outline:3px solid #fff;outline-offset:3px;transform:scale(1.08)}.sl.yo .c{outline:3px solid #ffd60a;outline-offset:2px}
+.sl .c.fant{opacity:.3}
+.arrastre{position:fixed;left:0;top:0;z-index:999;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:3px}
+.arrastre .c{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:15px;background:#fff;color:#0b5f57;box-shadow:0 14px 28px rgb(0 0 0/.45)}
+.arrastre.pe .c{background:var(--grad);color:#fff;box-shadow:0 14px 28px rgb(0 0 0/.45),inset 0 0 0 2px #fff}
+.arrastre .t{font-size:12px;font-weight:800;color:#fff;background:rgb(0 0 0/.55);padding:2px 8px;border-radius:999px}
+#formacion{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.bl{font-size:12.5px;font-weight:700;color:var(--mut);margin:12px 0 0}
+.banco{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding:10px;border-radius:16px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);min-height:58px;align-items:center}
+.banco .ch{display:flex;align-items:center;gap:7px;padding:5px 12px 5px 5px;border:0;border-radius:999px;background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);font:inherit;font-weight:700;font-size:14px;touch-action:none;cursor:grab}
+.banco .ch i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:900;background:#fff;color:#0b5f57}
+.banco .ch.pe i{background:var(--grad);color:#fff}.banco .ch.sel{box-shadow:inset 0 0 0 2px rgb(var(--c1));background:rgb(var(--c1)/.15)}.banco .ch.fant{opacity:.35}
 /* Lista corta */
 .lmini{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 .lmini li{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:12px;background:var(--fill)}
@@ -660,8 +707,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121220"></script>
-<script src="api.js?v=2026121220"></script>
-<script src="app.js?v=2026121220"></script>
+<script src="config.js?v=2026121221"></script>
+<script src="api.js?v=2026121221"></script>
+<script src="app.js?v=2026121221"></script>
 </body>
 </html>
