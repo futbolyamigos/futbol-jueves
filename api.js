@@ -82,12 +82,16 @@
           sb.rpc('mis_encuestas', { p_dispositivo: disp }).then((r) => r.data || { votos: {}, creadas: [] }, () => ({ votos: {}, creadas: [] })),
           sb.rpc('sugerencias_admin').then((r) => (r.error ? sb.from('sugerencias').select('id,texto,nombre,leida,creado').order('creado', { ascending: false }).limit(100).then((x) => x.data || [], () => []) : r.data || []), () => [])
         ]);
+        // MVP: votos del último partido y del historial (actualización 26; si no está, vacío)
+        const idsMvp = [...new Set([partido && partido.id].concat(historial.map((h) => h.id)).filter(Boolean))];
+        const mvp = idsMvp.length ? await sb.from('mvp_votos').select('partido_id,votante,elegido').in('partido_id', idsMvp).then((r) => (r.error ? [] : r.data || []), () => []) : [];
         // Posiciones de juego: la base solo se las da al organizador
         const posiciones = await sb.from('posiciones').select('jugador_id,pos').then((r) => (r.error ? [] : r.data || []), () => []);
         // Perfiles (edad y equipos): los ve todo el grupo (actualización 18; si no está, vacío)
         const perfiles = await sb.from('perfiles').select('jugador_id,nacimiento,clubes,actualizado').then((r) => (r.error ? [] : r.data || []), () => []);
-        return { perfiles, grupo, historial, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias, posiciones };
+        return { mvp, perfiles, grupo, historial, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias, posiciones };
       },
+      votarMvp: (pid, nombre, clave, elegido, disp) => q(sb.rpc('votar_mvp', { p_partido: pid, p_nombre: nombre, p_clave: clave || null, p_elegido: elegido, p_dispositivo: disp || '' })),
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
       amigo: (nombre, clave, amigoId, accion) => q(sb.rpc('gestionar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigoId, p_accion: accion })),
@@ -413,6 +417,7 @@
               encuestas: E.map(({ dispositivo, ...e }) => e),
               votos: DB.votos.filter((v) => ids.includes(v.encuesta_id)).map(({ dispositivo, ...v }) => v),
               mis: { votos: mv, creadas: DB.encuestas.filter((e) => e.dispositivo === disp).map((e) => e.id) },
+              mvp: (DB.mvp || []).map((v) => ({ partido_id: v.partido_id, votante: v.votante, elegido: v.elegido })),
               perfiles: Object.entries(DB.perfiles || {}).map(([k, v]) => ({ jugador_id: +k, nacimiento: v.nacimiento || null, clubes: v.clubes || [], actualizado: v.actualizado || '2026-01-01T00:00:00Z' })),
               posiciones: logueado ? Object.entries(DB.pos || {}).map(([k, v]) => ({ jugador_id: +k, pos: v })) : [],
               sugerencias: logueado ? [...DB.sugerencias].sort((x, y) => y.id - x.id).map(({ dispositivo, ...s }) => {
@@ -424,6 +429,18 @@
           })()
         });
       },
+      votarMvp: (pid, nombre, clave, elegido, disp) => run(() => {
+        const p = part(pid), H = 3600000;
+        if (!p || p.estado === 'cancelado' || window.ahoraAR() < window.inicioPartido(p) || window.ahoraAR() >= window.inicioPartido(p) + 48 * H) throw new Error('La votación del MVP de este partido está cerrada');
+        const j = DB.jugadores.find((x) => x.nombre.toLowerCase() === String(nombre || '').replace(/\s+/g, ' ').trim().toLowerCase());
+        const jugo = (id) => DB.ins.some((i) => i.partido_id === pid && i.jugador_id === id && (i.estado === 'anotado' || (i.estado === 'suplente' && DB.config.modo === 'convocatoria')));
+        if (!j || !jugo(j.id)) throw new Error('Solo votan los que jugaron este partido');
+        if (elegido === j.id) throw new Error('No te podés votar a vos mismo');
+        if (!jugo(elegido)) throw new Error('Ese jugador no jugó este partido');
+        DB.mvp = (DB.mvp || []).filter((v) => !(v.partido_id === pid && v.votante === j.id));
+        DB.mvp.push({ partido_id: pid, votante: j.id, elegido });
+        return { clave: null };
+      }),
       responder: (nombre, respuesta, clave, disp, equipo) => run(() => {
         const pid = exigirPartido();
         if (!disp || disp.length < 8) throw new Error('Actualizá la página e intentá de nuevo.');

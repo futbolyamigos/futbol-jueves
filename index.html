@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121221">
+<link rel="manifest" href="manifest.webmanifest?v=2026121224">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -465,6 +465,8 @@ td.gan{color:var(--tint);font-weight:600}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .aviso-cumple{margin:0 0 14px}.aviso-cumple .ae-ir{cursor:default;background:linear-gradient(135deg,#ff6fae 0%,#ff9f43 55%,#ffd23f 100%)!important;color:#3a1020;box-shadow:inset 0 1px 0 rgb(255 255 255/.6),0 8px 22px rgb(255 120 120/.35)!important;animation:none}
 .aviso-cumple .ae-x{color:#3a1020;background:rgb(255 255 255/.35)}
+.aviso-mvp .ae-ir{background:linear-gradient(180deg,rgb(255 255 255/.35) 0%,rgb(255 255 255/.08) 48%,rgb(255 255 255/0) 50%),linear-gradient(135deg,#ffd60a 0%,#ffb020 55%,#ff8a00 100%)!important;color:#3a2400;box-shadow:inset 0 1px 0 rgb(255 255 255/.6),0 10px 24px rgb(255 170 0/.35)!important}
+.aviso-mvp .ae-x{color:#3a2400;background:rgb(255 255 255/.35)}.avisos .aviso-enc+.aviso-enc{margin-top:14px}
 .ae-ir{display:flex;align-items:center;gap:12px;width:100%;padding:14px 46px 14px 14px;border:0;border-radius:20px;text-align:left;color:#fff;cursor:pointer;
   background:linear-gradient(180deg,rgb(255 255 255/.28) 0%,rgb(255 255 255/.06) 48%,rgb(255 255 255/0) 50%),var(--gradB);box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 10px 24px var(--glow);animation:aeEntra .45s cubic-bezier(.2,.8,.2,1)}
 .ae-ico{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;font-size:22px;background:rgb(255 255 255/.22)}
@@ -664,15 +666,15 @@ td.gan{color:var(--tint);font-weight:600}
 .esq{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.esq button{border:0;font:inherit;padding:7px 14px;border-radius:999px;font-weight:800;font-size:14px;background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer}.esq button.on{background:var(--grad);color:#fff;box-shadow:none}
 .eqt{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}.eqt button{border:0;font:inherit;height:40px;border-radius:12px;font-weight:800;font-size:13.5px;background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}.eqt button.on{box-shadow:inset 0 0 0 2px rgb(var(--c1));background:rgb(var(--c1)/.12)}
 .cancha{position:relative;width:100%;aspect-ratio:3/4.4;max-height:620px;border-radius:18px;overflow:hidden;background:repeating-linear-gradient(180deg,#2f8f4e 0 10%,#2a8447 10% 20%);box-shadow:inset 0 0 0 2px rgb(255 255 255/.55);user-select:none;-webkit-user-select:none}
-.cancha.dos-eq{aspect-ratio:3/4.8;max-height:680px}
+.cancha.dos-eq{aspect-ratio:3/5.6;max-height:820px}
 .cancha .ln{position:absolute;border:2px solid rgb(255 255 255/.55);pointer-events:none}.cancha .med{left:0;right:0;top:50%;height:0;border-width:2px 0 0}
 .cancha .cir{left:50%;top:50%;width:24%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%)}
 .cancha .ar1{left:22%;right:22%;bottom:0;height:15%;border-bottom:0}.cancha .ar2{left:22%;right:22%;top:0;height:15%;border-top:0}
 .cancha .ch1{left:38%;right:38%;bottom:0;height:6%;border-bottom:0}.cancha .ch2{left:38%;right:38%;top:0;height:6%;border-top:0}
-.sl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;width:76px}
-.sl .c{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;background:#fff;color:#0b5f57;box-shadow:0 3px 8px rgb(0 0 0/.35);touch-action:none;cursor:grab}
+.sl{position:absolute;transform:translate(-50%,-21px);display:flex;flex-direction:column;align-items:center;gap:3px;width:84px;max-width:120px}
+.sl .c{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:17px;background:#fff;color:#0b5f57;box-shadow:0 3px 8px rgb(0 0 0/.35);touch-action:none;cursor:grab}
 .sl.pe .c{background:var(--grad);color:#fff;box-shadow:0 3px 8px rgb(0 0 0/.35),inset 0 0 0 2px rgb(255 255 255/.85)}
-.sl .t{font-size:11.5px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgb(0 0 0/.7);white-space:nowrap;max-width:76px;overflow:hidden;text-overflow:ellipsis}
+.sl .t{font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgb(0 0 0/.75);text-align:center;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
 .sl.vac .c{background:rgb(255 255 255/.12);color:#fff;outline:2px dashed rgb(255 255 255/.75);outline-offset:-2px;box-shadow:none;font-size:20px;font-weight:600;cursor:pointer}
 .sl.ok .c{outline:3px solid #2fd8cc;outline-offset:2px;box-shadow:0 0 0 8px rgb(47 216 204/.25)}.sl.vac.ok .c{background:rgb(3 191 181/.3)}
 .sl.sobre .c{transform:scale(1.18);background:rgb(3 191 181/.55)}.sl.sel .c{outline:3px solid #fff;outline-offset:3px;transform:scale(1.08)}.sl.yo .c{outline:3px solid #ffd60a;outline-offset:2px}
@@ -685,8 +687,26 @@ td.gan{color:var(--tint);font-weight:600}
 .bl{font-size:12.5px;font-weight:700;color:var(--mut);margin:12px 0 0}
 .banco{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding:10px;border-radius:16px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);min-height:58px;align-items:center}
 .banco .ch{display:flex;align-items:center;gap:7px;padding:5px 12px 5px 5px;border:0;border-radius:999px;background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);font:inherit;font-weight:700;font-size:14px;touch-action:none;cursor:grab}
-.banco .ch i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:900;background:#fff;color:#0b5f57}
+.banco .ch i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:900;background:#fff;color:#0b5f57}
 .banco .ch.pe i{background:var(--grad);color:#fff}.banco .ch.sel{box-shadow:inset 0 0 0 2px rgb(var(--c1));background:rgb(var(--c1)/.15)}.banco .ch.fant{opacity:.35}
+
+/* MVP del partido */
+.mvp-gana{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;margin:0 0 12px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,rgb(255 214 10/.22),rgb(255 159 10/.12));box-shadow:inset 0 0 0 1px rgb(255 214 10/.35)}
+.mvp-gana span{font-size:13px;font-weight:700;color:var(--mut)}.mvp-gana b{font-size:20px;font-weight:900}.mvp-gana small{font-size:12.5px;color:var(--mut);font-weight:600}
+.mvp-mio{margin:0 0 10px;font-size:15px}.mvp-mio .link{margin-left:6px;font-size:14px}
+.mvp-op{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin-top:6px}
+.mvp-b{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 6px;border:0;border-radius:14px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep);color:var(--ink);font:inherit;cursor:pointer;min-width:0}
+.mvp-b.on{box-shadow:inset 0 0 0 2px #ffd60a;background:rgb(255 214 10/.14)}
+.mvp-i{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:16px;background:var(--grad);color:#fff}
+.mvp-t{font-size:13px;font-weight:700;text-align:center;line-height:1.2;overflow-wrap:anywhere}
+.mvp-res{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.mvp-res li{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 26px;align-items:center;gap:10px}
+.mvp-n{display:flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mvp-res li.top .mvp-n{font-weight:800}
+.mvp-bar{height:10px;border-radius:999px;background:var(--fill);overflow:hidden}.mvp-bar i{display:block;height:100%;border-radius:999px;background:var(--grad)}
+.mvp-res li.top .mvp-bar i{background:linear-gradient(90deg,#ffd60a,#ff9f0a)}
+.mvp-res b{text-align:right;font-variant-numeric:tabular-nums}
+.mvp-hist{margin:8px 0 6px;font-size:14px}.mvp-hist small{color:var(--mut)}
 /* Lista corta */
 .lmini{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 .lmini li{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:12px;background:var(--fill)}
@@ -707,8 +727,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121221"></script>
-<script src="api.js?v=2026121221"></script>
-<script src="app.js?v=2026121221"></script>
+<script src="config.js?v=2026121224"></script>
+<script src="api.js?v=2026121224"></script>
+<script src="app.js?v=2026121224"></script>
 </body>
 </html>
