@@ -890,7 +890,8 @@ function lista(admin) {
   if (!admin && !S.listaVer) {
     const yo = miJugador();
     const item = (i, k) => { const pr = perfilDe(i.jugador_id), e = pr ? edadDe(pr.nacimiento) : null;
-      return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span><span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}${escuditos(i.jugador_id, 15)}</span>${e !== null ? `<small>${e} años</small>` : ''}</span></li>`; };
+      const esc2 = escuditos(i.jugador_id, 16);
+      return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span><span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span><span class="lm-s">${esc2}${e !== null ? `<small>${e} años</small>` : ''}</span></span></li>`; };
     return `<section class="card" id="lista"><div class="ttop"><h2>Van</h2><span class="cuenta"><b>${tit.length}</b>/${p.cupo}</span></div>
       ${tit.length ? `<ol class="lmini">${tit.map((i, k) => item(i, k + 1)).join('')}</ol>` : '<p class="empty">Todavía no se anotó nadie. ¡Sé el primero!</p>'}
       ${sup.length ? `<p class="lm-sub">Suplentes</p><ol class="lmini">${sup.map((i, k) => item(i, k + 1)).join('')}</ol>` : ''}
@@ -2089,10 +2090,12 @@ const lineas = (e) => String(e).split('-').map(Number);
 function puestos(e) { const out = [{ k: '0-0', l: 0, i: 0, n: 1 }]; lineas(e).forEach((n, li) => { for (let i = 0; i < n; i++) out.push({ k: (li + 1) + '-' + i, l: li + 1, i, n }); }); return out; }
 const NOMBRE_LINEA = (l, total) => (l === 0 ? 'ARQ' : l === 1 ? 'DEF' : l === total ? 'DEL' : 'MED');
 // Dónde va cada puesto (en %): una cancha entera para un equipo, o media cancha por equipo
+// Ancho para el nombre de cada jugador en la cancha: todo el espacio entre él y su vecino, sin pisarse
+const anchoFicha = (n, pk, conv) => pk === '0-0' ? (conv ? 40 : 34) : n === 1 ? 44 : 100 / (n + 1) - 1.5;
 function lugarPuesto(pt, total, lado) {
   let y; const x = pt.l === 0 ? 50 : ((pt.i + 1) * 100) / (pt.n + 1);
   if (lado === 'todo') y = pt.l === 0 ? 88 : total === 1 ? 48 : 72 - ((pt.l - 1) * 52) / (total - 1);
-  else { const yb = pt.l === 0 ? 91.5 : total === 1 ? 70 : 81 - ((pt.l - 1) * 22) / (total - 1); y = lado === 'b' ? yb : 100 - yb; }
+  else { const yb = pt.l === 0 ? 91.5 : total === 1 ? 70 : 81.5 - ((pt.l - 1) * 25) / (total - 1); y = lado === 'b' ? yb : 100 - yb; }
   return { x: Math.min(88, Math.max(12, x)), y };
 }
 function equipoForm(k) {
@@ -2146,7 +2149,7 @@ function formacion(admin) {
   if (!admin && !hay) return '';
   const k = conv ? 'a' : (S.formEq === 'b' ? 'b' : 'a'), yo = miJugador(), sel = admin ? S.formSel : null;
   const nomEq = { a: conv ? D.config.nombre : 'Pecheras', b: 'Sin pechera' };
-  const ficha = (kk, jid, pk, pos, n) => `<div class="sl ${kk === 'a' && !conv ? 'pe' : 'sp'}${sel === jid ? ' sel' : ''}${yo && yo.id === jid ? ' yo' : ''}" style="left:${pos.x}%;top:${pos.y}%;width:${Math.min(36, 92 / (n + 0.3)).toFixed(1)}%"${admin && kk === k ? ` data-slot="${pk}" data-eq="${kk}"` : ''}>
+  const ficha = (kk, jid, pk, pos, n) => `<div class="sl ${kk === 'a' && !conv ? 'pe' : 'sp'}${sel === jid ? ' sel' : ''}${yo && yo.id === jid ? ' yo' : ''}" style="left:${pos.x}%;top:${pos.y}%;width:${anchoFicha(n, pk, conv).toFixed(1)}%"${admin && kk === k ? ` data-slot="${pk}" data-eq="${kk}"` : ''}>
       <span class="c"${admin && kk === k ? ` data-drag="${jid}" data-eq="${kk}" role="button" tabindex="0" aria-label="${esc(nombre(jid))}"` : ''}>${iniciales(nombre(jid))}</span><span class="t">${esc(nombre(jid))}</span></div>`;
   let cancha = '';
   eqs.forEach((kk) => {
@@ -2164,9 +2167,11 @@ function formacion(admin) {
     h += `<div class="esq" role="group" aria-label="Esquema">${esquemasDe(porLado()).map((e) => `<button type="button" class="${e === F[k].e ? 'on' : ''}" data-act="formEsq" data-k="${k}" data-e="${e}" aria-pressed="${e === F[k].e}">${e}</button>`).join('')}</div>`;
   } else {
     if (p.resultado) h += `<p class="ganador">${p.resultado === 'empate' ? '🤝 Empataron' : '🏆 Ganó ' + (p.resultado === 'a' ? 'Pecheras' : 'Sin pechera')}</p>`;
-    h += `<p class="hint" style="margin:0 0 10px">${conv ? 'Esquema ' + F.a.e : `🦺 Pecheras arriba (${F.a.e}) · ⚪ Sin pechera abajo (${F.b.e})`}${sug ? ' · Armada por la app según la posición de cada uno' : ''}</p>`;
+    const ht = [conv ? 'Esquema ' + F.a.e : '', sug ? 'Armada por la app según la posición de cada uno' : ''].filter(Boolean).join(' · ');
+    if (ht) h += `<p class="hint" style="margin:0 0 10px">${ht}</p>`;
   }
-  h += `<div class="cancha${conv ? '' : ' dos-eq'}" id="cancha"><i class="ln med"></i><i class="ln cir"></i><i class="ln ar1"></i><i class="ln ar2"></i><i class="ln ch1"></i><i class="ln ch2"></i>${cancha}</div>`;
+  const lados = conv ? '' : `<span class="lado la" aria-hidden="true">🦺 Pecheras</span><span class="lado lb" aria-hidden="true">⚪ Sin pechera</span>`;
+  h += `<div class="cancha${conv ? '' : ' dos-eq'}" id="cancha"><i class="ln med"></i><i class="ln cir"></i><i class="ln ar1"></i><i class="ln ar2"></i><i class="ln ch1"></i><i class="ln ch2"></i>${lados}${cancha}</div>`;
   if (admin) {
     const B = F[k].banco;
     h += `<p class="bl">${conv ? 'Titulares sin ubicar' : (k === 'a' ? '🦺 ' : '⚪ ') + nomEq[k] + ' sin ubicar'} · arrastralos a un puesto</p>
@@ -2256,15 +2261,26 @@ async function imagenConvocatoria() {
   return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('x'))), 'image/png'));
 }
 // Escribe el nombre entero, centrado: achica la letra y, si no entra, lo parte en dos renglones
-function nombreCompleto(g, txt, x, y, max, F) {
-  let t = 30; g.font = '800 ' + t + 'px ' + F;
-  while (g.measureText(txt).width > max && t > 22) { t -= 1; g.font = '800 ' + t + 'px ' + F; }
-  if (g.measureText(txt).width <= max) { g.fillText(txt, x, y); return; }
+// Nombre completo en la imagen: en un renglón o partido en dos. tamNombre da la letra más grande con la que entra.
+function partirNombre(g, txt) {
   const w = txt.split(/\s+/); let mejor = [txt, ''], peor = Infinity;
   for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(g.measureText(a).width, g.measureText(b).width); if (m < peor) { peor = m; mejor = [a, b]; } }
-  if (!mejor[1]) { while (g.measureText(txt).width > max && t > 16) { t -= 1; g.font = '800 ' + t + 'px ' + F; } g.fillText(txt, x, y); return; }
-  while (Math.max(g.measureText(mejor[0]).width, g.measureText(mejor[1]).width) > max && t > 16) { t -= 1; g.font = '800 ' + t + 'px ' + F; }
-  g.fillText(mejor[0], x, y - t * 0.1); g.fillText(mejor[1], x, y + t * 1.05);
+  return mejor;
+}
+function tamNombre(g, txt, max, F) {
+  for (let t = 30; t > 16; t--) {
+    g.font = '800 ' + t + 'px ' + F;
+    if (g.measureText(txt).width <= max) return t;
+    const [a, b] = partirNombre(g, txt); if (b && t <= 26 && Math.max(g.measureText(a).width, g.measureText(b).width) <= max) return t;
+  }
+  return 16;
+}
+function nombreCompleto(g, txt, x, y, max, F, t) {
+  t = t || tamNombre(g, txt, max, F); g.font = '800 ' + t + 'px ' + F;
+  if (g.measureText(txt).width <= max) { g.fillText(txt, x, y); return; }
+  const [a, b] = partirNombre(g, txt);
+  if (!b) { g.fillText(txt, x, y); return; }
+  g.fillText(a, x, y - t * 0.1); g.fillText(b, x, y + t * 1.05);
 }
 async function imagenFormacion(auto) {
   try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
@@ -2281,6 +2297,10 @@ async function imagenFormacion(auto) {
   g.beginPath(); g.arc(cx + cw / 2, cy + ch / 2, 110, 0, Math.PI * 2); g.stroke();
   g.strokeRect(cx + cw * 0.22, cy, cw * 0.56, ch * 0.15); g.strokeRect(cx + cw * 0.22, cy + ch * 0.85, cw * 0.56, ch * 0.15);
   const eqs = conv ? ['a'] : ['a', 'b'];
+  const anchoNom = (pt) => Math.min(pt.n === 1 ? 380 : 290, cw / (pt.n + 1) - 16);
+  // Todos los nombres con la misma letra: la que hace entrar al más largo
+  let tN = 30;
+  eqs.forEach((k) => { const f = formDe(k, auto); puestos(f.e).forEach((pt) => { const jid = f.p[pt.k]; if (jid) tN = Math.min(tN, tamNombre(g, nombre(jid), anchoNom(pt), F0)); }); });
   eqs.forEach((k) => {
     const f = formDe(k, auto), total = lineas(f.e).length;
     puestos(f.e).forEach((pt) => {
@@ -2292,11 +2312,23 @@ async function imagenFormacion(auto) {
       if (!conv && k === 'a') { g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke(); }
       g.fillStyle = !conv && k === 'a' ? '#fff' : TEMA.c3; g.font = '900 34px ' + F0; g.textAlign = 'center'; g.fillText(iniciales(nombre(jid)).replace(/&amp;/g, '&'), x, y + 11);
       g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 6;
-      nombreCompleto(g, nombre(jid), x, y + 76, Math.min(250, cw / (pt.n + (pt.l === 0 ? 0 : 0.35)) - 14), F0); g.shadowBlur = 0; g.textAlign = 'left';
+      nombreCompleto(g, nombre(jid), x, y + 76, anchoNom(pt), F0, tN); g.shadowBlur = 0; g.textAlign = 'left';
     });
   });
+  if (!conv) {
+    const cartel = (txt, y, pe) => {
+      g.font = '800 30px ' + F0; const w = g.measureText(txt).width + 44, x = cx + 22;
+      rrect(g, x, y, w, 54, 27);
+      if (pe) { const gg = g.createLinearGradient(x, y, x + w, y + 54); gg.addColorStop(0, TEMA.b[0]); gg.addColorStop(1, TEMA.b[2]); g.fillStyle = gg; } else g.fillStyle = '#fff';
+      g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 10; g.fill(); g.shadowBlur = 0;
+      if (pe) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); }
+      g.fillStyle = pe ? '#fff' : TEMA.c3; g.fillText(txt, x + 22, y + 38);
+    };
+    cartel('🦺 Pecheras', cy + 22, true);
+    cartel('⚪ Sin pechera', cy + ch - 76, false);
+  }
   g.restore();
-  if (!conv) { g.font = '800 30px ' + F0; g.fillStyle = '#fff'; g.fillText('🦺 Pecheras ' + formDe('a').e, cx, H - 60); g.textAlign = 'right'; g.fillText('⚪ Sin pechera ' + formDe('b').e, cx + cw, H - 60); g.textAlign = 'left'; }
+  if (!conv) { g.font = '700 28px ' + F0; g.globalAlpha = 0.85; g.fillStyle = '#fff'; g.fillText('Fútbol con amigos', cx, H - 60); g.globalAlpha = 1; }
   else { g.font = '700 28px ' + F0; g.globalAlpha = 0.85; g.fillStyle = '#fff'; g.fillText('Esquema ' + formDe('a').e + ' · Fútbol con amigos', cx, H - 60); g.globalAlpha = 1; }
   return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('x'))), 'image/png'));
 }
@@ -2427,7 +2459,37 @@ function render() {
   if (foco) { const el = document.getElementById(foco); if (el && el.focus) el.focus({ preventScroll: true }); }
   try { pedirClima(); } catch (e) {}
   ajustarEstado();
+  ajustarListaCorta();
+  ajustarCancha();
   if (document.getElementById('mPrev')) previaMensaje();
+}
+// Cancha: todos los nombres con la misma letra, la más grande con la que ningún nombre toca a otro jugador
+function ajustarCancha() {
+  const c = document.getElementById('cancha'); if (!c || !c.clientWidth) return;
+  const S = [...c.querySelectorAll('.sl:not(.vac)')]; if (!S.length) return;
+  const T = S.map((s) => s.querySelector('.t')), O = [...c.querySelectorAll('.sl .c, .sl .t, .lado')];
+  const toca = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  const bien = () => {
+    const R = new Map(O.map((e) => [e, e.getBoundingClientRect()])), C = c.getBoundingClientRect();
+    return T.every((t) => { const r = R.get(t); return t.scrollWidth <= t.clientWidth + 0.5 && r.bottom <= C.bottom + 1 && O.every((e) => e === t || e.parentNode === t.parentNode || !toca(r, R.get(e))); });
+  };
+  for (let k = 1; k >= 0.7 - 1e-9; k -= 0.04) { c.style.setProperty('--kc', +k.toFixed(2)); if (bien()) return; }
+}
+// Lista corta: todos los nombres con el mismo tamaño de letra, el más grande que hace entrar completos a todos.
+// Primero prueba en un renglón; si la letra quedaría muy chica, usa hasta dos renglones.
+function ajustarListaCorta() {
+  const card = document.getElementById('lista'), L = card ? [...card.querySelectorAll('.lmini')] : [];
+  if (!L.length) return;
+  const N = [...card.querySelectorAll('.lmini .lm-n')], X = [...card.querySelectorAll('.lmini .lm-s')]; if (!N.length || !N[0].clientWidth) return;
+  const poner = (k, modo) => L.forEach((ol) => { ol.style.setProperty('--k', k); ol.classList.toggle('dos-l', modo >= 2); ol.classList.toggle('ult', modo === 9); });
+  const anchoOk = () => [...N, ...X].every((n) => n.scrollWidth <= n.clientWidth + 0.5);
+  poner(1, 1);
+  let k1 = 1; [...N, ...X].forEach((n) => { if (n.clientWidth && n.scrollWidth > n.clientWidth) k1 = Math.min(k1, n.clientWidth / n.scrollWidth); });
+  if (k1 >= 0.86) return poner(Math.floor(k1 * 100) / 100, 1);
+  const entra = (lineas) => anchoOk() && N.every((n) => n.scrollHeight <= parseFloat(getComputedStyle(n).lineHeight) * lineas + 1);
+  for (const [lineas, min] of [[2, 0.72], [3, 0.62]]) for (let k = 1; k >= min - 1e-9; k -= 0.04) { poner(+k.toFixed(2), lineas); if (entra(lineas)) return; }
+  poner(0.62, 9); // último recurso: un nombre larguísimo puede partirse
+
 }
 
 // Achica el cartel grande (SE JUEGA / SUSPENDIDO…) hasta que entre en su lugar, con cualquier tipografía y ancho.
@@ -2451,7 +2513,7 @@ function ajustarEstado() {
   });
 }
 let tAjuste;
-addEventListener('resize', () => { clearTimeout(tAjuste); tAjuste = setTimeout(ajustarEstado, 80); });
+addEventListener('resize', () => { clearTimeout(tAjuste); tAjuste = setTimeout(() => { ajustarEstado(); ajustarListaCorta(); ajustarCancha(); }, 80); });
 try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustarEstado); } catch (e) {}
 
 async function recargar() {

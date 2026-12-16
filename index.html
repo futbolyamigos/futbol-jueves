@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121224">
+<link rel="manifest" href="manifest.webmanifest?v=2026121226">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -666,15 +666,20 @@ td.gan{color:var(--tint);font-weight:600}
 .esq{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.esq button{border:0;font:inherit;padding:7px 14px;border-radius:999px;font-weight:800;font-size:14px;background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer}.esq button.on{background:var(--grad);color:#fff;box-shadow:none}
 .eqt{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}.eqt button{border:0;font:inherit;height:40px;border-radius:12px;font-weight:800;font-size:13.5px;background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}.eqt button.on{box-shadow:inset 0 0 0 2px rgb(var(--c1));background:rgb(var(--c1)/.12)}
 .cancha{position:relative;width:100%;aspect-ratio:3/4.4;max-height:620px;border-radius:18px;overflow:hidden;background:repeating-linear-gradient(180deg,#2f8f4e 0 10%,#2a8447 10% 20%);box-shadow:inset 0 0 0 2px rgb(255 255 255/.55);user-select:none;-webkit-user-select:none}
-.cancha.dos-eq{aspect-ratio:3/5.6;max-height:820px}
+.cancha.dos-eq{aspect-ratio:3/6.4;max-height:960px}
+.cancha.dos-eq .sl{transform:translate(-50%,-18px)}.cancha.dos-eq .sl .c{width:36px;height:36px;font-size:15px}.cancha.dos-eq .sl .t{font-size:calc(11px * var(--kc,1))}
 .cancha .ln{position:absolute;border:2px solid rgb(255 255 255/.55);pointer-events:none}.cancha .med{left:0;right:0;top:50%;height:0;border-width:2px 0 0}
 .cancha .cir{left:50%;top:50%;width:24%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%)}
 .cancha .ar1{left:22%;right:22%;bottom:0;height:15%;border-bottom:0}.cancha .ar2{left:22%;right:22%;top:0;height:15%;border-top:0}
 .cancha .ch1{left:38%;right:38%;bottom:0;height:6%;border-bottom:0}.cancha .ch2{left:38%;right:38%;top:0;height:6%;border-top:0}
 .sl{position:absolute;transform:translate(-50%,-21px);display:flex;flex-direction:column;align-items:center;gap:3px;width:84px;max-width:120px}
+.cancha .lado{position:absolute;left:2%;z-index:1;pointer-events:none;padding:3px 8px;border-radius:999px;font-size:10.5px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgb(0 0 0/.3)}
+.cancha .lado.la{top:1.6%;background:var(--grad);color:#fff;box-shadow:0 0 0 1.5px #fff,0 2px 6px rgb(0 0 0/.3)}
+.cancha .lado.lb{bottom:1.6%;background:#fff;color:#0b5f57}
+@media (max-width:359px){.cancha .sl{transform:translate(-50%,-16px)}.cancha .sl .c{width:32px;height:32px;font-size:13px}.cancha .sl .t{font-size:calc(10px * var(--kc,1))}.cancha.dos-eq .sl{transform:translate(-50%,-15px)}.cancha.dos-eq .sl .c{width:30px;height:30px;font-size:12.5px}.cancha .lado{font-size:9.5px;padding:2px 7px}}
 .sl .c{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:17px;background:#fff;color:#0b5f57;box-shadow:0 3px 8px rgb(0 0 0/.35);touch-action:none;cursor:grab}
 .sl.pe .c{background:var(--grad);color:#fff;box-shadow:0 3px 8px rgb(0 0 0/.35),inset 0 0 0 2px rgb(255 255 255/.85)}
-.sl .t{font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgb(0 0 0/.75);text-align:center;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+.sl .t{font-size:calc(11.5px * var(--kc,1));font-weight:800;color:#fff;text-shadow:0 1px 3px rgb(0 0 0/.85),0 0 2px rgb(0 0 0/.6);text-align:center;line-height:1.15;max-width:100%;overflow-wrap:normal}
 .sl.vac .c{background:rgb(255 255 255/.12);color:#fff;outline:2px dashed rgb(255 255 255/.75);outline-offset:-2px;box-shadow:none;font-size:20px;font-weight:600;cursor:pointer}
 .sl.ok .c{outline:3px solid #2fd8cc;outline-offset:2px;box-shadow:0 0 0 8px rgb(47 216 204/.25)}.sl.vac.ok .c{background:rgb(3 191 181/.3)}
 .sl.sobre .c{transform:scale(1.18);background:rgb(3 191 181/.55)}.sl.sel .c{outline:3px solid #fff;outline-offset:3px;transform:scale(1.08)}.sl.yo .c{outline:3px solid #ffd60a;outline-offset:2px}
@@ -709,13 +714,19 @@ td.gan{color:var(--tint);font-weight:600}
 .mvp-hist{margin:8px 0 6px;font-size:14px}.mvp-hist small{color:var(--mut)}
 /* Lista corta */
 .lmini{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
-.lmini li{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:12px;background:var(--fill)}
+.lmini{grid-auto-rows:1fr;--k:1}
+.lmini li{display:flex;align-items:center;gap:7px;min-width:0;padding:7px 7px;border-radius:12px;background:var(--fill);height:100%;box-sizing:border-box}
 .lmini li.yo{box-shadow:inset 0 0 0 1.5px rgb(var(--c1)/.7)}
-.lmini .n{width:22px;height:22px;font-size:11.5px}
+.lmini .n{width:22px;height:22px;font-size:11.5px;flex:none}
 .lm-t{display:flex;flex-direction:column;min-width:0;line-height:1.2}
-.lm-t small{color:var(--mut);font-size:11.5px;font-weight:600;margin-top:1px}
-.lm-n{display:flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap;overflow:hidden;min-width:0}
-.lm-n .escs{flex:none}
+.lm-t{flex:1}
+.lm-n{display:block;font-weight:700;font-size:calc(15px * var(--k));white-space:nowrap;overflow:hidden;min-width:0}
+.lm-n{line-height:1.2}
+.lmini.dos-l .lm-n{white-space:normal;overflow-wrap:normal}.lmini.ult .lm-n{overflow-wrap:anywhere}
+.lm-s{display:flex;align-items:center;gap:6px;margin-top:2px;min-height:16px;min-width:0;overflow:hidden}
+.lm-s .escs{flex:none;margin:0}
+.lm-s:empty{display:none}
+.lm-s small{color:var(--mut);font-size:calc(12px * var(--k));font-weight:600;white-space:nowrap}
 .lm-sub{margin:12px 0 6px;color:var(--mut);font-size:13px;font-weight:700}
 .lm-mas{margin:8px 0 0;color:var(--mut);font-size:13.5px;text-align:center}
 .lm-btns{margin-top:12px}.lm-btns .btn{white-space:nowrap;padding-left:8px;padding-right:8px}
@@ -727,8 +738,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121224"></script>
-<script src="api.js?v=2026121224"></script>
-<script src="app.js?v=2026121224"></script>
+<script src="config.js?v=2026121226"></script>
+<script src="api.js?v=2026121226"></script>
+<script src="app.js?v=2026121226"></script>
 </body>
 </html>
