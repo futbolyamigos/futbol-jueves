@@ -1390,6 +1390,56 @@ async function cargarDuenoMsj() { S.duenoMsj = 'cargando'; try { S.duenoMsj = AP
 const sinLeer = () => (Array.isArray(S.duenoMsj) ? S.duenoMsj.filter((m) => !m.leido).length : 0);
 const fHora = (ts) => { const d = new Date(ts); return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone: 'America/Argentina/Cordoba' }) + ' · ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Cordoba' }); };
 // Cajón en Ajustes para que el organizador te escriba
+/* ---------- Avisos al celular del organizador (notificaciones) ---------- */
+const b64u = (t) => { const b = atob((t + '='.repeat((4 - (t.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+const epDemo = () => 'https://demo.avisos/' + miDispositivo();
+function soporteAvisos() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const instalada = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || !window.isSecureContext) return ios && !instalada ? 'ios' : 'no';
+  return Notification.permission === 'denied' ? 'bloq' : 'ok';
+}
+async function regSW() {
+  if (!(await navigator.serviceWorker.getRegistration())) { try { await navigator.serviceWorker.register('sw.js'); } catch (e) { /* sigue */ } }
+  return Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('No se pudo preparar el celular para los avisos. Recargá la página y probá de nuevo.')), 8000))]);
+}
+async function miSuscripcion() { if (API.demo) return { endpoint: epDemo(), demo: true }; return (await regSW()).pushManager.getSubscription(); }
+async function revisarAvisos() {
+  const s = soporteAvisos();
+  if (s !== 'ok') S.av = { st: s };
+  else { try { const sub = await miSuscripcion(); S.av = { st: sub && (await API.avisos.estado(sub.endpoint)) ? 'on' : 'off' }; } catch (e) { S.av = { st: 'off' }; } }
+  if (document.getElementById('avisos')) render();
+}
+async function activarAvisos() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Bloqueaste los avisos. Habilitalos en los ajustes del navegador para esta página.' : 'Tocá «Permitir» para recibir los avisos.');
+  if (API.demo) return API.avisos.activar(epDemo(), 'demo', 'demo');
+  const key = await API.avisos.clave(), reg = await regSW();
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+  const j = sub.toJSON();
+  return API.avisos.activar(j.endpoint, j.keys.p256dh, j.keys.auth);
+}
+async function apagarAvisos() {
+  const sub = await miSuscripcion(); if (!sub) return;
+  await API.avisos.desactivar(sub.endpoint);
+  if (!sub.demo) try { await sub.unsubscribe(); } catch (e) { /* ya estaba */ }
+}
+function avisosCard() {
+  if (!S.av) { S.av = { st: 'cargando' }; setTimeout(revisarAvisos, 0); }
+  const st = S.av.st, dueno = S.sesion && S.sesion.dueno;
+  let h = `<section class="card" id="avisos"><div class="ttop"><h2>🔔 Avisos al celular</h2>${st === 'on' ? '<span class="av-on">✓ Activados</span>' : ''}</div>
+    <p class="hint" style="margin:0 0 6px">Te llega una notificación al celular cuando:</p>
+    <ul class="av-que"><li>💸 Un jugador avisa que te transfirió</li><li>💡 Te mandan una sugerencia</li>${dueno ? '<li>✉️ Un organizador te escribe</li><li>💰 Pagan un grupo</li>' : ''}</ul>`;
+  if (st === 'cargando') h += '<p class="hint" style="margin:0">Revisando…</p>';
+  else if (st === 'ios') h += '<p class="av-nota">📱 En iPhone: tocá <b>Compartir</b> → <b>Agregar a inicio</b>, abrí la app desde ese ícono y activá los avisos ahí.</p>';
+  else if (st === 'no') h += '<p class="av-nota">Este navegador no permite avisos. Probá desde Chrome o desde la app instalada.</p>';
+  else if (st === 'bloq') h += '<p class="av-nota">Los avisos están bloqueados para esta página. Habilitalos en los ajustes del navegador (el candado 🔒 junto a la dirección → Notificaciones → Permitir) y recargá.</p>';
+  else if (st === 'on') h += '<div class="dos"><button class="btn ghost" data-act="avProbar">🔔 Probar</button><button class="btn ghost" data-act="avApagar">Desactivar</button></div>';
+  else h += '<button class="btn full" data-act="avActivar">🔔 Activar avisos en este celular</button><p class="hint" style="margin:8px 0 0">Se activan en cada celular por separado.</p>';
+  return h + '</section>';
+}
+
 function contactoDueno() {
   if (!S.sesion || S.sesion.dueno) return '';
   if (S.misMsj === undefined) setTimeout(cargarMisMsj, 0);
@@ -2396,7 +2446,7 @@ function tAjustes() {
     <p class="lbl">Color de botones y detalles</p>
     <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === ta.color}"><i style="background:${lin(t.g)}"></i><span>${esc(t.n)}${k === 'verde' ? '<small>original</small>' : ''}</span></button>`).join('')}</div></section>`;
   const manual = `<a class="aviso-sug" href="info/manual.html" target="_blank" rel="noopener">📘 Manual del organizador: cómo usar cada parte de la app <span aria-hidden="true">›</span></a>`;
-  return contactoDueno() + manual + modoCard() + colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
+  return avisosCard() + contactoDueno() + manual + modoCard() + colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
     <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
     <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120" autocomplete="off" placeholder="Empezá a escribir y elegí de la lista"></label>
@@ -2749,6 +2799,19 @@ document.addEventListener('click', (e) => {
       const el = id, n = nombre(el);
       hacer(async () => { const r = await API.votarMvp(pid, yo.nombre, claveDe(yo.nombre), el, miDispositivo()); if (r && r.clave) setYo(yo.nombre, r.clave); S.mvpCambiar = false; }, `Votaste a ${n} como MVP 🏅`);
       break; }
+    case 'avActivar':
+      b.disabled = true;
+      activarAvisos().then(() => { S.av = { st: 'on' }; toast('🔔 Listo: te van a llegar los avisos a este celular'); render(); },
+        (e) => { toast(e.message || 'No se pudieron activar los avisos'); S.av = null; render(); });
+      break;
+    case 'avApagar':
+      b.disabled = true;
+      apagarAvisos().then(() => { S.av = { st: 'off' }; toast('Avisos desactivados en este celular'); render(); }, (e) => { toast(e.message); b.disabled = false; });
+      break;
+    case 'avProbar':
+      b.disabled = true;
+      API.avisos.probar().then(() => { toast(API.demo ? 'En tu grupo real te llega: «🔔 ¡Listo! Los avisos funcionan»' : '🔔 Te mandamos una prueba. Debería llegarte en unos segundos.'); b.disabled = false; }, (e) => { toast(e.message); b.disabled = false; });
+      break;
     case 'mvpCambiar': S.mvpCambiar = !S.mvpCambiar; render(); break;
     case 'mvpTodos': S.mvpTodos = !S.mvpTodos; render(); break;
     case 'modoGrupo': cambiarModo(b.dataset.m); break;

@@ -31,6 +31,8 @@
       return data || {};
     }
     const q = async (pr) => { const { data, error } = await pr; if (error) throw new Error(error.message); return data; };
+    // Avisa al celular del organizador (función "avisar"). Si la función no está creada, no pasa nada.
+    const avisar = () => { try { sb.functions.invoke('avisar', { body: {} }).catch(() => {}); } catch (e) { /* sin avisos */ } };
     return {
       demo: false,
       async cargar() {
@@ -102,7 +104,7 @@
         if (r.error) throw new Error(r.error.message);
         return r.data;
       },
-      avisarPago: (nombre, clave, si) => q(sb.rpc('avisar_pago', { p_nombre: nombre, p_clave: clave || null, p_si: si })),
+      avisarPago: async (nombre, clave, si) => { const r = await q(sb.rpc('avisar_pago', { p_nombre: nombre, p_clave: clave || null, p_si: si })); if (si) avisar(); return r; },
       sumarAComida: (nombre) => q(sb.rpc('sumar_a_comida', { p_nombre: nombre })),
       // Nombre actual del jugador de esta clave (por si el organizador se lo corrigió)
       miNombre: (clave, disp) => sb.rpc('mi_nombre', { p_clave: clave || null, p_dispositivo: disp || '' }).then((r) => (r.error ? null : r.data), () => null),
@@ -119,7 +121,7 @@
       quitarVoto: (e, disp) => q(sb.rpc('quitar_voto', { p_encuesta: e, p_dispositivo: disp })),
       cerrarEncuesta: (e, c, disp) => q(sb.rpc('cerrar_encuesta', { p_encuesta: e, p_cerrada: c, p_dispositivo: disp || '' })),
       borrarEncuesta: (e, disp) => q(sb.rpc('borrar_encuesta', { p_encuesta: e, p_dispositivo: disp || '' })),
-      sugerir: (texto, nombre, disp, equipo) => q(sb.rpc('enviar_sugerencia', { p_texto: texto, p_nombre: nombre || '', p_dispositivo: disp, p_equipo: equipo || '' })),
+      sugerir: async (texto, nombre, disp, equipo) => { const r = await q(sb.rpc('enviar_sugerencia', { p_texto: texto, p_nombre: nombre || '', p_dispositivo: disp, p_equipo: equipo || '' })); avisar(); return r; },
       quienSoy: (disp) => sb.rpc('quien_soy', { p_dispositivo: disp }).then((r) => r.data || null, () => null),
       registrar: (nombre, accion, disp, equipo) => sb.rpc('registrar', { p_nombre: nombre, p_accion: accion, p_dispositivo: disp, p_equipo: equipo }).then(() => {}, () => {}),
       async sesion() {
@@ -148,7 +150,19 @@
       duenoDiasPrueba: (n) => q(sb.rpc('dueno_dias_prueba', { p_dias: n })),
       duenoExtender: (id, dias) => q(sb.rpc('dueno_extender_prueba', { p_id: id, p_dias: dias })),
       // Mensajes de los organizadores al dueño (actualización 21)
-      contactarDueno: (tipo, texto) => q(sb.rpc('contactar_dueno', { p_tipo: tipo, p_texto: texto })),
+      contactarDueno: async (tipo, texto) => { const r = await q(sb.rpc('contactar_dueno', { p_tipo: tipo, p_texto: texto })); avisar(); return r; },
+      // Avisos al celular del organizador
+      avisos: {
+        clave: async () => {
+          const { data, error } = await sb.functions.invoke('avisar', { method: 'GET' });
+          if (error || !data || !data.publica) throw new Error('Los avisos todavía no están listos: falta crear la función «avisar» en Supabase.');
+          return data.publica;
+        },
+        activar: (e, p, a) => q(sb.rpc('avisos_activar', { p_endpoint: e, p_p256dh: p, p_auth: a })),
+        desactivar: (e) => q(sb.rpc('avisos_desactivar', { p_endpoint: e })),
+        estado: (e) => q(sb.rpc('avisos_estado', { p_endpoint: e })),
+        probar: async () => { await q(sb.rpc('avisos_probar')); await sb.functions.invoke('avisar', { body: {} }); },
+      },
       misMensajesDueno: () => sb.rpc('mis_mensajes_dueno').then((r) => (r.error ? null : r.data || []), () => null),
       duenoMensajes: () => sb.rpc('dueno_mensajes').then((r) => (r.error ? null : r.data || []), () => null),
       duenoMensajeLeido: (id, leido) => q(sb.rpc('dueno_mensaje_leido', { p_id: id, p_leido: leido })),
@@ -569,6 +583,13 @@
       diasPrueba: () => ok(DIAS_PRUEBA_DEMO.n),
       duenoDiasPrueba: (n) => { DIAS_PRUEBA_DEMO.n = n; return ok(); },
       duenoExtender: (id, dias) => { const g = DUENO.find((x) => x.id === id); if (g) { const base = Math.max(Date.now(), g.prueba_hasta ? new Date(g.prueba_hasta).getTime() : 0); g.prueba_hasta = new Date(base + dias * 864e5).toISOString(); g.en_prueba = !g.activo; } return ok(); },
+      avisos: {
+        clave: () => ok('demo'),
+        activar: (e) => run(() => { DB.avisos = [...new Set([...(DB.avisos || []), e])]; }),
+        desactivar: (e) => run(() => { DB.avisos = (DB.avisos || []).filter((x) => x !== e); }),
+        estado: (e) => ok((DB.avisos || []).includes(e)),
+        probar: () => run(() => { if (!(DB.avisos || []).length) throw new Error('Primero activá los avisos en este celular'); }),
+      },
       contactarDueno: (tipo, texto) => { if (String(texto || '').trim().length < 3) return Promise.reject(new Error('Escribí tu mensaje')); MSJ.unshift({ id: Date.now(), tipo, texto: String(texto).trim(), creado: new Date().toISOString(), leido: false, email: 'demo@ejemplo.com', grupo: 'Fútbol del barrio', slug: 'demo', mio: true }); return ok(); },
       misMensajesDueno: () => ok(MSJ.filter((m) => m.mio).map((m) => ({ ...m }))),
       duenoMensajes: () => ok(MSJ.map((m) => ({ ...m }))),
