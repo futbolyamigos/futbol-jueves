@@ -3123,11 +3123,37 @@ function cargarScript(src) {
 // Permite instalar la página como app (PWA / APK)
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 
+// ¿A qué grupo pertenece este celular? (para cuando entran a la dirección sola, sin ?g=)
+// 1) el último grupo que abrió; 2) el grupo de sus datos guardados; 3) si es de cuando la app era de un solo grupo,
+// la base lo confirma con su clave. Si no, null: nunca se abre un grupo cualquiera.
+async function grupoDeEsteCelular(cliente) {
+  const L = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const conNombre = (k) => { try { return !!(JSON.parse(L(k)) || {}).nombre; } catch (e) { return false; } };
+  const ult = L('futbol-ultimo-grupo'); if (ult && /^[a-z0-9-]{3,40}$/.test(ult)) return ult;
+  const K = []; try { for (let i = 0; i < localStorage.length; i++) K.push(localStorage.key(i)); } catch (e) { /* sin datos */ }
+  const suf = (re) => K.map((k) => k.match(re)).filter(Boolean);
+  const conYo = suf(/^futbol-yo-v2:([a-z0-9-]{3,40})$/).filter((m) => conNombre(m[0]));
+  if (conYo.length) return conYo[0][1];
+  const conClave = suf(/^futbol-claves:([a-z0-9-]{3,40})$/);
+  if (conClave.length) return conClave[0][1];
+  let claves = []; try { claves = Object.values(JSON.parse(L('futbol-claves')) || {}).filter((x) => typeof x === 'string').slice(0, 20); } catch (e) { /* sin claves */ }
+  if (!claves.length && !conNombre('futbol-yo-v2')) return null;
+  try { const r = await cliente.rpc('grupo_legado', { p_claves: claves, p_dispositivo: L('futbol-dispositivo') || '' }); return !r.error && typeof r.data === 'string' && r.data ? r.data : null; } catch (e) { return null; }
+}
+
 (async function init() {
   const cfg = window.FUTBOL_CONFIG || {};
   try {
     if (cfg.supabaseUrl && cfg.supabaseKey) {
       await cargarScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.0/dist/umd/supabase.js');
+      // Dirección sola (sin ?g= ni #admin): va al grupo de este celular o, si no tiene, a la página de información
+      if (!GRUPO && !location.search && (!location.hash || location.hash === '#')) {
+        const g = await grupoDeEsteCelular(window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey));
+        let sesion = false; try { sesion = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (e) { /* sin datos */ }
+        if (g) { location.replace('?g=' + encodeURIComponent(g)); return; }
+        if (!sesion) { location.replace('info/'); return; }
+        history.replaceState(null, '', location.pathname + '#admin');   // organizador con la sesión abierta: a su panel
+      }
       API = window.crearApiSupabase(window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, GRUPO ? { global: { headers: { 'x-grupo': GRUPO } } } : {}));
     } else {
       API = window.crearApiDemo();
@@ -3143,6 +3169,11 @@ try { if ('serviceWorker' in navigator && location.protocol === 'https:') naviga
     if (n && n.toLowerCase() !== actual.toLowerCase()) setYo(n, claveDe(n));
   } catch (e) {}
   await recargar();
+  // Recordar el grupo de este celular, para cuando abra la dirección sola (o la app instalada)
+  try {
+    if (GRUPO && D && !D.sinGrupo) localStorage.setItem('futbol-ultimo-grupo', GRUPO);
+    else if (GRUPO && D && D.sinGrupo && localStorage.getItem('futbol-ultimo-grupo') === GRUPO) localStorage.removeItem('futbol-ultimo-grupo');
+  } catch (e) { /* sin almacenamiento */ }
   arrancarPerfil();
   cargarFeriados();
 })();
