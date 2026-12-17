@@ -2,13 +2,17 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>
+// Mudanza: si la página se abre desde la dirección vieja de GitHub, salta a futbolconamigos.com.ar con el mismo grupo
+if (location.hostname === 'futbolyamigos.github.io') location.replace('https://futbolconamigos.com.ar' + location.pathname.replace(/^\/futbol-jueves/, '') + location.search + location.hash);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fútbol con amigos · Armá el partido de tu grupo</title>
-<meta name="description" content="Tus jugadores se anotan con un link. La app arma la lista, los equipos y las cuentas. Pago único de $20.000.">
+<meta name="description" content="Para fútbol 5, 7 u 11, el día que juegue tu grupo: tus jugadores se anotan con un link y la app arma la lista, los equipos y las cuentas. Pago único de $20.000.">
 <meta name="theme-color" content="#018076">
 <meta property="og:title" content="Fútbol con amigos · Armá el partido de tu grupo">
 <meta property="og:description" content="Tus jugadores se anotan con un link. La app arma la lista, los equipos y las cuentas.">
-<meta property="og:image" content="https://futbolyamigos.github.io/futbol-jueves/info/poster.jpg">
+<meta property="og:image" content="https://futbolconamigos.com.ar/info/poster.jpg">
 <meta property="og:type" content="website">
 <link rel="icon" href="icono.png">
 <style>
@@ -131,7 +135,7 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
     <div class="ap">
       <p class="kick">Para el que organiza el partido</p>
       <h1>Armá el partido de tu grupo <em>sin perseguir a nadie</em></h1>
-      <p class="bajada">Tus jugadores se anotan con un link. La app arma la lista, los equipos y las cuentas.</p>
+      <p class="bajada">El día que juegue tu grupo, tus jugadores se anotan con un link. La app arma la lista, los equipos y las cuentas.</p>
       <a class="btn" href="../?crear=1#admin">Crear mi grupo</a>
       <p class="precio-mini"><b>$20.000</b> · pago único · sin cuotas</p>
       <p class="precio-mini prueba-chip solo-prueba" hidden>🎁 Probalo gratis <b class="dp">7 días</b> antes de pagar</p>
@@ -171,6 +175,8 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
         <div class="func card ap"><div class="e">💸</div><h3>La cancha</h3><p>Cuánto paga cada uno y quién ya pagó.</p></div>
         <div class="func card ap"><div class="e">📊</div><h3>Encuestas</h3><p>Qué día jugamos, qué comemos.</p></div>
         <div class="func card ap"><div class="e">🏆</div><h3>Estadísticas</h3><p>Partidos jugados y ganados.</p></div>
+        <div class="func card ap"><div class="e">📆</div><h3>Cualquier día</h3><p>Martes, jueves o domingo: cuando juegue tu grupo.</p></div>
+        <div class="func card ap"><div class="e">⚽</div><h3>Fútbol 5, 7 u 11</h3><p>Elegís la modalidad y el cupo se acomoda.</p></div>
         <div class="func card ap"><div class="e">🎨</div><h3>Tus colores</h3><p>Modo oscuro o claro y el color que quieras.</p></div>
         <div class="func card ap"><div class="e">🛡️</div><h3>Perfil y escudos</h3><p>Hasta 3 equipos y la edad de cada uno.</p></div>
         <div class="func card ap"><div class="e">🎂</div><h3>Cumpleaños</h3><p>Avisa al grupo cuando alguien cumple.</p></div>
@@ -180,6 +186,7 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
       <div class="pantallas">
         <figure class="ap"><div class="cel chico"><img src="pantalla-lista.jpg" alt="Lista de anotados" width="390" height="844"></div><figcaption>La lista</figcaption></figure>
         <figure class="ap"><div class="cel chico"><img src="pantalla-equipos.jpg" alt="Equipos armados y tercer tiempo" width="390" height="844"></div><figcaption>Los equipos</figcaption></figure>
+        <figure class="ap"><div class="cel chico"><img src="pantalla-tercer.jpg" alt="Tercer tiempo: quiénes se quedan y quién le pasa plata a quién" width="390" height="844"></div><figcaption>El tercer tiempo</figcaption></figure>
         <figure class="ap"><div class="cel chico"><img src="pantalla-perfil.jpg" alt="Perfil del jugador con sus equipos, su edad y la apariencia" width="390" height="844"></div><figcaption>Tu perfil</figcaption></figure>
       </div>
     </div>
@@ -229,7 +236,7 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
   </section>
 
   <div class="wrap final ap">
-    <h2>¿Arrancamos este jueves?</h2>
+    <h2>¿Armamos el próximo partido?</h2>
     <a class="btn" href="../?crear=1#admin">Crear mi grupo <small>· $20.000</small></a>
   </div>
 </main>

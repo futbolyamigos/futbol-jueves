@@ -2,6 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>
+// Mudanza: si la página se abre desde la dirección vieja de GitHub, salta a futbolconamigos.com.ar con el mismo grupo
+if (location.hostname === 'futbolyamigos.github.io') location.replace('https://futbolconamigos.com.ar' + location.pathname.replace(/^\/futbol-jueves/, '') + location.search + location.hash);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Manual del organizador · Fútbol con amigos</title>
 <meta name="description" content="Paso a paso para organizar el partido de tu grupo con Fútbol con amigos.">
@@ -84,7 +88,7 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
 <section class="paso con-img" id="p1"><div>
   <h2><span class="n">1</span>Creá tu cuenta</h2>
   <ol>
-    <li>Entrá a <code>futbolyamigos.github.io/futbol-jueves/info</code> y tocá <span class="b">Crear mi grupo</span>.</li>
+    <li>Entrá a <code>futbolconamigos.com.ar/info</code> y tocá <span class="b">Crear mi grupo</span>.</li>
     <li>Poné tu mail y una contraseña (de 6 letras o números como mínimo) y tocá <span class="b">Crear cuenta</span>.</li>
     <li>Listo: entrás directo, sin tener que confirmar nada por mail.</li>
   </ol>
@@ -98,7 +102,7 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
     <li>Elegí el <b>link del grupo</b>: solo letras, números y guiones. Si lo dejás vacío, se arma solo con el nombre.</li>
     <li>Tocá <span class="b">Crear grupo</span>.</li>
   </ol>
-  <p>El link de tu grupo queda así: <code>futbolyamigos.github.io/futbol-jueves/?g=los-del-martes</code>. Es el que les vas a pasar a tus jugadores.</p>
+  <p>El link de tu grupo queda así: <code>futbolconamigos.com.ar/?g=los-del-martes</code>. Es el que les vas a pasar a tus jugadores.</p>
   <p class="ojo">⚠️ <b>Un mail = un grupo.</b> Con cada mail se puede tener un solo grupo. Para armar otro grupo hace falta otro mail.</p>
 </div><figure class="cap"><img src="manual/02-grupo.jpg" alt="Pantalla para armar el grupo"><figcaption>Nombre y link del grupo</figcaption></figure></section>
 
