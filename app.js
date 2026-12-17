@@ -1056,6 +1056,7 @@ function tercerTiempo(admin) {
   } else {
     h += '<p class="hint" style="margin-top:0">Cargá lo que pusiste para las compras y la app divide entre todos los que se quedan.</p>';
   }
+  if (C.length || G.length) h += `<p class="lbl" style="margin:16px 0 0">Mandar las cuentas al grupo</p><div class="dos tt-comp"><button class="btn sm" data-act="compartirTercer">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeTercer()))}" target="_blank" rel="noopener">💬 Texto</a></div>`;
   if (ab) h += `<form id="fGasto" class="gastoform">
       <div class="grid2"><label>¿Quién puso?<input name="pagador" id="gPag" data-keep list="jlc" maxlength="30" value="${esc(yoN)}" required autocomplete="off"></label>
       <label>Monto<input name="monto" id="gMonto" data-keep type="number" min="1" step="1" inputmode="numeric" placeholder="$" required></label></div>
@@ -2290,6 +2291,70 @@ document.addEventListener('click', (e) => {
 }, true);
 
 /* ---------- Imágenes: convocatoria y formación ---------- */
+/* ---------- Tercer tiempo para compartir: texto para WhatsApp e imagen ---------- */
+function mensajeTercer() {
+  const p = D.partido, C = D.comida || [], G = D.gastos || [], k = cuentas();
+  let t = `🍖 *Tercer tiempo* · ${D.config.nombre}\n📅 ${fechaLarga(p.fecha)}\n\n`;
+  t += C.length ? `*Se quedan ${C.length}:* ${C.map((c) => nombre(c.jugador_id)).join(', ')}\n` : 'Todavía no se anotó nadie.\n';
+  if (G.length) {
+    t += `\n🧾 *Gastos*\n${G.map((g) => `• ${nombre(g.jugador_id)}: ${pesos(g.monto)}${g.detalle ? ' (' + g.detalle + ')' : ''}`).join('\n')}\n`;
+    t += `\nTotal ${pesos(k.total)} entre ${k.n} · *Cada uno ${pesos(k.cada)}*${redondeo('tercer') ? ' (redondeado)' : ''}\n`;
+    t += k.pasos.length ? `\n💸 *Quién le pasa a quién*\n${k.pasos.map((x) => `• ${nombre(x.de)} → ${nombre(x.a)}: ${pesos(x.m)}`).join('\n')}\n` : (k.n ? '\n✅ Está todo parejo: nadie le debe a nadie.\n' : '');
+  }
+  return t + '\n' + urlPublica();
+}
+// Parte un texto en renglones que entren en el ancho
+function renglones(g, txt, max) {
+  const L = []; let a = '';
+  String(txt).split(/\s+/).forEach((w) => { const b = a ? a + ' ' + w : w; if (g.measureText(b).width <= max || !a) a = b; else { L.push(a); a = w; } });
+  if (a) L.push(a); return L;
+}
+async function imagenTercer() {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const p = D.partido, C = D.comida || [], G = D.gastos || [], k = cuentas();
+  const F = '-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif', W = 1080, X = 90, ancho = W - 2 * X;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = 5000; const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, W, 2200); gr.addColorStop(0, TEMA.b[0]); gr.addColorStop(0.55, TEMA.b[1]); gr.addColorStop(1, TEMA.b[2]); g.fillStyle = gr; g.fillRect(0, 0, W, 5000);
+  const caja = (y0, h) => { rrect(g, X - 30, y0, ancho + 60, h, 34); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fill(); g.fillStyle = '#fff'; };
+  const der = (txt, x, y) => { g.textAlign = 'right'; g.fillText(txt, x, y); g.textAlign = 'left'; };
+  rrect(g, X, 80, ancho, 92, 46); g.fillStyle = 'rgba(0,0,0,0.16)'; g.fill();
+  g.fillStyle = '#fff'; g.font = '800 40px ' + F; g.fillText(cortar(g, '⚽ ' + D.config.nombre, ancho - 70), X + 36, 140);
+  g.font = '900 96px ' + F; g.fillText('🍖 Tercer tiempo', X, 300);
+  g.font = '700 38px ' + F; g.globalAlpha = 0.92; g.fillText(cortar(g, '📅 ' + fechaLarga(p.fecha) + ' · ' + (C.length === 1 ? '1 se queda' : C.length + ' se quedan'), ancho), X, 366); g.globalAlpha = 1;
+  let y = 366;
+  if (C.length) {
+    g.font = '600 34px ' + F; const L = renglones(g, C.map((c) => nombre(c.jugador_id)).join(' · '), ancho);
+    y += 34; L.forEach((l) => { y += 48; g.globalAlpha = 0.9; g.fillText(l, X, y); }); g.globalAlpha = 1;
+  }
+  if (G.length) {
+    // Totales
+    y += 50; caja(y, 190);
+    const col = ancho / 3;
+    [['TOTAL', pesos(k.total)], ['ENTRE', String(k.n)], ['CADA UNO', pesos(k.cada)]].forEach(([a, b], i) => {
+      g.font = '800 26px ' + F; g.globalAlpha = 0.8; g.fillText(a, X + i * col, y + 62); g.globalAlpha = 1;
+      g.font = (i === 2 ? '900 64px ' : '800 52px ') + F; g.fillText(b, X + i * col, y + 140);
+    });
+    y += 190;
+    // Gastos
+    y += 80; g.font = '800 30px ' + F; g.globalAlpha = 0.85; g.fillText('🧾 GASTOS', X, y); g.globalAlpha = 1;
+    G.forEach((x) => { y += 64; g.font = '700 38px ' + F; g.fillText(cortar(g, nombre(x.jugador_id) + (x.detalle ? ' · ' + x.detalle : ''), ancho - 260), X, y); g.font = '800 38px ' + F; der(pesos(x.monto), X + ancho, y); });
+    // Quién le pasa a quién
+    y += 90; g.font = '800 30px ' + F; g.globalAlpha = 0.85; g.fillText('💸 QUIÉN LE PASA A QUIÉN', X, y); g.globalAlpha = 1;
+    if (k.pasos.length) {
+      y += 20;
+      k.pasos.forEach((x) => { y += 84; caja(y - 58, 78); g.font = '700 38px ' + F; g.fillText(cortar(g, nombre(x.de) + '  →  ' + nombre(x.a), ancho - 280), X, y - 6); g.font = '900 42px ' + F; der(pesos(x.m), X + ancho, y - 6); });
+    } else { y += 64; g.font = '700 38px ' + F; g.fillText(k.n ? '✅ Está todo parejo' : 'Falta anotarse', X, y); }
+    if (redondeo('tercer')) { y += 56; g.font = '600 28px ' + F; g.globalAlpha = 0.8; g.fillText('Montos redondeados', X, y); g.globalAlpha = 1; }
+  } else {
+    y += 90; g.font = '700 38px ' + F; g.fillText('Todavía no hay gastos cargados.', X, y);
+  }
+  const H = Math.max(1350, y + 190);
+  g.globalAlpha = 0.75; g.font = '700 26px ' + F; g.fillText('⚽ Fútbol con amigos', X, H - 92);
+  g.globalAlpha = 0.9; g.font = '600 30px ' + F; g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), ancho), X, H - 50); g.globalAlpha = 1;
+  const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(cv, 0, 0);
+  return new Promise((ok, mal) => out.toBlob((b) => (b ? ok(b) : mal(new Error('x'))), 'image/png'));
+}
+
 async function imagenConvocatoria() {
   try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
   const p = D.partido, { tit, sup } = grupos(), F = '-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif', W = 1080, X = 90, ancho = W - 2 * X;
@@ -2818,6 +2883,7 @@ document.addEventListener('click', (e) => {
       b.disabled = true;
       API.avisos.probar().then(() => { toast(API.demo ? 'En tu grupo real te llega: «🔔 ¡Listo! Los avisos funcionan»' : '🔔 Te mandamos una prueba. Debería llegarte en unos segundos.'); b.disabled = false; }, (e) => { toast(e.message); b.disabled = false; });
       break;
+    case 'compartirTercer': compartirImagen(imagenTercer, mensajeTercer(), 'tercer-tiempo.png'); break;
     case 'mvpCambiar': S.mvpCambiar = !S.mvpCambiar; render(); break;
     case 'mvpTodos': S.mvpTodos = !S.mvpTodos; render(); break;
     case 'modoGrupo': cambiarModo(b.dataset.m); break;
