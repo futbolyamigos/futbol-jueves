@@ -540,7 +540,7 @@ function encuestas(admin) {
   if (!E.length) h += `<p class="hint" style="margin:0 0 12px">${H.length ? 'No hay encuestas abiertas. Las finalizadas quedan en el historial, más abajo.' : 'Armá una votación: qué comemos, qué día jugamos o lo que se te ocurra. Después mandala al grupo.'}</p>`;
   if (E.length && !yoN) h += `<label class="enc-nom">Tu nombre para votar<input id="encNombre" data-keep maxlength="30" autocomplete="off" list="jlcE" placeholder="Tu nombre"></label>`;
   E.forEach((e) => {
-    const vs = V.filter((v) => v.encuesta_id === e.id), tot = vs.length, mio = mis.votos[e.id] ?? mis.votos[String(e.id)];
+    const vs = V.filter((v) => v.encuesta_id === e.id), tot = vs.length, mio = miVotoEnc(e);
     const maneja = admin || (mis.creadas || []).includes(e.id);
     h += `<div class="enc" id="enc-${e.id}"><p class="enc-q">${esc(e.pregunta)}</p>
       <p class="enc-meta">${e.creado_por ? 'Por ' + esc(nombre(e.creado_por)) + ' · ' : ''}${tot === 1 ? '1 voto' : tot + ' votos'}</p>
@@ -1211,10 +1211,16 @@ function amigos() {
     <p class="hint">Solo vos o el organizador los pueden bajar.</p></section>`;
 }
 
-// Aviso al entrar: encuestas abiertas en las que este celular todavía no votó
+// Qué votó yo en una encuesta: por este celular o, si no, por mi nombre (por si cambié de celular o de navegador)
+function miVotoEnc(e) {
+  const mis = (D.mis && D.mis.votos) || {}, m = mis[e.id] ?? mis[String(e.id)];
+  if (m !== undefined) return m;
+  const yo = miJugador(), v = yo && (D.votos || []).find((x) => x.encuesta_id === e.id && x.jugador_id === yo.id);
+  return v ? v.opcion : undefined;
+}
+// Aviso al entrar: encuestas abiertas en las que todavía no voté
 function encuestasSinVotar() {
-  const mis = (D.mis && D.mis.votos) || {};
-  return (D.encuestas || []).filter((e) => !e.cerrada && mis[e.id] === undefined && mis[String(e.id)] === undefined);
+  return (D.encuestas || []).filter((e) => !e.cerrada && miVotoEnc(e) === undefined);
 }
 function avisoEncuesta() {
   const L = encuestasSinVotar();

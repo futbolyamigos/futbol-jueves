@@ -23,14 +23,25 @@
       return;
     }
     if (location.hash.indexOf('#migrar=') === 0) {
-      // Llegan los datos de la dirección vieja: si acá todavía no sabe quién sos, se copian todos; si ya sabe, solo lo que falta
+      // Llegan los datos de la dirección vieja:
+      // - si acá todavía no sabe quién sos, se copian todos;
+      // - si ya sabe y sos la misma persona que allá, recupera tu celular de antes y suma lo que falta;
+      // - si es otra persona, solo se suma lo que falta.
       var p = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8).replace(/-/g, '+').replace(/_/g, '/'))))), d = (p && p.d) || {}, pisar = !tieneYo();
-      Object.keys(d).forEach(function (k) { if (/^futbol-/.test(k) && typeof d[k] === 'string' && (pisar || LS.getItem(k) === null)) LS.setItem(k, d[k]); });
-      LS.setItem('futbol-migrado', '1');
+      var nom = function (j) { try { return String((JSON.parse(j) || {}).nombre || '').replace(/\s+/g, ' ').trim().toLowerCase(); } catch (e) { return ''; } };
+      var mismo = !pisar && Object.keys(d).some(function (k) { return /^futbol-yo-v2/.test(k) && nom(d[k]) && nom(d[k]) === nom(LS.getItem(k)); });
+      Object.keys(d).forEach(function (k) {
+        if (!/^futbol-/.test(k) || typeof d[k] !== 'string') return;
+        if (pisar || LS.getItem(k) === null || (mismo && k === 'futbol-dispositivo')) { LS.setItem(k, d[k]); return; }
+        if (/^futbol-claves/.test(k)) { // claves de nombres: se suman las que falten
+          try { var a = JSON.parse(LS.getItem(k)) || {}, b = JSON.parse(d[k]) || {}; Object.keys(b).forEach(function (n) { if (!a[n]) a[n] = b[n]; }); LS.setItem(k, JSON.stringify(a)); } catch (e) {}
+        }
+      });
+      LS.setItem('futbol-migrado2', '1');
       history.replaceState(null, '', location.pathname + location.search + (/^#[\w=&-]*$/.test(p.h || '') ? p.h : ''));
-    } else if (/^(www\.)?futbolconamigos\.com\.ar$/.test(location.hostname) && !LS.getItem('futbol-migrado') && Date.now() < Date.UTC(2027, 11, 31)) {
-      // Primera vez en la dirección nueva: pasa un instante por la vieja a buscar los datos y vuelve
-      LS.setItem('futbol-migrado', '1');
+    } else if (/^(www\.)?futbolconamigos\.com\.ar$/.test(location.hostname) && !LS.getItem('futbol-migrado2') && Date.now() < Date.UTC(2027, 11, 31)) {
+      // Primera vez en la dirección nueva (o con esta versión del puente): pasa un instante por la vieja a buscar los datos y vuelve
+      LS.setItem('futbol-migrado2', '1');
       location.replace('https://futbolyamigos.github.io/futbol-jueves/puente.html#' + encodeURIComponent(location.href));
     }
   } catch (e) { /* si algo falla, la app sigue normal */ }
@@ -43,7 +54,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121230">
+<link rel="manifest" href="manifest.webmanifest?v=2026121231">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -776,8 +787,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121230"></script>
-<script src="api.js?v=2026121230"></script>
-<script src="app.js?v=2026121230"></script>
+<script src="config.js?v=2026121231"></script>
+<script src="api.js?v=2026121231"></script>
+<script src="app.js?v=2026121231"></script>
 </body>
 </html>
