@@ -2,10 +2,6 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<script>
-// Mudanza: si la página se abre desde la dirección vieja de GitHub, salta a futbolconamigos.com.ar con el mismo grupo
-if (location.hostname === 'futbolyamigos.github.io') location.replace('https://futbolconamigos.com.ar' + location.pathname.replace(/^\/futbol-jueves/, '') + location.search + location.hash);
-</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Manual del organizador · Fútbol con amigos</title>
 <meta name="description" content="Paso a paso para organizar el partido de tu grupo con Fútbol con amigos.">
@@ -81,14 +77,14 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
   <h1>Cómo organizar el partido de tu grupo, paso a paso</h1>
   <p>Todo lo que podés hacer con la app, desde que creás tu grupo hasta que se juega el partido y se pasan las cuentas del tercer tiempo.</p>
   <div class="indice"><b>Contenido</b><ol>
-    <li><a href="#p1">Creá tu cuenta</a></li><li><a href="#p2">Armá tu grupo</a></li><li><a href="#p3">Probá gratis y activá tu grupo</a></li><li><a href="#p4">Configurá tu grupo</a></li><li><a href="#p5">Abrí el partido de la semana</a></li><li><a href="#p6">Avisos de feriados</a></li><li><a href="#p7">Pasá el link a tus jugadores</a></li><li><a href="#p8">Cómo se anotan los jugadores</a></li><li><a href="#p9">Perfil, escudos y cumpleaños</a></li><li><a href="#p10">Cupo y suplentes</a></li><li><a href="#p11">Posiciones de juego</a></li><li><a href="#p12">Los equipos</a></li><li><a href="#p13">¿Se juega? y el clima</a></li><li><a href="#p14">El cobro de la cancha</a></li><li><a href="#p15">Tercer tiempo y cuentas</a></li><li><a href="#p16">Encuestas</a></li><li><a href="#p17">Después del partido y estadísticas</a></li><li><a href="#p18">Nombres, celulares y sugerencias</a></li><li><a href="#p19">Modo Convocatoria de equipo</a></li><li><a href="#p20">MVP del partido</a></li><li><a href="#p21">Avisos en tu celular</a></li><li><a href="#p22">Preguntas frecuentes</a></li>
+    <li><a href="#p1">Creá tu cuenta</a></li><li><a href="#p2">Armá tu grupo</a></li><li><a href="#p3">Probá gratis y activá tu grupo</a></li><li><a href="#p4">Configurá tu grupo</a></li><li><a href="#p5">Abrí el partido de la semana</a></li><li><a href="#p6">Avisos de feriados</a></li><li><a href="#p7">Pasá el link a tus jugadores</a></li><li><a href="#p8">Cómo se anotan los jugadores</a></li><li><a href="#p9">Perfil, escudos y cumpleaños</a></li><li><a href="#p10">Cupo y suplentes</a></li><li><a href="#p11">Posiciones de juego</a></li><li><a href="#p12">Los equipos</a></li><li><a href="#p13">¿Se juega? y el clima</a></li><li><a href="#p14">El cobro de la cancha</a></li><li><a href="#p15">Tercer tiempo y cuentas</a></li><li><a href="#p16">Encuestas</a></li><li><a href="#p17">Después del partido y estadísticas</a></li><li><a href="#p18">Nombres, celulares y sugerencias</a></li><li><a href="#p19">Modo Convocatoria de equipo</a></li><li><a href="#p20">MVP del partido</a></li><li><a href="#p21">Preguntas frecuentes</a></li>
   </ol></div>
 </header>
 
 <section class="paso con-img" id="p1"><div>
   <h2><span class="n">1</span>Creá tu cuenta</h2>
   <ol>
-    <li>Entrá a <code>futbolconamigos.com.ar/info</code> y tocá <span class="b">Crear mi grupo</span>.</li>
+    <li>Entrá a <code>futbolyamigos.github.io/futbol-jueves/info</code> y tocá <span class="b">Crear mi grupo</span>.</li>
     <li>Poné tu mail y una contraseña (de 6 letras o números como mínimo) y tocá <span class="b">Crear cuenta</span>.</li>
     <li>Listo: entrás directo, sin tener que confirmar nada por mail.</li>
   </ol>
@@ -102,7 +98,7 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
     <li>Elegí el <b>link del grupo</b>: solo letras, números y guiones. Si lo dejás vacío, se arma solo con el nombre.</li>
     <li>Tocá <span class="b">Crear grupo</span>.</li>
   </ol>
-  <p>El link de tu grupo queda así: <code>futbolconamigos.com.ar/?g=los-del-martes</code>. Es el que les vas a pasar a tus jugadores.</p>
+  <p>El link de tu grupo queda así: <code>futbolyamigos.github.io/futbol-jueves/?g=los-del-martes</code>. Es el que les vas a pasar a tus jugadores.</p>
   <p class="ojo">⚠️ <b>Un mail = un grupo.</b> Con cada mail se puede tener un solo grupo. Para armar otro grupo hace falta otro mail.</p>
 </div><figure class="cap"><img src="manual/02-grupo.jpg" alt="Pantalla para armar el grupo"><figcaption>Nombre y link del grupo</figcaption></figure></section>
 
@@ -340,18 +336,7 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
 </div></section>
 
 <section class="paso" id="p21"><div>
-  <h2><span class="n">21</span>🔔 Avisos en tu celular</h2>
-  <ul>
-    <li>En <span class="b">Ajustes</span> → <b>🔔 Avisos al celular</b> tocá <span class="b">Activar avisos</span> y después <b>Permitir</b>.</li>
-    <li>Te llega una notificación cuando un jugador <b>avisa que te transfirió</b> o te <b>manda una sugerencia</b>. Al tocarla se abre tu panel.</li>
-    <li>Con <span class="b">🔔 Probar</span> ves si te llegan. Con <span class="b">Desactivar</span> dejan de llegar a ese celular.</li>
-    <li>Se activan en cada celular por separado.</li>
-    <li>En <b>iPhone</b> primero agregá la app a la pantalla de inicio (Compartir → Agregar a inicio), abrila desde ese ícono y activalos ahí.</li>
-  </ul>
-</div></section>
-
-<section class="paso" id="p22"><div>
-  <h2><span class="n">22</span>Preguntas frecuentes</h2>
+  <h2><span class="n">21</span>Preguntas frecuentes</h2>
   <dl class="faq">
     <dt>¿Cuántos días dura la prueba gratis?</dt><dd>Los ves arriba de tu panel apenas creás el grupo, junto con la fecha en que termina.</dd>
     <dt>¿Mis jugadores tienen que pagar o instalar algo?</dt><dd>No. Entran con el link desde cualquier celular. Pagás solo vos, una vez.</dd>
