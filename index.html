@@ -3,8 +3,38 @@
 <head>
 <meta charset="utf-8">
 <script>
-// Mudanza: si la página se abre desde la dirección vieja de GitHub, salta a futbolconamigos.com.ar con el mismo grupo
-if (location.hostname === 'futbolyamigos.github.io') location.replace('https://futbolconamigos.com.ar' + location.pathname.replace(/^\/futbol-jueves/, '') + location.search + location.hash);
+// Mudanza a futbolconamigos.com.ar: los datos del jugador (quién es, su clave, su perfil) quedan guardados
+// en cada dirección por separado. Esto los pasa de la dirección vieja de GitHub a la nueva, una sola vez.
+(function () {
+  try {
+    var LS = localStorage;
+    var paquete = function (h) {
+      var d = {};
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (/^futbol-/.test(k) && !/^futbol-(demo|feriados|migrado)/.test(k)) d[k] = LS.getItem(k); }
+      return btoa(unescape(encodeURIComponent(JSON.stringify({ d: d, h: h || '' })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    };
+    var tieneYo = function () {
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (/^futbol-yo-v2/.test(k)) { try { if ((JSON.parse(LS.getItem(k)) || {}).nombre) return true; } catch (e) {} } }
+      return false;
+    };
+    if (location.hostname === 'futbolyamigos.github.io') {
+      // Link viejo: salta a la dirección nueva llevando los datos
+      location.replace('https://futbolconamigos.com.ar' + location.pathname.replace(/^\/futbol-jueves/, '') + location.search + '#migrar=' + paquete(location.hash));
+      return;
+    }
+    if (location.hash.indexOf('#migrar=') === 0) {
+      // Llegan los datos de la dirección vieja: si acá todavía no sabe quién sos, se copian todos; si ya sabe, solo lo que falta
+      var p = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8).replace(/-/g, '+').replace(/_/g, '/'))))), d = (p && p.d) || {}, pisar = !tieneYo();
+      Object.keys(d).forEach(function (k) { if (/^futbol-/.test(k) && typeof d[k] === 'string' && (pisar || LS.getItem(k) === null)) LS.setItem(k, d[k]); });
+      LS.setItem('futbol-migrado', '1');
+      history.replaceState(null, '', location.pathname + location.search + (/^#[\w=&-]*$/.test(p.h || '') ? p.h : ''));
+    } else if (/^(www\.)?futbolconamigos\.com\.ar$/.test(location.hostname) && !LS.getItem('futbol-migrado') && Date.now() < Date.UTC(2027, 11, 31)) {
+      // Primera vez en la dirección nueva: pasa un instante por la vieja a buscar los datos y vuelve
+      LS.setItem('futbol-migrado', '1');
+      location.replace('https://futbolyamigos.github.io/futbol-jueves/puente.html#' + encodeURIComponent(location.href));
+    }
+  } catch (e) { /* si algo falla, la app sigue normal */ }
+})();
 </script>
 <meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -13,7 +43,7 @@ if (location.hostname === 'futbolyamigos.github.io') location.replace('https://f
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121229">
+<link rel="manifest" href="manifest.webmanifest?v=2026121230">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -746,8 +776,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121229"></script>
-<script src="api.js?v=2026121229"></script>
-<script src="app.js?v=2026121229"></script>
+<script src="config.js?v=2026121230"></script>
+<script src="api.js?v=2026121230"></script>
+<script src="app.js?v=2026121230"></script>
 </body>
 </html>

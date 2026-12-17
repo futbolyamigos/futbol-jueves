@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Fútbol con amigos</title>
+<script>
+// Puente de la mudanza: se abre en la dirección vieja (GitHub), toma los datos que la app guardó en este celular
+// y los lleva a futbolconamigos.com.ar. Solo devuelve a ese dominio, nunca a otro.
+(function () {
+  var ok = /^https:\/\/(www\.)?futbolconamigos\.com\.ar\//, ret = '';
+  try { ret = decodeURIComponent(location.hash.slice(1)); } catch (e) { ret = ''; }
+  if (!ok.test(ret)) ret = 'https://futbolconamigos.com.ar/';
+  var u = new URL(ret), d = {};
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (/^futbol-/.test(k) && !/^futbol-(demo|feriados|migrado)/.test(k)) d[k] = localStorage.getItem(k);
+    }
+  } catch (e) { /* sin datos */ }
+  var b = btoa(unescape(encodeURIComponent(JSON.stringify({ d: d, h: u.hash || '' })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  location.replace(u.origin + u.pathname + u.search + '#migrar=' + b);
+})();
+</script></head><body></body></html>
