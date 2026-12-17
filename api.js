@@ -33,9 +33,41 @@
     const q = async (pr) => { const { data, error } = await pr; if (error) throw new Error(error.message); return data; };
     // Avisa al celular del organizador (función "avisar"). Si la función no está creada, no pasa nada.
     const avisar = () => { try { sb.functions.invoke('avisar', { body: {} }).catch(() => {}); } catch (e) { /* sin avisos */ } };
+    let conTodo = true, cargado = null;
     return {
       demo: false,
+      // Todo en un solo pedido (actualización 28). Si la base todavía no la tiene, usa la forma vieja.
       async cargar() {
+        const disp = (window.miDispositivo && window.miDispositivo()) || '';
+        if (conTodo) {
+          const r = await sb.rpc('cargar_todo', { p_hoy: window.hoyAR(), p_dispositivo: disp });
+          if (!r.error) {
+            const d = r.data || {};
+            cargado = { v: d.version ?? null, t: Date.now() };
+            if (d.sinGrupo) return { sinGrupo: true, grupo: d.grupo };
+            const cfg = d.config, partido = d.partido || null;
+            const jugados = (d.pasados || []).filter((p) => window.terminado(p) && (!cfg.stats_desde || p.fecha >= cfg.stats_desde));
+            return {
+              mvp: d.mvp || [], perfiles: d.perfiles || [], grupo: d.grupo, historial: d.historial || [], config: cfg, partido, esActual: !!d.esActual,
+              reciente: !d.esActual && !!partido && window.reciente(partido), jugadores: d.jugadores || [], stats: d.stats || [],
+              inscripciones: d.inscripciones || [], comida: d.comida || [], registros: d.registros || [], celulares: d.celulares || [], gastos: d.gastos || [],
+              totalJugados: jugados.length, encuestas: d.encuestas || [], votos: d.votos || [], mis: d.mis || { votos: {}, creadas: [] },
+              sugerencias: d.sugerencias || [], posiciones: d.posiciones || []
+            };
+          }
+          if (!/cargar_todo|function|schema cache/i.test(r.error.message || '')) throw new Error(r.error.message);
+          conTodo = false;                                  // la base no tiene la actualización 28
+        }
+        cargado = { v: null, t: Date.now() };
+        return this.cargarViejo();
+      },
+      // ¿Cambió algo en el grupo desde la última carga? (un pedido mínimo; cada 5 minutos recarga igual)
+      async hayCambios() {
+        if (!conTodo || !cargado || cargado.v === null || Date.now() - cargado.t > 5 * 60000) return true;
+        const r = await sb.rpc('version_grupo').then((x) => x, () => ({ error: true }));
+        return !!r.error || r.data !== cargado.v;
+      },
+      async cargarViejo() {
         const hoy = window.hoyAR();
         // El grupo de este link (sin la actualización 12, sigue andando como un solo grupo)
         const grupo = await sb.rpc('mi_grupo').then((r) => (r.error ? null : r.data), () => null);
@@ -583,6 +615,7 @@
       diasPrueba: () => ok(DIAS_PRUEBA_DEMO.n),
       duenoDiasPrueba: (n) => { DIAS_PRUEBA_DEMO.n = n; return ok(); },
       duenoExtender: (id, dias) => { const g = DUENO.find((x) => x.id === id); if (g) { const base = Math.max(Date.now(), g.prueba_hasta ? new Date(g.prueba_hasta).getTime() : 0); g.prueba_hasta = new Date(base + dias * 864e5).toISOString(); g.en_prueba = !g.activo; } return ok(); },
+      hayCambios: () => Promise.resolve(true),
       avisos: {
         clave: () => ok('demo'),
         activar: (e) => run(() => { DB.avisos = [...new Set([...(DB.avisos || []), e])]; }),

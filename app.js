@@ -3102,7 +3102,13 @@ const editando = () => {
   const el = document.activeElement;
   return (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) || !!document.querySelector('[data-dirty]') || S.amigoForm || !!S.confirmar || !!S.editCel || !!S.editNom;
 };
-setInterval(() => { if (API && !document.hidden && !ocupado && !editando()) recargar(); }, 20000);
+// Cada 60 segundos pregunta si cambió algo en el grupo (un pedido mínimo) y solo entonces recarga todo
+setInterval(async () => {
+  if (!API || document.hidden || ocupado || editando()) return;
+  let cambio = true;
+  try { if (API.hayCambios) cambio = await API.hayCambios(); } catch (e) { cambio = true; }
+  if (cambio && !document.hidden && !ocupado && !editando()) recargar();
+}, 60000);
 
 function cargarScript(src) {
   return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });

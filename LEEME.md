@@ -89,6 +89,24 @@ Secretos en Supabase → Edge Functions → Secrets:
 
 Cada pago se revisa directamente con Mercado Pago antes de activar el grupo. Si se devuelve la plata o hay contracargo, el grupo vuelve a quedar sin activar.
 
+## Avisos al celular (actualización 27)
+Al organizador le llega una notificación al celular cuando un jugador avisa que le transfirió o le manda una sugerencia. Al dueño de la app (la cuenta que está en `admins`) también le llega cuando otro organizador le escribe desde el recuadro de contacto o cuando pagan un grupo.
+
+Para que funcione:
+1. Corré `actualizacion-27.sql` en Supabase → SQL Editor.
+2. En Supabase → Edge Functions creá una función nueva llamada **avisar** y pegá `supabase-funciones/avisar/index.ts`. Tiene que tener **Verify JWT desactivado** (los jugadores la llaman sin cuenta). **No hace falta cargar ningún secreto**: la primera vez crea sus propias claves y las guarda en la base, donde solo ella las puede leer.
+3. Volvé a pegar `aviso-mp` y `pagar-grupo` (ahora avisan cuando pagan un grupo).
+4. Cada organizador entra a **Ajustes → 🔔 Avisos al celular → Activar** y toca **Permitir**. Con **🔔 Probar** se ve si llega.
+
+En iPhone los avisos funcionan solo con la app agregada a la pantalla de inicio (Compartir → Agregar a inicio, iOS 16.4 o más nuevo). En la APK de Android, si el botón no anda, generala de nuevo en PWABuilder con las notificaciones activadas.
+
+## Menos carga para el servidor (actualización 28)
+Antes, con la app abierta, cada celular le pedía todo a la base cada 20 segundos (unas 20 consultas por vez). Ahora:
+- Todo lo que necesita la pantalla viene en **un solo pedido** (`cargar_todo`), con los mismos permisos de antes: cada uno ve exactamente lo mismo.
+- Cada grupo tiene un **número de cambios** que sube cuando alguien toca algo. Cada 60 segundos la app pregunta ese número (un pedido mínimo) y recarga solo si cambió. Igual recarga todo cada 5 minutos y al volver a la app.
+
+Corré `actualizacion-28.sql` en Supabase → SQL Editor. Si todavía no la corriste, la app sigue andando como antes.
+
 ## Panel del dueño (actualización 14)
 Si entrás como organizador con tu cuenta (la que está en `admins`), aparece la pestaña **Dueño**. Ahí ves todos los grupos, el mail de quien lo creó, cuántos jugadores y partidos tiene y si pagó. Podés **marcar pagado**, **quitar el pago** y **desactivar** o **activar** un grupo. Cuando se conecte Mercado Pago, el pago se va a marcar solo.
 
