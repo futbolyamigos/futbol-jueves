@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.futbolyamigos.twa",
+        "sha256_cert_fingerprints": ["5F:36:84:2A:95:89:DD:CF:E7:9B:C9:35:5D:ED:09:1B:85:36:D7:DA:D3:8F:A6:9F:46:77:22:2A:18:D1:A7:12"]
+      }
+    }]
