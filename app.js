@@ -605,12 +605,21 @@ function celSug(s) {
   const ojo = s.nombre && (s.cel_dueno || s.cel_nombres) && !String(s.cel_dueno || s.cel_nombres).toLowerCase().split(', ').includes(s.nombre.trim().toLowerCase());
   return `<small class="cel">📱 ${quien}${s.cel_dueno && s.cel_etiqueta ? ' (' + esc(s.cel_etiqueta) + ')' : ''}${s.equipo ? ' · ' + esc(s.equipo) : ''}${s.cel_disp ? ' · cel ' + esc(codigoCel(s.cel_disp)) : ''}</small>${ojo ? '<small class="cel alerta">Firmó con otro nombre</small>' : ''}`;
 }
+// Si la sugerencia es un pedido de link, botón para armarlo ahí mismo
+function pedidoLink(s) {
+  if (!/^📲 /.test(s.texto || '') || !s.nombre) return '';
+  const j = (D.jugadores || []).find((x) => igualNom(x.nombre, s.nombre));
+  if (!j) return '';
+  const ya = s.cel_dueno && igualNom(s.cel_dueno, j.nombre);
+  return (s.cel_disp && !ya ? `<button class="btn sm" data-act="aceptarCel" data-id="${j.id}" data-s="${s.id}" data-disp="${esc(s.cel_disp)}" data-etq="${esc(s.cel_etiqueta || '')}">✅ Aceptar</button>` : '')
+    + (ya ? '<span class="sug-ok">✅ Aceptado</span>' : `<button class="btn sm ghost" data-act="linkJug" data-donde="sug${s.id}" data-id="${j.id}">📲 Link</button>`);
+}
 function sugerenciasAdmin() {
   const L = D.sugerencias || [], nuevas = L.filter((s) => !s.leida).length;
   return `<section class="card" id="buzon"><div class="ttop"><h2>📬 Sugerencias</h2>${nuevas ? `<span class="cuenta nuevo"><b>${nuevas}</b> ${nuevas === 1 ? 'nueva' : 'nuevas'}</span>` : ''}</div>
     <p class="hint" style="margin:0 0 10px">Lo que mandan desde la página de jugadores. Solo lo ves vos.</p>
-    ${L.length ? `<ul class="lista sugs">${L.map((s) => `<li class="${s.leida ? '' : 'nueva'}"><div class="sg"><p>${esc(s.texto)}</p><small>${s.nombre ? 'Firmó: ' + esc(s.nombre) : 'Sin firma'} · ${esc(cuando(s.creado))}</small>${celSug(s)}</div>
-      <span class="acts"><button class="btn sm ghost" data-act="sugLeida" data-id="${s.id}" data-l="${s.leida ? 0 : 1}">${s.leida ? 'No leída' : 'Leída'}</button><button class="btn sm warn" data-act="sugBorrar" data-id="${s.id}">Borrar</button></span></li>`).join('')}</ul>`
+    ${L.length ? `<ul class="lista sugs">${L.map((s) => `<li class="${s.leida ? '' : 'nueva'}"><div class="sg"><p>${esc(s.texto)}</p><small>${s.nombre ? 'Firmó: ' + esc(s.nombre) : 'Sin firma'} · ${esc(cuando(s.creado))}</small>${celSug(s)}${linkBox('sug' + s.id)}</div>
+      <span class="acts">${pedidoLink(s)}<button class="btn sm ghost" data-act="sugLeida" data-id="${s.id}" data-l="${s.leida ? 0 : 1}">${s.leida ? 'No leída' : 'Leída'}</button><button class="btn sm warn" data-act="sugBorrar" data-id="${s.id}">Borrar</button></span></li>`).join('')}</ul>`
       : '<p class="empty">Todavía no llegó ninguna.</p>'}</section>`;
 }
 function avisoPagos() {
@@ -1239,6 +1248,15 @@ function avisoEncuesta() {
 
 // Aviso al entrar: ya se jugó el partido y este jugador todavía no votó al MVP
 const mvpOcultoKey = (pid) => 'futbol-mvp-oculto-' + pid;
+const PEDIDO = 'futbol-pedido' + SUF;
+const getPedido = () => { try { return localStorage.getItem(PEDIDO) || ''; } catch (e) { return ''; } };
+const setPedido = (n) => { try { if (n) localStorage.setItem(PEDIDO, n); else localStorage.removeItem(PEDIDO); } catch (e) {} };
+// Mientras espera que el organizador acepte este celular, se fija en cada actualización si ya lo aceptó
+async function revisarPedido() {
+  const n = getPedido(); if (!n || !API || !API.quienSoy || esAdminVista()) return;
+  const q = await API.quienSoy(miDispositivo()).catch(() => null);
+  if (q && igualNom(q, n)) { setPedido(''); setYo(q, claveDe(q)); S.mvpBloq = null; S.mvpPedido = false; render(); toast(`¡El organizador te aceptó, ${q}! Ya podés votar.`); }
+}
 function avisoMvp() {
   const p = D && D.partido; if (!p || !mvpAbierto(p)) return '';
   const yo = miJugador(); if (!yo || !jugaronMvp().includes(yo.id) || mvpVotos(p.id).some((v) => v.votante === yo.id)) return '';
@@ -2488,7 +2506,12 @@ function mvpCard(admin) {
   if (G.length) h += `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b>${G.length > 1 ? '<small>empatados</small>' : ''}</p>`;
   if (abierto && !admin) {
     const soy = S.mvpSoy && J.includes(S.mvpSoy) ? S.mvpSoy : null;
-    if (soy) h += `<p class="mvp-mio">Votás como <b>${esc(nombre(soy))}</b> <button class="link" data-act="mvpSoy" data-id="0">No soy yo</button></p><p class="lbl" style="margin-top:4px">¿Quién fue el mejor del partido?</p><div class="mvp-op">${J.filter((id) => id !== soy).map((id) => `<button class="mvp-b" data-act="mvpVotar" data-id="${id}"><span class="mvp-i">${iniciales(nombre(id))}</span><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div>`;
+    if (!S.mvpBloq && getPedido() && !yoJugo) { S.mvpBloq = getPedido(); S.mvpPedido = true; }
+    if (S.mvpBloq) h += `<div class="mvp-bloq"><p><b>${esc(S.mvpBloq)}</b>, tu nombre ya está guardado en otro celular o en otro navegador.</p>
+      <p class="hint">Pasa si antes abriste el link desde otro lado: por ejemplo, desde WhatsApp y ahora desde Chrome, o desde la app instalada. Si lo abrís desde ahí, vas a poder votar. Si no, pedile al organizador que acepte este celular.</p>
+      ${S.mvpPedido ? '<p class="mvp-ok">⏳ Le avisamos al organizador. Cuando acepte este celular vas a poder votar acá (o te manda tu link por WhatsApp).</p>' : '<button class="btn sm full" data-act="mvpPedirLink">📲 Pedirle al organizador que acepte este celular</button>'}
+      <button class="link" data-act="mvpSoy" data-id="0" style="margin-top:8px">No soy ${esc(S.mvpBloq)}</button></div>`;
+    else if (soy) h += `<p class="mvp-mio">Votás como <b>${esc(nombre(soy))}</b> <button class="link" data-act="mvpSoy" data-id="0">No soy yo</button></p><p class="lbl" style="margin-top:4px">¿Quién fue el mejor del partido?</p><div class="mvp-op">${J.filter((id) => id !== soy).map((id) => `<button class="mvp-b" data-act="mvpVotar" data-id="${id}"><span class="mvp-i">${iniciales(nombre(id))}</span><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div>`;
     else if (!yo || (!yoJugo && S.mvpElegir)) h += `<p class="lbl" style="margin-top:4px">¿Jugaste? Tocá tu nombre para votar</p><div class="mvp-op soy">${J.slice().sort((a, b) => nombre(a).localeCompare(nombre(b), 'es')).map((id) => `<button class="mvp-b" data-act="mvpSoy" data-id="${id}"><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div><p class="hint" style="margin:8px 0 0">Este celular queda a tu nombre.</p>`;
     else if (!yoJugo) h += `<p class="hint" style="margin:0 0 10px">Votan los que jugaron este partido. <button class="link" data-act="mvpElegir">¿Jugaste con otro nombre?</button></p>`;
     else if (mio && !S.mvpCambiar) h += `<p class="mvp-mio">✅ Votaste a <b>${esc(nombre(mio.elegido))}</b> <button class="link" data-act="mvpCambiar">Cambiar mi voto</button></p>`;
@@ -2734,6 +2757,7 @@ async function recargar() {
   catch (e) { if (!D) S.error = 'No se pudo cargar. Revisá tu conexión.'; }
   ajustarYo();
   render();
+  revisarPedido();
 }
 // Si el nombre guardado en el celular no coincide con el de la lista (espacios de más, mayúsculas,
 // o el organizador le corrigió el nombre), se pone el de la lista. Si no, el celular no reconoce al jugador.
@@ -2962,10 +2986,12 @@ document.addEventListener('click', (e) => {
       const el = id, n = nombre(el);
       const quien = S.mvpSoy ? nombre(S.mvpSoy) : yo.nombre;
       hacer(async () => {
-        const r = await API.votarMvp(pid, quien, claveDe(quien), el, miDispositivo());
+        let r;
+        try { r = await API.votarMvp(pid, quien, claveDe(quien), el, miDispositivo()); }
+        catch (e) { if (/otro celular/i.test(e.message || '')) { S.mvpBloq = quien; S.mvpPedido = false; S.mvpSoy = null; return; } throw e; }
         if (S.mvpSoy || (r && r.clave)) setYo(quien, r && r.clave);
         S.mvpCambiar = false; S.mvpSoy = null; S.mvpElegir = false;
-      }, `Votaste a ${n} como MVP 🏅`);
+      }, () => (S.mvpBloq ? 'Tu nombre ya está en otro celular' : `Votaste a ${n} como MVP 🏅`));
       break; }
     case 'avActivar':
       b.disabled = true;
@@ -2982,7 +3008,14 @@ document.addEventListener('click', (e) => {
       break;
     case 'compartirTercer': compartirImagen(imagenTercer, mensajeTercer(), 'tercer-tiempo.png'); break;
     case 'mvpCambiar': S.mvpCambiar = !S.mvpCambiar; render(); break;
-    case 'mvpSoy': S.mvpSoy = id || null; if (!id) S.mvpElegir = true; render(); break;
+    case 'mvpSoy': S.mvpSoy = id || null; S.mvpBloq = null; S.mvpPedido = false; setPedido(''); if (!id) S.mvpElegir = true; render(); break;
+    case 'mvpPedirLink': {
+      const n = S.mvpBloq; if (!n) break;
+      hacer(async () => {
+        await API.sugerir(`📲 ${n} pide que aceptes este celular para votar el MVP: su nombre está guardado en otro celular o navegador.`, n, miDispositivo(), await miEquipo());
+        S.mvpPedido = true; setPedido(n);
+      }, 'Listo, le avisamos al organizador');
+      break; }
     case 'mvpElegir': S.mvpElegir = true; render(); break;
     case 'linkJug': case 'linkJugSel': {
       const j = a === 'linkJug' ? id : Number((document.querySelector('#fLiberar [name=jugador]') || {}).value);
@@ -3077,6 +3110,11 @@ document.addEventListener('click', (e) => {
       const f = document.getElementById(preg ? 'encOp0' : 'encPreg'); if (f) f.focus();
       break;
     }
+    case 'aceptarCel': {
+      const n = nombre(id);
+      if (!confirm(`¿Aceptar este celular como de ${n}? Hacelo solo si sabés que es él.`)) break;
+      hacer(async () => { await API.admin.nombreCelular(b.dataset.disp, b.dataset.etq || '', id); await API.admin.sugLeida(+b.dataset.s, true); }, `Listo: ese celular quedó a nombre de ${n}. Ya puede votar.`);
+      break; }
     case 'sugLeida': hacer(() => API.admin.sugLeida(+b.dataset.id, b.dataset.l === '1'), b.dataset.l === '1' ? 'Marcada como leída' : 'Marcada como no leída'); break;
     case 'sugBorrar': if (confirm('¿Borrar esta sugerencia?')) hacer(() => API.admin.sugBorrar(+b.dataset.id), 'Sugerencia borrada'); break;
     case 'tercerSigue': { const s = b.dataset.s === '1', antes = D.partido.comida_sigue; hacer(() => API.admin.tercerSigue(D.partido.id, s), s ? 'El tercer tiempo sigue en pie' : 'Tercer tiempo suspendido', antes == null ? null : () => API.admin.tercerSigue(D.partido.id, antes)); break; }
