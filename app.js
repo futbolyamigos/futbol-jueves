@@ -28,7 +28,12 @@ const dividir = (total, n, cual) => (n && total ? (redondeo(cual) ? Math.ceil(to
 const cadaUno = (precio, n) => dividir(precio, n, 'cancha');
 // Selector "Redondeado / Exacto" al lado de cada cuenta (solo lo ve el organizador)
 const selRedondeo = (cual) => `<div class="redo"><span>Cuentas</span><div class="modos" role="group" aria-label="Redondeo de ${cual === 'tercer' ? 'el tercer tiempo' : 'la cancha'}">${[[true, 'Redondeado'], [false, 'Exacto']].map(([v, n]) => `<button type="button" data-act="redondear" data-c="${cual}" data-v="${v}" aria-pressed="${redondeo(cual) === v}">${n}</button>`).join('')}</div></div>`;
-const urlPublica = () => location.href.split('#')[0];
+// Link del grupo para los jugadores: siempre con ?g= (aunque el organizador haya entrado por la dirección sola)
+const urlPublica = () => {
+  const base = location.href.split('#')[0], slug = typeof D !== 'undefined' && D && D.grupo && D.grupo.slug;
+  if (!slug || /[?&]g=/.test(base) || location.protocol === 'file:') return base;
+  return location.origin + location.pathname + '?g=' + encodeURIComponent(slug);
+};
 const urlSegura = (u) => (/^https:\/\//i.test(u || '') ? u : '');
 const imgSegura = (u) => (/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(u || '') ? u : '');
 
@@ -2482,8 +2487,10 @@ function mvpCard(admin) {
   let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta${abierto ? '' : ' mvp-cerr'}">${abierto ? `<b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}` : '🔒 Cerrada'}</span></div>`;
   if (G.length) h += `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b>${G.length > 1 ? '<small>empatados</small>' : ''}</p>`;
   if (abierto && !admin) {
-    if (!yo) h += '<p class="hint" style="margin:0 0 10px">Votan los que jugaron, desde el celular con el que se anotaron.</p>';
-    else if (!yoJugo) h += '<p class="hint" style="margin:0 0 10px">Votan los que jugaron este partido.</p>';
+    const soy = S.mvpSoy && J.includes(S.mvpSoy) ? S.mvpSoy : null;
+    if (soy) h += `<p class="mvp-mio">Votás como <b>${esc(nombre(soy))}</b> <button class="link" data-act="mvpSoy" data-id="0">No soy yo</button></p><p class="lbl" style="margin-top:4px">¿Quién fue el mejor del partido?</p><div class="mvp-op">${J.filter((id) => id !== soy).map((id) => `<button class="mvp-b" data-act="mvpVotar" data-id="${id}"><span class="mvp-i">${iniciales(nombre(id))}</span><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div>`;
+    else if (!yo || (!yoJugo && S.mvpElegir)) h += `<p class="lbl" style="margin-top:4px">¿Jugaste? Tocá tu nombre para votar</p><div class="mvp-op soy">${J.slice().sort((a, b) => nombre(a).localeCompare(nombre(b), 'es')).map((id) => `<button class="mvp-b" data-act="mvpSoy" data-id="${id}"><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div><p class="hint" style="margin:8px 0 0">Este celular queda a tu nombre.</p>`;
+    else if (!yoJugo) h += `<p class="hint" style="margin:0 0 10px">Votan los que jugaron este partido. <button class="link" data-act="mvpElegir">¿Jugaste con otro nombre?</button></p>`;
     else if (mio && !S.mvpCambiar) h += `<p class="mvp-mio">✅ Votaste a <b>${esc(nombre(mio.elegido))}</b> <button class="link" data-act="mvpCambiar">Cambiar mi voto</button></p>`;
     else h += `<p class="lbl" style="margin-top:4px">¿Quién fue el mejor del partido?</p><div class="mvp-op">${J.filter((id) => id !== yo.id).map((id) => `<button class="mvp-b${mio && mio.elegido === id ? ' on' : ''}" data-act="mvpVotar" data-id="${id}"><span class="mvp-i">${iniciales(nombre(id))}</span><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div>
       ${mio ? '<button class="link" data-act="mvpCambiar" style="margin-top:6px">Cancelar</button>' : ''}`;
@@ -2499,7 +2506,7 @@ function mvpCard(admin) {
     const orden = (L) => L.slice().sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'));
     h += `<div class="mvp-quien"><p class="lbl">Votaron ${ya.length} de ${J.length}</p>
       ${ya.length ? `<div class="mvp-chips">${orden(ya).map((id) => `<span class="mvp-ch si">✅ ${esc(nombre(id))}</span>`).join('')}</div>` : ''}
-      ${faltan.length ? `<p class="lbl" style="margin-top:10px">${abierto ? 'Faltan votar' : 'No votaron'} (${faltan.length})</p><div class="mvp-chips">${orden(faltan).map((id) => `<span class="mvp-ch no">⏳ ${esc(nombre(id))}</span>`).join('')}</div>` : ''}
+      ${faltan.length ? `<p class="lbl" style="margin-top:10px">${abierto ? 'Faltan votar' : 'No votaron'} (${faltan.length})</p><div class="mvp-chips">${orden(faltan).map((id) => abierto ? `<button class="mvp-ch no" data-act="linkJug" data-donde="mvp" data-id="${id}">⏳ ${esc(nombre(id))} <span class="mvp-lk">📲</span></button>` : `<span class="mvp-ch no">⏳ ${esc(nombre(id))}</span>`).join('')}</div>${abierto ? '<p class="hint" style="margin:6px 0 0">Si alguien no puede votar desde su celular (por ejemplo, porque lo anotaste vos), tocá su nombre y mandale su link.</p>' : ''}${linkBox('mvp')}` : ''}
       ${ya.length ? `<details class="mvp-det"><summary>A quién votó cada uno</summary><ul>${orden(ya).map((id) => `<li><span>${esc(nombre(id))}</span><span class="mvp-fl">→</span><b>${esc(nombre(V.find((v) => v.votante === id).elegido))}</b></li>`).join('')}</ul><p class="hint" style="margin:6px 0 0">Esto lo ves solo vos.</p></details>` : ''}</div>`;
   }
   if (admin && mvpEmpezo(p)) {
@@ -2512,6 +2519,15 @@ function mvpCard(admin) {
   }
   h += `<p class="hint" style="margin:10px 0 0">${abierto ? `Votan los que jugaron. Se cierra ${mvpCierreTxt(p)}, o antes si ya votaron todos. Cada uno puede cambiar su voto y nadie se puede votar a sí mismo.` : 'La votación ya cerró.'}</p>`;
   return h + '</section>';
+}
+// Link personal de un jugador (lo arma el organizador)
+function linkBox(donde) {
+  const L = S.linkJug; if (!L || L.donde !== donde) return '';
+  const n = nombre(L.id), txt = `Hola ${n}! Este es tu link para ${D.config.nombre} ⚽\nAbrilo desde tu celular y queda a tu nombre (para anotarte y votar el MVP):\n${L.url}`;
+  return `<div class="linkjug" id="linkJug"><p><b>Link de ${esc(n)}</b> <button class="link" data-act="linkCerrar">Cerrar</button></p>
+    <div class="alias"><code>${esc(L.url)}</code></div>
+    <div class="dos tt-comp"><a class="btn sm" href="${esc(wa(txt))}" target="_blank" rel="noopener">💬 Mandar</a><button class="btn sm ghost" data-act="copiar" data-txt="${esc(L.url)}">Copiar</button></div>
+    <p class="hint" style="margin:6px 0 0">Mandáselo solo a ${esc(n)}: con este link se responde a su nombre.</p></div>`;
 }
 // Texto e imagen del MVP para mandar al grupo
 function mensajeMvp() {
@@ -2614,7 +2630,9 @@ function tAjustes() {
     <section class="card"><h2>Borrar nombres</h2><p class="hint" style="margin:0 0 10px">Para nombres inventados o repetidos. Se borra el nombre con sus partidos, estadísticas y gastos. Si es la misma persona con otro nombre, mejor usá "Corregir nombres" para unirlos.</p>
     <form id="fBorrarNom" class="row"><select name="jugador" aria-label="Nombre a borrar">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn warn" type="submit">Borrar</button></form></section>
     <section class="card"><h2>Cambio de celular</h2><p class="hint" style="margin:0 0 10px">Cada nombre queda atado al celular con el que respondió. Si alguien cambió de celular o borró el navegador, liberalo acá.</p>
-    <form id="fLiberar" class="row"><select name="jugador" aria-label="Jugador">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn" type="submit">Liberar</button></form></section>
+    <form id="fLiberar" class="row"><select name="jugador" aria-label="Jugador">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn" type="submit">Liberar</button></form>
+    <p class="hint" style="margin:12px 0 8px">O mandale su link personal: cuando lo abre, su celular queda a su nombre (sirve para los que anotaste vos).</p>
+    <button class="btn ghost full" type="button" data-act="linkJugSel" data-donde="cel">📲 Link para su celular</button>${linkBox('cel')}</section>
     <div class="share">${API.demo ? '<button class="btn ghost" data-act="reiniciar">Reiniciar datos de ejemplo</button>' : ''}<button class="btn ghost" data-act="salir">Cerrar sesión</button></div>`;
 }
 
@@ -2942,7 +2960,12 @@ document.addEventListener('click', (e) => {
       break;
     case 'mvpVotar': {
       const el = id, n = nombre(el);
-      hacer(async () => { const r = await API.votarMvp(pid, yo.nombre, claveDe(yo.nombre), el, miDispositivo()); if (r && r.clave) setYo(yo.nombre, r.clave); S.mvpCambiar = false; }, `Votaste a ${n} como MVP 🏅`);
+      const quien = S.mvpSoy ? nombre(S.mvpSoy) : yo.nombre;
+      hacer(async () => {
+        const r = await API.votarMvp(pid, quien, claveDe(quien), el, miDispositivo());
+        if (S.mvpSoy || (r && r.clave)) setYo(quien, r && r.clave);
+        S.mvpCambiar = false; S.mvpSoy = null; S.mvpElegir = false;
+      }, `Votaste a ${n} como MVP 🏅`);
       break; }
     case 'avActivar':
       b.disabled = true;
@@ -2959,6 +2982,18 @@ document.addEventListener('click', (e) => {
       break;
     case 'compartirTercer': compartirImagen(imagenTercer, mensajeTercer(), 'tercer-tiempo.png'); break;
     case 'mvpCambiar': S.mvpCambiar = !S.mvpCambiar; render(); break;
+    case 'mvpSoy': S.mvpSoy = id || null; if (!id) S.mvpElegir = true; render(); break;
+    case 'mvpElegir': S.mvpElegir = true; render(); break;
+    case 'linkJug': case 'linkJugSel': {
+      const j = a === 'linkJug' ? id : Number((document.querySelector('#fLiberar [name=jugador]') || {}).value);
+      if (!j) break;
+      const donde = b.dataset.donde || 'cel';
+      API.admin.linkJugador(j).then((c) => {
+        S.linkJug = { id: j, donde, url: urlPublica() + '#soy=' + j + '.' + c }; render();
+        const el = document.getElementById('linkJug'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, (e) => toast(e.message || 'No se pudo armar el link'));
+      break; }
+    case 'linkCerrar': S.linkJug = null; render(); break;
     case 'mvpCerrar': if (confirm('¿Cerrar la votación del MVP ahora? Después la podés reabrir.')) hacer(() => API.admin.mvpCerrar(D.partido.id, true), 'Votación del MVP cerrada 🔒'); break;
     case 'mvpReabrir': hacer(() => API.admin.mvpCerrar(D.partido.id, false), 'Votación reabierta por 24 horas 🔓'); break;
     case 'compartirMvp': compartirImagen(imagenMvp, mensajeMvp(), 'mvp-del-partido.png'); break;
@@ -3305,6 +3340,15 @@ async function grupoDeEsteCelular(cliente) {
     S.error = 'No se pudo conectar con la base de datos.'; render(); return;
   }
   try { S.sesion = await API.sesion(); } catch (e) {}
+  // Link personal que manda el organizador: este celular queda a nombre de ese jugador
+  const soy = location.hash.match(/^#soy=(\d+)\.([\w-]{6,40})$/);
+  if (soy) {
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      const n = await API.vincular(+soy[1], soy[2], miDispositivo());
+      if (n) { setYo(n, soy[2]); S.bienvenida = `¡Listo, ${n}! Este celular quedó a tu nombre.`; }
+    } catch (e) { S.bienvenida = e.message || 'El link no es válido. Pedile uno nuevo al organizador.'; }
+  }
   // Si este celular ya tiene dueño, se completa el nombre solo
   try {
     // (también si el organizador corrigió el nombre o le asignó el celular a otra persona)
@@ -3312,6 +3356,7 @@ async function grupoDeEsteCelular(cliente) {
     if (n && n.toLowerCase() !== actual.toLowerCase()) setYo(n, claveDe(n));
   } catch (e) {}
   await recargar();
+  if (S.bienvenida) { toast(S.bienvenida); S.bienvenida = null; }
   // Recordar el grupo de este celular, para cuando abra la dirección sola (o la app instalada)
   try {
     if (GRUPO && D && !D.sinGrupo) localStorage.setItem('futbol-ultimo-grupo', GRUPO);

@@ -133,6 +133,7 @@
         return { mvp, perfiles, grupo, historial, config, partido, esActual, reciente, jugadores, stats, inscripciones, comida, registros, celulares, gastos, totalJugados: jugados.length, encuestas, votos, mis: mis || { votos: {}, creadas: [] }, sugerencias, posiciones };
       },
       votarMvp: (pid, nombre, clave, elegido, disp) => q(sb.rpc('votar_mvp', { p_partido: pid, p_nombre: nombre, p_clave: clave || null, p_elegido: elegido, p_dispositivo: disp || '' })),
+      vincular: (j, clave, disp) => q(sb.rpc('vincular_celular', { p_jugador: j, p_clave: clave, p_dispositivo: disp || '' })),
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
       amigo: (nombre, clave, amigoId, accion) => q(sb.rpc('gestionar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigoId, p_accion: accion })),
@@ -232,6 +233,7 @@
         resultado: (p, r) => q(sb.rpc('cargar_resultado', { p_partido: p, p_resultado: r || null })),
         estado: (p, e) => q(sb.rpc('estado_juego', { p_partido: p, p_estado: e })),
         mvpCerrar: (p, c) => q(sb.rpc('mvp_cerrar', { p_partido: p, p_cerrar: c })),
+        linkJugador: (j) => q(sb.rpc('admin_link_jugador', { p_jugador: j })),
         tercerSigue: (p, s) => q(sb.rpc('tercer_tiempo_sigue', { p_partido: p, p_sigue: s })),
         sugLeida: (id, l) => q(sb.from('sugerencias').update({ leida: l }).eq('id', id)),
         borrarCelular: (d) => q(sb.rpc('borrar_celular', { p_dispositivo: d })),
@@ -489,14 +491,25 @@
         const j = DB.jugadores.find((x) => x.nombre.toLowerCase() === String(nombre || '').replace(/\s+/g, ' ').trim().toLowerCase());
         const jugo = (id) => DB.ins.some((i) => i.partido_id === pid && i.jugador_id === id && (i.estado === 'anotado' || (i.estado === 'suplente' && DB.config.modo === 'convocatoria')));
         if (!j || !jugo(j.id)) throw new Error('Solo votan los que jugaron este partido');
+        let nueva = null; const cel = disp && DB.celulares[disp];
+        if (!(DB.claves[j.id] && DB.claves[j.id] === clave) && !(cel && cel.jugador_id === j.id)) {
+          if (DB.claves[j.id]) throw new Error('Este nombre ya está en otro celular. Pedile al organizador el link para votar desde este.');
+          DB.claves[j.id] = nueva = nuevaClave();
+        }
         if (elegido === j.id) throw new Error('No te podés votar a vos mismo');
         if (!jugo(elegido)) throw new Error('Ese jugador no jugó este partido');
+        if (disp && disp.length >= 8) { const c = DB.celulares[disp] || (DB.celulares[disp] = { etiqueta: '' }); if (!c.jugador_id) c.jugador_id = j.id; }
         DB.mvp = (DB.mvp || []).filter((v) => !(v.partido_id === pid && v.votante === j.id));
         DB.mvp.push({ partido_id: pid, votante: j.id, elegido });
         // Si ya votaron todos, se cierra (salvo que el organizador la haya reabierto)
         const J = DB.ins.filter((i) => i.partido_id === pid && jugo(i.jugador_id)).map((i) => i.jugador_id);
         if (!p.mvp_hasta && J.every((id) => DB.mvp.some((v) => v.partido_id === pid && v.votante === id))) p.mvp_hasta = window.tsAR(window.ahoraAR());
-        return { clave: null };
+        return { clave: nueva };
+      }),
+      vincular: (jid, clave, disp) => run(() => {
+        if (!DB.claves[jid] || DB.claves[jid] !== clave) throw new Error('El link no es válido. Pedile uno nuevo al organizador.');
+        if (disp && disp.length >= 8) { const c = DB.celulares[disp] || (DB.celulares[disp] = { etiqueta: '' }); c.jugador_id = jid; }
+        return (DB.jugadores.find((x) => x.id === jid) || {}).nombre || null;
       }),
       responder: (nombre, respuesta, clave, disp, equipo) => run(() => {
         const pid = exigirPartido();
@@ -672,6 +685,7 @@
         pago: (pid, j, v) => adm(() => { const i = insDe(pid, j); if (i) i.pago = v; }),
         sortear: (pid) => adm(() => sortearI(pid)),
         borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
+        linkJugador: (j) => adm(() => DB.claves[j] || (DB.claves[j] = nuevaClave())),
         mvpCerrar: (pid, c) => adm(() => { const p = part(pid); p.mvp_hasta = window.tsAR(window.ahoraAR() + (c ? 0 : 24 * 3600000)); }),
         estado: (pid, e) => adm(() => { const p = part(pid); p.comida_sigue = null; if (e === 'suspendido') p.estado = 'cancelado'; else { p.estado = 'abierto'; p.juego = e; } }),
         sugLeida: (id, l) => adm(() => { const s = DB.sugerencias.find((x) => x.id === id); if (s) s.leida = l; }),
