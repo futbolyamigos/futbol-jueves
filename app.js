@@ -1239,7 +1239,7 @@ function avisoMvp() {
   const yo = miJugador(); if (!yo || !jugaronMvp().includes(yo.id) || mvpVotos(p.id).some((v) => v.votante === yo.id)) return '';
   try { if (localStorage.getItem(mvpOcultoKey(p.id))) return ''; } catch (e) { /* sin almacenamiento */ }
   return `<div class="wrap avisos"><div class="aviso-enc aviso-mvp"><button class="ae-ir" data-act="irMvp"><span class="ae-ico" aria-hidden="true">🏅</span>
-    <span class="ae-tx"><b>¡Votá al MVP del partido!</b><small>¿Quién fue el mejor? Tenés hasta 48 horas.</small></span><span class="ae-v" aria-hidden="true">›</span></button>
+    <span class="ae-tx"><b>¡Votá al MVP del partido!</b><small>¿Quién fue el mejor? Tenés hasta ${mvpCierreTxt(p)}.</small></span><span class="ae-v" aria-hidden="true">›</span></button>
     <button class="ae-x" data-act="mvpOcultar" aria-label="Cerrar aviso">✕</button></div></div>`;
 }
 
@@ -2220,7 +2220,7 @@ function formacion(admin) {
   const ub = (kk) => Object.keys(F[kk].p).length, n = equipoForm(k).length;
   let h = `<section class="card" id="formacion"><div class="ttop"><h2>🥅 ${conv ? 'Formación' : 'Formación de los equipos'}</h2>${admin ? `<span class="cuenta"><b>${ub(k)}</b>/${puestos(F[k].e).length} ubicados</span>` : ''}</div>`;
   if (admin) {
-    if (!conv) h += `<div class="eqt" role="tablist">${['a', 'b'].map((kk) => `<button type="button" role="tab" class="${kk === k ? 'on' : ''}" data-act="formEq" data-k="${kk}" aria-selected="${kk === k}">${kk === 'a' ? '🦺' : '⚪'} ${nomEq[kk]} · ${F[kk].e}</button>`).join('')}</div>`;
+    if (!conv) h += `<div class="eqt" role="tablist">${['a', 'b'].map((kk) => `<button type="button" role="tab" class="${kk === k ? 'on' : ''}" data-act="formEq" data-k="${kk}" aria-selected="${kk === k}">${kk === 'a' ? '🦺' : '⚪'} ${nomEq[kk]}</button>`).join('')}</div>`;
     h += `<div class="esq" role="group" aria-label="Esquema">${esquemasDe(porLado()).map((e) => `<button type="button" class="${e === F[k].e ? 'on' : ''}" data-act="formEsq" data-k="${k}" data-e="${e}" aria-pressed="${e === F[k].e}">${e}</button>`).join('')}</div>`;
   } else {
     if (p.resultado) h += `<p class="ganador">${p.resultado === 'empate' ? '🤝 Empataron' : '🏆 Ganó ' + (p.resultado === 'a' ? 'Pecheras' : 'Sin pechera')}</p>`;
@@ -2455,8 +2455,16 @@ async function imagenFormacion(auto) {
 }
 
 /* ---------- MVP del partido: después de cada partido, cada uno de los que jugaron vota al mejor ---------- */
-const H48 = 48 * 3600000;
-const mvpAbierto = (p) => !!p && p.estado !== 'cancelado' && window.ahoraAR() >= window.inicioPartido(p) && window.ahoraAR() < window.inicioPartido(p) + H48;
+// Abierta desde que empieza el partido hasta 24 h después (o hasta que votan todos, o la cierra el organizador; él la puede reabrir)
+const mvpYaVotaronTodos = (p) => { const J = jugaronMvp(), V = mvpVotos(p.id); return J.length > 0 && J.every((id) => V.some((v) => v.votante === id)); };
+const mvpAbierto = (p) => !!p && p.estado !== 'cancelado' && window.ahoraAR() >= window.inicioPartido(p) && window.ahoraAR() < window.finMvp(p)
+  && !(D.partido && p.id === D.partido.id && !p.mvp_hasta && mvpYaVotaronTodos(p));
+const mvpEmpezo = (p) => !!p && p.estado !== 'cancelado' && window.ahoraAR() >= window.inicioPartido(p);
+const horaCorta = (ms) => { const d = new Date(ms); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+function mvpCierreTxt(p) {
+  const f = window.finMvp(p), dia = new Date(f).toISOString().slice(0, 10);
+  return (dia === window.hoyAR() ? 'hoy' : 'mañana') + ' a las ' + horaCorta(f);
+}
 const mvpVotos = (pid) => (D.mvp || []).filter((v) => v.partido_id === pid);
 function mvpConteo(pid) {
   const c = {}; mvpVotos(pid).forEach((v) => (c[v.elegido] = (c[v.elegido] || 0) + 1));
@@ -2468,10 +2476,10 @@ const jugaronMvp = () => (D.inscripciones || []).filter((i) => i.estado === 'ano
 function mvpCard(admin) {
   const p = D.partido; if (!p || p.estado === 'cancelado' || !(D.esActual || D.reciente)) return '';
   const abierto = mvpAbierto(p), V = mvpVotos(p.id);
-  if (!abierto && !V.length) return '';
+  if (!abierto && !V.length && !(admin && mvpEmpezo(p))) return '';
   const J = jugaronMvp(), yo = miJugador(), yoJugo = !!yo && J.includes(yo.id), mio = yo && V.find((v) => v.votante === yo.id);
   const C = mvpConteo(p.id), G = mvpGanadores(p.id), max = C.length ? C[0].n : 1, esG = (id) => G.some((g) => g.id === id);
-  let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta"><b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}</span></div>`;
+  let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta${abierto ? '' : ' mvp-cerr'}">${abierto ? `<b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}` : '🔒 Cerrada'}</span></div>`;
   if (G.length) h += `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b>${G.length > 1 ? '<small>empatados</small>' : ''}</p>`;
   if (abierto && !admin) {
     if (!yo) h += '<p class="hint" style="margin:0 0 10px">Votan los que jugaron, desde el celular con el que se anotaron.</p>';
@@ -2484,9 +2492,75 @@ function mvpCard(admin) {
     const ver = S.mvpTodos ? C : C.slice(0, 5);
     h += `<ul class="mvp-res">${ver.map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul>`;
     if (C.length > 5) h += `<button class="link" data-act="mvpTodos" style="margin-top:6px">${S.mvpTodos ? 'Ver menos' : 'Ver todos los votados'}</button>`;
-  } else h += '<p class="empty" style="margin:4px 0 0">Todavía nadie votó.</p>';
-  h += `<p class="hint" style="margin:10px 0 0">${abierto ? 'Votan los que jugaron, hasta 48 horas después del partido. Cada uno puede cambiar su voto y nadie se puede votar a sí mismo.' : 'La votación ya cerró.'}</p>`;
+  } else h += `<p class="empty" style="margin:4px 0 0">${abierto ? 'Todavía nadie votó.' : 'Nadie votó.'}</p>`;
+  // Organizador: quién votó y quién falta, y cerrar o reabrir
+  if (admin && J.length) {
+    const ya = J.filter((id) => V.some((v) => v.votante === id)), faltan = J.filter((id) => !ya.includes(id));
+    const orden = (L) => L.slice().sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'));
+    h += `<div class="mvp-quien"><p class="lbl">Votaron ${ya.length} de ${J.length}</p>
+      ${ya.length ? `<div class="mvp-chips">${orden(ya).map((id) => `<span class="mvp-ch si">✅ ${esc(nombre(id))}</span>`).join('')}</div>` : ''}
+      ${faltan.length ? `<p class="lbl" style="margin-top:10px">${abierto ? 'Faltan votar' : 'No votaron'} (${faltan.length})</p><div class="mvp-chips">${orden(faltan).map((id) => `<span class="mvp-ch no">⏳ ${esc(nombre(id))}</span>`).join('')}</div>` : ''}
+      ${ya.length ? `<details class="mvp-det"><summary>A quién votó cada uno</summary><ul>${orden(ya).map((id) => `<li><span>${esc(nombre(id))}</span><span class="mvp-fl">→</span><b>${esc(nombre(V.find((v) => v.votante === id).elegido))}</b></li>`).join('')}</ul><p class="hint" style="margin:6px 0 0">Esto lo ves solo vos.</p></details>` : ''}</div>`;
+  }
+  if (admin && mvpEmpezo(p)) {
+    h += abierto
+      ? `<button class="btn sm ghost mvp-acc" data-act="mvpCerrar">🔒 Cerrar votación ya</button>`
+      : `<button class="btn sm ghost mvp-acc" data-act="mvpReabrir">🔓 Reabrir votación por 24 horas</button>`;
+  }
+  if (G.length && (admin || !abierto)) {
+    h += `<p class="lbl" style="margin:16px 0 0">${abierto ? 'Mandar cómo va la votación' : 'Mandar el MVP al grupo'}</p><div class="dos tt-comp"><button class="btn sm" data-act="compartirMvp">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp()))}" target="_blank" rel="noopener">💬 Texto</a></div>`;
+  }
+  h += `<p class="hint" style="margin:10px 0 0">${abierto ? `Votan los que jugaron. Se cierra ${mvpCierreTxt(p)}, o antes si ya votaron todos. Cada uno puede cambiar su voto y nadie se puede votar a sí mismo.` : 'La votación ya cerró.'}</p>`;
   return h + '</section>';
+}
+// Texto e imagen del MVP para mandar al grupo
+function mensajeMvp() {
+  const p = D.partido, C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), ab = mvpAbierto(p);
+  let t = `🏅 *MVP del partido* · ${D.config.nombre}\n📅 ${fechaLarga(p.fecha)}\n\n`;
+  t += G.length ? `${ab ? 'Va ganando' : (G.length > 1 ? '¡Los MVP fueron' : '¡El MVP fue')} *${G.map((x) => nombre(x.id)).join(' y ')}*${ab ? '' : '!'} 👏\n` : 'Todavía nadie votó.\n';
+  if (C.length) t += `\n🗳️ *Votos* (${V.length})\n${C.slice(0, 8).map((x) => `• ${nombre(x.id)}: ${x.n}`).join('\n')}\n`;
+  if (ab) t += `\nTodavía se puede votar hasta ${mvpCierreTxt(p)}.\n`;
+  return t + '\n' + urlPublica();
+}
+async function imagenMvp() {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const p = D.partido, C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), ab = mvpAbierto(p);
+  const F = '-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif', W = 1080, X = 90, ancho = W - 2 * X;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = 3000; const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, W, 1800); gr.addColorStop(0, TEMA.b[0]); gr.addColorStop(0.55, TEMA.b[1]); gr.addColorStop(1, TEMA.b[2]); g.fillStyle = gr; g.fillRect(0, 0, W, 3000);
+  const cen = (txt, y) => { g.textAlign = 'center'; g.fillText(txt, W / 2, y); g.textAlign = 'left'; };
+  // Encabezado
+  rrect(g, X, 80, ancho, 92, 46); g.fillStyle = 'rgba(0,0,0,0.16)'; g.fill();
+  g.fillStyle = '#fff'; g.font = '800 40px ' + F; g.fillText(cortar(g, '⚽ ' + D.config.nombre, ancho - 70), X + 36, 140);
+  g.font = '900 88px ' + F; cen(ab ? '🏅 Va ganando' : '🏅 MVP del partido', 300);
+  g.font = '700 38px ' + F; g.globalAlpha = 0.9; cen('📅 ' + fechaLarga(p.fecha), 366); g.globalAlpha = 1;
+  // Medalla con las iniciales
+  const cx = W / 2, cy = 570, r = 150;
+  const oro = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); oro.addColorStop(0, '#ffe37a'); oro.addColorStop(0.5, '#ffc300'); oro.addColorStop(1, '#ff9f0a');
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 40; g.shadowOffsetY = 12; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = oro; g.fill(); g.restore();
+  g.beginPath(); g.arc(cx, cy, r - 16, 0, Math.PI * 2); g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke();
+  g.fillStyle = '#6b4500'; g.font = '900 ' + (G.length === 1 ? 110 : 96) + 'px ' + F; g.textBaseline = 'middle';
+  cen(G.length === 1 ? iniciales(nombre(G[0].id)) : G.length ? '🏅' : '?', cy + 6); g.textBaseline = 'alphabetic';
+  // Ganador o ganadores
+  g.fillStyle = '#fff'; let y = 860;
+  const nom = G.length ? G.map((x) => nombre(x.id)).join(' y ') : 'Sin votos todavía';
+  let fs = 100; g.font = '900 ' + fs + 'px ' + F; while (fs > 56 && g.measureText(nom).width > ancho) { fs -= 4; g.font = '900 ' + fs + 'px ' + F; }
+  const L = renglones(g, nom, ancho).slice(0, 3); L.forEach((l, i) => cen(l, y + i * (fs + 8))); y += (L.length - 1) * (fs + 8);
+  if (G.length) { y += 70; g.font = '700 40px ' + F; g.globalAlpha = 0.92; cen((G.length > 1 ? 'Empatados con ' : 'Con ') + G[0].n + (G[0].n === 1 ? ' voto' : ' votos') + ' de ' + V.length, y); g.globalAlpha = 1; }
+  // Los demás votados
+  const resto = C.filter((x) => !G.some((w) => w.id === x.id)).slice(0, 5);
+  if (resto.length) {
+    y += 70; const h = 92 + resto.length * 64; rrect(g, X - 30, y, ancho + 60, h, 34); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fill(); g.fillStyle = '#fff';
+    g.font = '800 26px ' + F; g.globalAlpha = 0.8; g.fillText('TAMBIÉN RECIBIERON VOTOS', X, y + 58); g.globalAlpha = 1;
+    resto.forEach((x, i) => { const yy = y + 126 + i * 64; g.font = '700 38px ' + F; g.fillText(cortar(g, nombre(x.id), ancho - 160), X, yy); g.font = '800 38px ' + F; g.textAlign = 'right'; g.fillText(x.n + (x.n === 1 ? ' voto' : ' votos'), X + ancho, yy); g.textAlign = 'left'; });
+    y += h;
+  }
+  if (ab) { y += 70; g.font = '600 32px ' + F; g.globalAlpha = 0.85; cen('Se sigue votando hasta ' + mvpCierreTxt(p), y); g.globalAlpha = 1; }
+  const H = Math.max(1350, y + 190);
+  g.globalAlpha = 0.75; g.font = '700 26px ' + F; g.fillText('⚽ Fútbol con amigos', X, H - 92);
+  g.globalAlpha = 0.9; g.font = '600 30px ' + F; g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), ancho), X, H - 50); g.globalAlpha = 1;
+  const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(cv, 0, 0);
+  return new Promise((ok, mal) => out.toBlob((b) => (b ? ok(b) : mal(new Error('x'))), 'image/png'));
 }
 // Para el historial y las estadísticas
 function mvpHist(p) {
@@ -2885,6 +2959,9 @@ document.addEventListener('click', (e) => {
       break;
     case 'compartirTercer': compartirImagen(imagenTercer, mensajeTercer(), 'tercer-tiempo.png'); break;
     case 'mvpCambiar': S.mvpCambiar = !S.mvpCambiar; render(); break;
+    case 'mvpCerrar': if (confirm('¿Cerrar la votación del MVP ahora? Después la podés reabrir.')) hacer(() => API.admin.mvpCerrar(D.partido.id, true), 'Votación del MVP cerrada 🔒'); break;
+    case 'mvpReabrir': hacer(() => API.admin.mvpCerrar(D.partido.id, false), 'Votación reabierta por 24 horas 🔓'); break;
+    case 'compartirMvp': compartirImagen(imagenMvp, mensajeMvp(), 'mvp-del-partido.png'); break;
     case 'mvpTodos': S.mvpTodos = !S.mvpTodos; render(); break;
     case 'modoGrupo': cambiarModo(b.dataset.m); break;
     case 'convocar': {

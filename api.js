@@ -15,6 +15,13 @@
   // Se cierra la anotación 2 h después de empezar; se sigue mostrando 2 días para cobrar
   window.terminado = (p) => window.inicioPartido(p) + 2 * HORA <= window.ahoraAR();
   window.reciente = (p) => window.ahoraAR() < window.inicioPartido(p) + 48 * HORA;
+  // Hasta cuándo se vota el MVP: 24 h después del inicio, salvo que el organizador la cierre o la reabra
+  window.finMvp = (p) => {
+    const m = p && p.mvp_hasta && String(p.mvp_hasta).match(/(\d+)-(\d+)-(\d+)[T ](\d+):(\d+)/);
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : window.inicioPartido(p) + 24 * HORA;
+  };
+  // Hora de Córdoba como texto "AAAA-MM-DDTHH:MM" (para la demo)
+  window.tsAR = (ms) => new Date(ms).toISOString().slice(0, 16);
 
   /* ---------------- Supabase ---------------- */
   window.crearApiSupabase = function (sb) {
@@ -224,6 +231,7 @@
         borrarEquipos: (p) => q(sb.rpc('borrar_equipos', { p_partido: p })),
         resultado: (p, r) => q(sb.rpc('cargar_resultado', { p_partido: p, p_resultado: r || null })),
         estado: (p, e) => q(sb.rpc('estado_juego', { p_partido: p, p_estado: e })),
+        mvpCerrar: (p, c) => q(sb.rpc('mvp_cerrar', { p_partido: p, p_cerrar: c })),
         tercerSigue: (p, s) => q(sb.rpc('tercer_tiempo_sigue', { p_partido: p, p_sigue: s })),
         sugLeida: (id, l) => q(sb.from('sugerencias').update({ leida: l }).eq('id', id)),
         borrarCelular: (d) => q(sb.rpc('borrar_celular', { p_dispositivo: d })),
@@ -477,7 +485,7 @@
       },
       votarMvp: (pid, nombre, clave, elegido, disp) => run(() => {
         const p = part(pid), H = 3600000;
-        if (!p || p.estado === 'cancelado' || window.ahoraAR() < window.inicioPartido(p) || window.ahoraAR() >= window.inicioPartido(p) + 48 * H) throw new Error('La votación del MVP de este partido está cerrada');
+        if (!p || p.estado === 'cancelado' || window.ahoraAR() < window.inicioPartido(p) || window.ahoraAR() >= window.finMvp(p)) throw new Error('La votación del MVP de este partido está cerrada');
         const j = DB.jugadores.find((x) => x.nombre.toLowerCase() === String(nombre || '').replace(/\s+/g, ' ').trim().toLowerCase());
         const jugo = (id) => DB.ins.some((i) => i.partido_id === pid && i.jugador_id === id && (i.estado === 'anotado' || (i.estado === 'suplente' && DB.config.modo === 'convocatoria')));
         if (!j || !jugo(j.id)) throw new Error('Solo votan los que jugaron este partido');
@@ -485,6 +493,9 @@
         if (!jugo(elegido)) throw new Error('Ese jugador no jugó este partido');
         DB.mvp = (DB.mvp || []).filter((v) => !(v.partido_id === pid && v.votante === j.id));
         DB.mvp.push({ partido_id: pid, votante: j.id, elegido });
+        // Si ya votaron todos, se cierra (salvo que el organizador la haya reabierto)
+        const J = DB.ins.filter((i) => i.partido_id === pid && jugo(i.jugador_id)).map((i) => i.jugador_id);
+        if (!p.mvp_hasta && J.every((id) => DB.mvp.some((v) => v.partido_id === pid && v.votante === id))) p.mvp_hasta = window.tsAR(window.ahoraAR());
         return { clave: null };
       }),
       responder: (nombre, respuesta, clave, disp, equipo) => run(() => {
@@ -661,6 +672,7 @@
         pago: (pid, j, v) => adm(() => { const i = insDe(pid, j); if (i) i.pago = v; }),
         sortear: (pid) => adm(() => sortearI(pid)),
         borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
+        mvpCerrar: (pid, c) => adm(() => { const p = part(pid); p.mvp_hasta = window.tsAR(window.ahoraAR() + (c ? 0 : 24 * 3600000)); }),
         estado: (pid, e) => adm(() => { const p = part(pid); p.comida_sigue = null; if (e === 'suspendido') p.estado = 'cancelado'; else { p.estado = 'abierto'; p.juego = e; } }),
         sugLeida: (id, l) => adm(() => { const s = DB.sugerencias.find((x) => x.id === id); if (s) s.leida = l; }),
         ajustarStats: (j, aj) => adm(() => { DB.ajustes = DB.ajustes || {}; if (!aj.j && !aj.g && !aj.p) delete DB.ajustes[j]; else DB.ajustes[j] = { jugados: aj.j, ganados: aj.g, perdidos: aj.p }; }),
