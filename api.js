@@ -213,8 +213,8 @@
         return this.sesion();
       },
       salir: () => sb.auth.signOut(),
-      async subirFoto(blob) {
-        const path = 'lugar-' + Date.now() + '.jpg';
+      async subirFoto(blob, prefijo) {
+        const path = (prefijo || 'lugar') + '-' + Date.now() + '.jpg';
         const { error } = await sb.storage.from('fotos').upload(path, blob, { contentType: 'image/jpeg' });
         if (error) throw new Error('No se pudo subir la foto');
         return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
@@ -233,6 +233,7 @@
         resultado: (p, r) => q(sb.rpc('cargar_resultado', { p_partido: p, p_resultado: r || null })),
         estado: (p, e) => q(sb.rpc('estado_juego', { p_partido: p, p_estado: e })),
         mvpCerrar: (p, c) => q(sb.rpc('mvp_cerrar', { p_partido: p, p_cerrar: c })),
+        mvpFoto: (p, url) => q(sb.rpc('mvp_foto', { p_partido: p, p_url: url || '' })),
         linkJugador: (j) => q(sb.rpc('admin_link_jugador', { p_jugador: j })),
         tercerSigue: (p, s) => q(sb.rpc('tercer_tiempo_sigue', { p_partido: p, p_sigue: s })),
         sugLeida: (id, l) => q(sb.from('sugerencias').update({ leida: l }).eq('id', id)),
@@ -686,6 +687,7 @@
         sortear: (pid) => adm(() => sortearI(pid)),
         borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
         linkJugador: (j) => adm(() => DB.claves[j] || (DB.claves[j] = nuevaClave())),
+        mvpFoto: (pid, url) => adm(() => { part(pid).mvp_foto = url || ''; }),
         mvpCerrar: (pid, c) => adm(() => { const p = part(pid); p.mvp_hasta = window.tsAR(window.ahoraAR() + (c ? 0 : 24 * 3600000)); }),
         estado: (pid, e) => adm(() => { const p = part(pid); p.comida_sigue = null; if (e === 'suspendido') p.estado = 'cancelado'; else { p.estado = 'abierto'; p.juego = e; } }),
         sugLeida: (id, l) => adm(() => { const s = DB.sugerencias.find((x) => x.id === id); if (s) s.leida = l; }),

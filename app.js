@@ -1275,9 +1275,9 @@ function vPublica() {
   let cuerpo;
   if (t === 'partido') {
     cuerpo = limpio()
-      ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${lugar(false)}${encuestas(false)}${sugerir()}`
-      : esConv() ? mvpCard(false) + convocadosLista() + formacion(false) + pagar(false) + climaPublico() + encuestas(false) + sugerir()
-      : mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + pagar(false) + climaPublico() + amigos() + encuestas(false) + sugerir();
+      ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${mvpAnteriorCard()}${lugar(false)}${encuestas(false)}${sugerir()}`
+      : esConv() ? mvpAnteriorCard() + mvpCard(false) + convocadosLista() + formacion(false) + pagar(false) + climaPublico() + encuestas(false) + sugerir()
+      : mvpAnteriorCard() + mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + pagar(false) + climaPublico() + amigos() + encuestas(false) + sugerir();
   } else if (t === 'equipos') {
     cuerpo = limpio() ? vacio(sinPartido) : esConv() ? (formacion(false) || vacio('El organizador todavía no armó la formación. Cuando esté, la vas a ver acá.'))
       : (formacion(false) || equipos(false) || vacio(sinPartido));
@@ -1395,7 +1395,7 @@ function vAdmin() {
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) { tabs.push(['dueno', 'Dueño']); if (S.duenoMsj === undefined) setTimeout(cargarDuenoMsj, 0); }
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
-  const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + tPartido() + encuestas(true), stats: () => cumpleanos(true) + estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
+  const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + tPartido() + encuestas(true) + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => cumpleanos(true) + estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   const nav = navGrupo(), cab = cabecera();
   return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>`;
 }
@@ -1848,9 +1848,9 @@ function tPartido() {
   if (!D.esActual) return `<section class="card"><h2>Abrir el próximo partido</h2><p>${p ? 'El último fue el ' + esc(fechaLarga(p.fecha).toLowerCase()) + '.' : 'Todavía no creaste ninguno.'}</p>
     <form id="fNuevo"><div class="grid2"><label>Día<input type="date" name="fecha" id="nFecha" data-keep value="${proxPartido(p && p.fecha)}" min="${window.hoyAR()}" required></label>
     <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
-    <p class="hint">Viene con el mismo día de la semana del último partido, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` +
+    <p class="hint">Viene con el mismo día de la semana del último partido, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` + mvpAnteriorCard(true) +
     (D.reciente && p.estado === 'cancelado' ? estadoCard() + (p.comida_sigue === true ? tercerTiempo(true) : '') : '') +
-    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés ${esConv() ? '' : 'cargar el resultado y '}marcar quién pagó el último partido.</p>${estadoCard()}${mvpCard(true)}${esConv() ? '' : resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${esConv() ? formacion(false) : equipos(false) + formacion(false)}` : '') + mensajeGrupo();
+    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés ${esConv() ? '' : 'cargar el resultado y '}marcar quién pagó el último partido.</p>${estadoCard()}${mvpCard(true)}${esConv() ? '' : resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${esConv() ? formacion(false) : equipos(false) + formacion(false)}` : '');
   const cancel = p.estado === 'cancelado';
   return `${estadoCard()}<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿Cambió el día o la hora? Cambialo acá y avisá por WhatsApp.</p>
       <form id="fDiaHora"><div class="grid2"><label>Día<input type="date" name="fecha" data-keep id="dFecha" value="${esc(p.fecha)}" required></label>
@@ -1862,7 +1862,7 @@ function tPartido() {
       <button class="btn" data-act="compartirLista">📸 Compartir lista (imagen)</button>
       <button class="btn" data-act="compartirEstado">📣 Compartir estado (imagen)</button>
       <button class="btn ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar link</button></div></section>
-    ${mvpCard(true)}${mensajeGrupo()}
+    ${mvpAnteriorCard(true)}${mvpCard(true)}
     ${cancel ? '<p class="empty">Este partido está suspendido. Los jugadores lo ven así en el link.</p>' : ''}
     ${esConv() ? rivalCard() + convocatoriaCard() + formacion(true) + tercerTiempo(true) + pagar(true) + lugar(true)
       : lista(true) + tercerTiempo(true) + pagar(true) + equipos(true) + formacion(true) + resultadoCard() + lugar(true)}
@@ -2503,7 +2503,7 @@ function mvpCard(admin) {
   const J = jugaronMvp(), yo = miJugador(), yoJugo = !!yo && J.includes(yo.id), mio = yo && V.find((v) => v.votante === yo.id);
   const C = mvpConteo(p.id), G = mvpGanadores(p.id), max = C.length ? C[0].n : 1, esG = (id) => G.some((g) => g.id === id);
   let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta${abierto ? '' : ' mvp-cerr'}">${abierto ? `<b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}` : '🔒 Cerrada'}</span></div>`;
-  if (G.length) h += `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b>${G.length > 1 ? '<small>empatados</small>' : ''}</p>`;
+  if (G.length) h += mvpFotoHtml(p, admin) + `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b>${G.length > 1 ? '<small>empatados</small>' : ''}</p>`;
   if (abierto && !admin) {
     const soy = S.mvpSoy && J.includes(S.mvpSoy) ? S.mvpSoy : null;
     if (!S.mvpBloq && getPedido() && !yoJugo) { S.mvpBloq = getPedido(); S.mvpPedido = true; }
@@ -2552,18 +2552,41 @@ function linkBox(donde) {
     <div class="dos tt-comp"><a class="btn sm" href="${esc(wa(txt))}" target="_blank" rel="noopener">💬 Mandar</a><button class="btn sm ghost" data-act="copiar" data-txt="${esc(L.url)}">Copiar</button></div>
     <p class="hint" style="margin:6px 0 0">Mandáselo solo a ${esc(n)}: con este link se responde a su nombre.</p></div>`;
 }
+// Foto del MVP
+function mvpFotoHtml(p, admin) {
+  const f = imgSegura(p.mvp_foto), G = mvpGanadores(p.id);
+  let h = f ? `<div class="mvp-foto"><img src="${esc(f)}" alt="Foto del MVP"></div>` : '';
+  if (admin && G.length) h += `<div class="mvp-fsub"><label class="btn sm ghost">📷 ${f ? 'Cambiar foto' : 'Poner foto del MVP'}<input type="file" accept="image/*" data-mvpfoto="${p.id}" hidden></label>${f ? `<button class="btn sm ghost" data-act="mvpSinFoto" data-pid="${p.id}">Quitar foto</button>` : ''}</div>`;
+  return h;
+}
+// Último partido con votos de MVP que no está en la tarjeta de arriba
+function mvpAnterior() {
+  if (!D) return null;
+  const p = D.partido, enTarjeta = p && p.estado !== 'cancelado' && (D.esActual || D.reciente);
+  if (p && D.esActual && mvpEmpezo(p)) return null;   // ya arrancó la votación del partido nuevo
+  return (D.historial || []).find((h) => h.estado !== 'cancelado' && !(enTarjeta && h.id === p.id) && mvpVotos(h.id).length) || null;
+}
+function mvpAnteriorCard(admin) {
+  const p = mvpAnterior(); if (!p) return '';
+  const C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), max = C[0].n, esG = (id) => G.some((g) => g.id === id);
+  return `<section class="card" id="mvpAnt"><div class="ttop"><h2>🏅 MVP del partido anterior</h2><span class="cuenta"><b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}</span></div>
+    <p class="hint" style="margin:0 0 10px">📅 ${esc(fechaLarga(p.fecha))}</p>${mvpFotoHtml(p, admin)}
+    <p class="mvp-gana"><span>${G.length > 1 ? 'Los MVP fueron' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b>${G.length > 1 ? '<small>empatados</small>' : ''}</p>
+    <ul class="mvp-res">${C.slice(0, 5).map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul>
+    <p class="lbl" style="margin:16px 0 0">Mandar el MVP al grupo</p><div class="dos tt-comp"><button class="btn sm" data-act="compartirMvpAnt">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp(p, true)))}" target="_blank" rel="noopener">💬 Texto</a></div></section>`;
+}
 // Texto e imagen del MVP para mandar al grupo
-function mensajeMvp() {
-  const p = D.partido, C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), ab = mvpAbierto(p);
+function mensajeMvp(p = D.partido, final = false) {
+  const C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), ab = !final && mvpAbierto(p);
   let t = `🏅 *MVP del partido* · ${D.config.nombre}\n📅 ${fechaLarga(p.fecha)}\n\n`;
   t += G.length ? `${ab ? 'Va ganando' : (G.length > 1 ? '¡Los MVP fueron' : '¡El MVP fue')} *${G.map((x) => nombre(x.id)).join(' y ')}*${ab ? '' : '!'} 👏\n` : 'Todavía nadie votó.\n';
   if (C.length) t += `\n🗳️ *Votos* (${V.length})\n${C.slice(0, 8).map((x) => `• ${nombre(x.id)}: ${x.n}`).join('\n')}\n`;
   if (ab) t += `\nTodavía se puede votar hasta ${mvpCierreTxt(p)}.\n`;
   return t + '\n' + urlPublica();
 }
-async function imagenMvp() {
+async function imagenMvp(p = D.partido, final = false) {
   try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
-  const p = D.partido, C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), ab = mvpAbierto(p);
+  const C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), ab = !final && mvpAbierto(p);
   const F = '-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif', W = 1080, X = 90, ancho = W - 2 * X;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = 3000; const g = cv.getContext('2d');
   const gr = g.createLinearGradient(0, 0, W, 1800); gr.addColorStop(0, TEMA.b[0]); gr.addColorStop(0.55, TEMA.b[1]); gr.addColorStop(1, TEMA.b[2]); g.fillStyle = gr; g.fillRect(0, 0, W, 3000);
@@ -2573,12 +2596,17 @@ async function imagenMvp() {
   g.fillStyle = '#fff'; g.font = '800 40px ' + F; g.fillText(cortar(g, '⚽ ' + D.config.nombre, ancho - 70), X + 36, 140);
   g.font = '900 88px ' + F; cen(ab ? '🏅 Va ganando' : '🏅 MVP del partido', 300);
   g.font = '700 38px ' + F; g.globalAlpha = 0.9; cen('📅 ' + fechaLarga(p.fecha), 366); g.globalAlpha = 1;
-  // Medalla con las iniciales
+  // Medalla: la foto del MVP o sus iniciales
+  const foto = G.length && imgSegura(p.mvp_foto) ? await new Promise((ok) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = imgSegura(p.mvp_foto); setTimeout(() => ok(null), 8000); }) : null;
   const cx = W / 2, cy = 570, r = 150;
   const oro = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); oro.addColorStop(0, '#ffe37a'); oro.addColorStop(0.5, '#ffc300'); oro.addColorStop(1, '#ff9f0a');
   g.save(); g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 40; g.shadowOffsetY = 12; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = oro; g.fill(); g.restore();
-  g.beginPath(); g.arc(cx, cy, r - 16, 0, Math.PI * 2); g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke();
-  g.fillStyle = '#6b4500'; g.font = '900 ' + (G.length === 1 ? 110 : 96) + 'px ' + F; g.textBaseline = 'middle';
+  if (foto) {
+    const lado = Math.min(foto.naturalWidth, foto.naturalHeight), rf = r - 12;
+    g.save(); g.beginPath(); g.arc(cx, cy, rf, 0, Math.PI * 2); g.clip();
+    g.drawImage(foto, (foto.naturalWidth - lado) / 2, (foto.naturalHeight - lado) / 2, lado, lado, cx - rf, cy - rf, rf * 2, rf * 2); g.restore();
+  } else { g.beginPath(); g.arc(cx, cy, r - 16, 0, Math.PI * 2); g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke(); }
+  g.fillStyle = foto ? 'rgba(0,0,0,0)' : '#6b4500'; g.font = '900 ' + (G.length === 1 ? 110 : 96) + 'px ' + F; g.textBaseline = 'middle';
   cen(G.length === 1 ? iniciales(nombre(G[0].id)) : G.length ? '🏅' : '?', cy + 6); g.textBaseline = 'alphabetic';
   // Ganador o ganadores
   g.fillStyle = '#fff'; let y = 860;
@@ -2814,7 +2842,7 @@ function marcarModalidad(inp) {
 document.addEventListener('change', (e) => { if (e.target.type === 'checkbox' && e.target.dataset.keep !== undefined) e.target.dataset.dirty = '1'; });
 
 // Foto: se endereza (rotación del celular), se recorta centrada a 16:9 y se achica antes de subirla
-async function achicar(file) {
+async function achicar(file, R = 16 / 9, maxW = 1600) {
   let fuente, w, h, liberar = () => {};
   try {
     fuente = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -2828,11 +2856,10 @@ async function achicar(file) {
     });
     w = fuente.naturalWidth; h = fuente.naturalHeight;
   }
-  const R = 16 / 9;
   let cw = w, ch = Math.round(w / R);
   if (ch > h) { ch = h; cw = Math.round(h * R); }
   const sx = Math.round((w - cw) / 2), sy = Math.round((h - ch) / 2);
-  const W = Math.min(1600, cw), H = Math.round(W / R);
+  const W = Math.min(maxW, cw), H = Math.round(W / R);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   cv.getContext('2d').drawImage(fuente, sx, sy, cw, ch, 0, 0, W, H);
   liberar();
@@ -2863,6 +2890,15 @@ document.addEventListener('change', (e) => {   // perfil: se guarda al cambiar c
   else if (id === 'perfNac') { setPerfil({ nac: /^\d{4}-\d\d-\d\d$/.test(e.target.value) ? e.target.value : '', t: Date.now() }); sincPerfil(); }
   else return;
   render();
+});
+// Foto del MVP: se sube cuadrada y se guarda en el partido
+document.addEventListener('change', async (e) => {
+  const inp = e.target; if (!inp.dataset || !inp.dataset.mvpfoto || !inp.files || !inp.files[0]) return;
+  const pid = Number(inp.dataset.mvpfoto), file = inp.files[0];
+  toast('Subiendo la foto…');
+  let url;
+  try { url = await API.subirFoto(await achicar(file, 1, 1080), 'mvp'); } catch (err) { toast(err.message || 'No se pudo subir la foto'); return; }
+  hacer(() => API.admin.mvpFoto(pid, url), 'Foto del MVP guardada 📷');
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'statSel') { S.statJ = Number(e.target.value); render(); } });
 document.addEventListener('change', async (e) => {
@@ -3029,7 +3065,9 @@ document.addEventListener('click', (e) => {
     case 'linkCerrar': S.linkJug = null; render(); break;
     case 'mvpCerrar': if (confirm('¿Cerrar la votación del MVP ahora? Después la podés reabrir.')) hacer(() => API.admin.mvpCerrar(D.partido.id, true), 'Votación del MVP cerrada 🔒'); break;
     case 'mvpReabrir': hacer(() => API.admin.mvpCerrar(D.partido.id, false), 'Votación reabierta por 24 horas 🔓'); break;
-    case 'compartirMvp': compartirImagen(imagenMvp, mensajeMvp(), 'mvp-del-partido.png'); break;
+    case 'mvpSinFoto': if (confirm('¿Quitar la foto del MVP?')) hacer(() => API.admin.mvpFoto(+b.dataset.pid, ''), 'Foto quitada'); break;
+    case 'compartirMvp': compartirImagen(() => imagenMvp(), mensajeMvp(), 'mvp-del-partido.png'); break;
+    case 'compartirMvpAnt': { const q = mvpAnterior(); if (q) compartirImagen(() => imagenMvp(q, true), mensajeMvp(q, true), 'mvp-del-partido.png'); break; }
     case 'mvpTodos': S.mvpTodos = !S.mvpTodos; render(); break;
     case 'modoGrupo': cambiarModo(b.dataset.m); break;
     case 'convocar': {
