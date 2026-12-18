@@ -2598,18 +2598,25 @@ async function imagenMvp(p = D.partido, final = false) {
   g.font = '700 38px ' + F; g.globalAlpha = 0.9; cen('📅 ' + fechaLarga(p.fecha), 366); g.globalAlpha = 1;
   // Medalla: la foto del MVP o sus iniciales
   const foto = G.length && imgSegura(p.mvp_foto) ? await new Promise((ok) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = imgSegura(p.mvp_foto); setTimeout(() => ok(null), 8000); }) : null;
-  const cx = W / 2, cy = 570, r = 150;
-  const oro = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); oro.addColorStop(0, '#ffe37a'); oro.addColorStop(0.5, '#ffc300'); oro.addColorStop(1, '#ff9f0a');
-  g.save(); g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 40; g.shadowOffsetY = 12; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = oro; g.fill(); g.restore();
+  let yNom = 860;
   if (foto) {
-    const lado = Math.min(foto.naturalWidth, foto.naturalHeight), rf = r - 12;
-    g.save(); g.beginPath(); g.arc(cx, cy, rf, 0, Math.PI * 2); g.clip();
-    g.drawImage(foto, (foto.naturalWidth - lado) / 2, (foto.naturalHeight - lado) / 2, lado, lado, cx - rf, cy - rf, rf * 2, rf * 2); g.restore();
-  } else { g.beginPath(); g.arc(cx, cy, r - 16, 0, Math.PI * 2); g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke(); }
-  g.fillStyle = foto ? 'rgba(0,0,0,0)' : '#6b4500'; g.font = '900 ' + (G.length === 1 ? 110 : 96) + 'px ' + F; g.textBaseline = 'middle';
-  cen(G.length === 1 ? iniciales(nombre(G[0].id)) : G.length ? '🏅' : '?', cy + 6); g.textBaseline = 'alphabetic';
+    // Recuadro vertical 4:5 con borde dorado
+    const FW = 520, FH = 650, fx = (W - FW) / 2, fy = 420, b = 10;
+    const oro = g.createLinearGradient(fx, fy, fx + FW, fy + FH); oro.addColorStop(0, '#ffe37a'); oro.addColorStop(0.5, '#ffc300'); oro.addColorStop(1, '#ff9f0a');
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 44; g.shadowOffsetY = 14; rrect(g, fx - b, fy - b, FW + 2 * b, FH + 2 * b, 34); g.fillStyle = oro; g.fill(); g.restore();
+    const fw = foto.naturalWidth, fh = foto.naturalHeight, k = Math.max(FW / fw, FH / fh), sw = FW / k, sh = FH / k;
+    g.save(); rrect(g, fx, fy, FW, FH, 26); g.clip(); g.drawImage(foto, (fw - sw) / 2, (fh - sh) / 2, sw, sh, fx, fy, FW, FH); g.restore();
+    yNom = fy + FH + 130;
+  } else {
+    const cx = W / 2, cy = 570, r = 150;
+    const oro = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); oro.addColorStop(0, '#ffe37a'); oro.addColorStop(0.5, '#ffc300'); oro.addColorStop(1, '#ff9f0a');
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 40; g.shadowOffsetY = 12; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = oro; g.fill(); g.restore();
+    g.beginPath(); g.arc(cx, cy, r - 16, 0, Math.PI * 2); g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke();
+    g.fillStyle = '#6b4500'; g.font = '900 ' + (G.length === 1 ? 110 : 96) + 'px ' + F; g.textBaseline = 'middle';
+    cen(G.length === 1 ? iniciales(nombre(G[0].id)) : G.length ? '🏅' : '?', cy + 6); g.textBaseline = 'alphabetic';
+  }
   // Ganador o ganadores
-  g.fillStyle = '#fff'; let y = 860;
+  g.fillStyle = '#fff'; let y = yNom;
   const nom = G.length ? G.map((x) => nombre(x.id)).join(' y ') : 'Sin votos todavía';
   let fs = 100; g.font = '900 ' + fs + 'px ' + F; while (fs > 56 && g.measureText(nom).width > ancho) { fs -= 4; g.font = '900 ' + fs + 'px ' + F; }
   const L = renglones(g, nom, ancho).slice(0, 3); L.forEach((l, i) => cen(l, y + i * (fs + 8))); y += (L.length - 1) * (fs + 8);
@@ -2891,15 +2898,83 @@ document.addEventListener('change', (e) => {   // perfil: se guarda al cambiar c
   else return;
   render();
 });
-// Foto del MVP: se sube cuadrada y se guarda en el partido
+// Foto del MVP: primero se acomoda en el recuadro (arrastrar y acercar) y después se sube
+const MVP_R = 4 / 5;   // ancho / alto del recuadro
 document.addEventListener('change', async (e) => {
   const inp = e.target; if (!inp.dataset || !inp.dataset.mvpfoto || !inp.files || !inp.files[0]) return;
-  const pid = Number(inp.dataset.mvpfoto), file = inp.files[0];
-  toast('Subiendo la foto…');
-  let url;
-  try { url = await API.subirFoto(await achicar(file, 1, 1080), 'mvp'); } catch (err) { toast(err.message || 'No se pudo subir la foto'); return; }
-  hacer(() => API.admin.mvpFoto(pid, url), 'Foto del MVP guardada 📷');
+  const pid = Number(inp.dataset.mvpfoto), file = inp.files[0]; inp.value = '';
+  let img;
+  try { img = await abrirImagen(file); } catch (err) { toast(err.message || 'Ese archivo no parece una foto'); return; }
+  editorFoto(img, async (blob) => {
+    toast('Subiendo la foto…');
+    let url;
+    try { url = await API.subirFoto(blob, 'mvp'); } catch (err) { toast(err.message || 'No se pudo subir la foto'); return; }
+    hacer(() => API.admin.mvpFoto(pid, url), 'Foto del MVP guardada 📷');
+  });
 });
+// La foto entera, derecha y achicada a 2000 px como máximo (para moverla rápido en el editor)
+async function abrirImagen(file) {
+  let fuente, w, h;
+  try { fuente = await createImageBitmap(file, { imageOrientation: 'from-image' }); w = fuente.width; h = fuente.height; }
+  catch (e) {
+    fuente = await new Promise((ok, mal) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = () => mal(new Error('Ese archivo no parece una foto')); im.src = u; });
+    w = fuente.naturalWidth; h = fuente.naturalHeight;
+  }
+  const k = Math.min(1, 2000 / Math.max(w, h)), cv = document.createElement('canvas');
+  cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.getContext('2d').drawImage(fuente, 0, 0, cv.width, cv.height);
+  if (fuente.close) fuente.close();
+  return cv;
+}
+// Editor: la foto se arrastra con el dedo y se acerca con la barra o con dos dedos. Devuelve un JPG de 864×1080.
+function editorFoto(src, listo) {
+  const w = src.width, h = src.height;
+  const fondo = document.createElement('div'); fondo.className = 'rc-fondo';
+  fondo.innerHTML = `<div class="rc-caja" role="dialog" aria-label="Acomodar la foto del MVP"><h3>Acomodá la foto</h3>
+    <div class="rc-vista"><img alt="" draggable="false"><span class="rc-marco"></span></div>
+    <label class="rc-zoom"><span>➖</span><input type="range" min="1" max="4" step="0.01" value="1" aria-label="Acercar"><span>➕</span></label>
+    <p class="hint">Arrastrá la foto para centrar la cara y acercá con la barra (o con dos dedos).</p>
+    <div class="dos"><button class="btn sm ghost" data-rc="no">Cancelar</button><button class="btn sm" data-rc="si">Guardar foto</button></div></div>`;
+  document.body.appendChild(fondo); document.body.classList.add('rc-abierto');
+  const vista = fondo.querySelector('.rc-vista'), im = fondo.querySelector('img'), barra = fondo.querySelector('input');
+  im.src = src.toDataURL('image/jpeg', 0.9);
+  let V, VH, z = 1, x = 0, y = 0;
+  const base = () => Math.max(V / w, VH / h);
+  const limitar = () => { const s = base() * z, mx = Math.max(0, (w * s - V) / 2), my = Math.max(0, (h * s - VH) / 2); x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
+  const pintar = () => { limitar(); const s = base() * z; im.style.width = w * s + 'px'; im.style.height = h * s + 'px'; im.style.left = (V / 2 - (w * s) / 2 + x) + 'px'; im.style.top = (VH / 2 - (h * s) / 2 + y) + 'px'; };
+  const medir = () => { V = vista.clientWidth; VH = vista.clientHeight; };
+  medir();
+  // De entrada, si la foto es alta, se muestra la parte de arriba (donde suele estar la cabeza)
+  { const s = base(); y = Math.max(0, (h * s - VH) / 2) * 0.7; }
+  pintar();
+  const ptrs = new Map(); let ini = null;
+  vista.addEventListener('pointerdown', (e) => { vista.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); ini = null; });
+  vista.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    const ant = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) { x += e.clientX - ant.x; y += e.clientY - ant.y; }
+    else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (!ini) ini = { d, z }; else { z = Math.max(1, Math.min(4, ini.z * d / ini.d)); barra.value = z; }
+    }
+    pintar();
+  });
+  const soltar = (e) => { ptrs.delete(e.pointerId); ini = null; };
+  vista.addEventListener('pointerup', soltar); vista.addEventListener('pointercancel', soltar);
+  vista.addEventListener('wheel', (e) => { e.preventDefault(); z = Math.max(1, Math.min(4, z * (e.deltaY < 0 ? 1.08 : 0.93))); barra.value = z; pintar(); }, { passive: false });
+  barra.addEventListener('input', () => { z = +barra.value; pintar(); });
+  const cerrar = () => { fondo.remove(); document.body.classList.remove('rc-abierto'); window.removeEventListener('resize', alCambiar); };
+  const alCambiar = () => { const kx = x / V, ky = y / VH; medir(); x = kx * V; y = ky * VH; pintar(); };
+  window.addEventListener('resize', alCambiar);
+  fondo.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rc]'); if (!b) { if (e.target === fondo) cerrar(); return; }
+    if (b.dataset.rc === 'no') { cerrar(); return; }
+    const s = base() * z, L = V / 2 - (w * s) / 2 + x, T = VH / 2 - (h * s) / 2 + y;
+    const OW = 864, OH = 1080, out = document.createElement('canvas'); out.width = OW; out.height = OH;
+    out.getContext('2d').drawImage(src, -L / s, -T / s, V / s, VH / s, 0, 0, OW, OH);
+    cerrar();
+    out.toBlob((bl) => (bl ? listo(bl) : toast('No se pudo procesar la foto')), 'image/jpeg', 0.88);
+  });
+}
 document.addEventListener('change', (e) => { if (e.target.id === 'statSel') { S.statJ = Number(e.target.value); render(); } });
 document.addEventListener('change', async (e) => {
   const inp = e.target; if (!inp.dataset || !inp.dataset.foto || !inp.files || !inp.files[0]) return;

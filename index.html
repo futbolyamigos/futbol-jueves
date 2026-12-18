@@ -54,7 +54,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121241">
+<link rel="manifest" href="manifest.webmanifest?v=2026121242">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -780,7 +780,16 @@ button.mvp-ch{border:0;font:inherit;font-size:13.5px;font-weight:600;color:var(-
 .mvp-bloq p{margin:0 0 8px}.mvp-bloq .hint{margin:0 0 12px}.mvp-ok{font-weight:700}
 .sug-ok{font-weight:700;font-size:14px;align-self:center}
 .mvp-foto{display:flex;justify-content:center;margin:2px 0 14px}
-.mvp-foto img{width:156px;height:156px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 5px #ffc300,0 10px 24px rgb(0 0 0/.35)}
+.mvp-foto img{width:min(240px,70%);aspect-ratio:4/5;height:auto;border-radius:18px;object-fit:cover;box-shadow:0 0 0 5px #ffc300,0 12px 28px rgb(0 0 0/.35)}
+.rc-fondo{position:fixed;inset:0;z-index:200;background:rgb(0 0 0/.72);display:flex;align-items:center;justify-content:center;padding:16px}
+body.rc-abierto{overflow:hidden}
+.rc-caja{width:min(380px,100%);max-height:100%;overflow:auto;background:var(--bg2);background-image:var(--sheen),var(--glass);color:var(--ink);border-radius:24px;padding:18px;box-shadow:0 20px 60px rgb(0 0 0/.5)}
+.rc-caja h3{margin:0 0 12px;font-size:19px;font-weight:800;text-align:center}
+.rc-vista{position:relative;width:min(280px,100%);aspect-ratio:4/5;margin:0 auto;overflow:hidden;border-radius:18px;background:#000;touch-action:none;cursor:grab;user-select:none}
+.rc-vista img{position:absolute;max-width:none;pointer-events:none;user-select:none}
+.rc-marco{position:absolute;inset:0;border-radius:18px;box-shadow:inset 0 0 0 4px #ffc300;pointer-events:none}
+.rc-zoom{display:flex;align-items:center;gap:10px;margin:14px 0 4px}.rc-zoom input{flex:1}.rc-zoom span{font-size:14px}
+.rc-caja .hint{margin:6px 0 14px;text-align:center}
 .mvp-fsub{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:0 0 12px}.mvp-fsub input[type=file]{display:none}
 .linkjug{margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
 .linkjug p{margin:0 0 8px}.linkjug .alias code{font-size:12.5px;word-break:break-all}.linkjug .link{margin-left:6px;font-size:14px}
@@ -810,8 +819,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121241"></script>
-<script src="api.js?v=2026121241"></script>
-<script src="app.js?v=2026121241"></script>
+<script src="config.js?v=2026121242"></script>
+<script src="api.js?v=2026121242"></script>
+<script src="app.js?v=2026121242"></script>
 </body>
 </html>
