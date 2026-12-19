@@ -54,7 +54,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026121242">
+<link rel="manifest" href="manifest.webmanifest?v=2026121246">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -774,6 +774,16 @@ td.gan{color:var(--tint);font-weight:600}
 .mvp-det li{display:flex;gap:8px;font-size:14px;align-items:center;min-width:0}
 .mvp-det li span:first-child,.mvp-det li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mvp-fl{color:var(--mut)}
 .mvp-acc{width:100%;margin-top:14px;justify-content:center}
+.asis{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.asis li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(44px,28%) 46px;column-gap:10px;align-items:center;padding:7px 8px;border-radius:12px}
+.asis li.me{background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
+.as-n{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.as-n img{vertical-align:-2px;margin-left:4px}
+.as-bar{height:8px;border-radius:99px;background:var(--fill);overflow:hidden;box-shadow:inset 0 0 0 1px var(--sep)}
+.as-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgb(var(--c1)),rgb(var(--c2)))}
+.as-c{font-size:12.5px;color:var(--mut);white-space:nowrap}
+.as-p{font-size:15px;text-align:right}
+@media (max-width:359px){.asis li{column-gap:7px;grid-template-columns:minmax(0,1fr) auto 18% 42px;padding:7px 4px}.as-p{font-size:14px}.as-c{font-size:11.5px}}
 button.mvp-ch{border:0;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer}.mvp-lk{font-size:12px}
 .mvp-op.soy .mvp-b{padding:12px 6px}
 .mvp-bloq{margin:4px 0 6px;padding:12px 14px;border-radius:16px;background:rgb(255 159 10/.12);box-shadow:inset 0 0 0 1px rgb(255 159 10/.4)}
@@ -787,6 +797,8 @@ body.rc-abierto{overflow:hidden}
 .rc-caja h3{margin:0 0 12px;font-size:19px;font-weight:800;text-align:center}
 .rc-vista{position:relative;width:min(280px,100%);aspect-ratio:4/5;margin:0 auto;overflow:hidden;border-radius:18px;background:#000;touch-action:none;cursor:grab;user-select:none}
 .rc-vista img{position:absolute;max-width:none;pointer-events:none;user-select:none}
+.rc-borroso{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rc-atajos{display:flex;gap:8px;justify-content:center;margin:4px 0 2px}
 .rc-marco{position:absolute;inset:0;border-radius:18px;box-shadow:inset 0 0 0 4px #ffc300;pointer-events:none}
 .rc-zoom{display:flex;align-items:center;gap:10px;margin:14px 0 4px}.rc-zoom input{flex:1}.rc-zoom span{font-size:14px}
 .rc-caja .hint{margin:6px 0 14px;text-align:center}
@@ -819,8 +831,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026121242"></script>
-<script src="api.js?v=2026121242"></script>
-<script src="app.js?v=2026121242"></script>
+<script src="config.js?v=2026121246"></script>
+<script src="api.js?v=2026121246"></script>
+<script src="app.js?v=2026121246"></script>
 </body>
 </html>

@@ -1107,10 +1107,19 @@ function estadisticas() {
   if (!rows.length) return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="empty">Todavía no se jugó ningún partido.</p></section>`;
   const th = (lg, sm, t) => `<th class="r" title="${t}"><span class="lg-only">${lg}</span><span class="sm-only" aria-label="${t}">${sm}</span></th>`;
   const n = (v) => v || '–', mvp = mvpPorJugador(), hayMvp = Object.keys(mvp).length;
-  return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="hint" style="margin:0 0 8px">${D.totalJugados} partido${D.totalJugados === 1 ? '' : 's'} jugado${D.totalJugados === 1 ? '' : 's'}. Presencia: partidos que jugó desde que se sumó.</p>
+  return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="hint" style="margin:0 0 8px">${D.totalJugados} partido${D.totalJugados === 1 ? '' : 's'} jugado${D.totalJugados === 1 ? '' : 's'}. Presencia: partidos que jugó desde que se sumó (abajo, en Asistencia, está sobre el total).</p>
     <table class="stats"><thead><tr><th>Jugador</th>${th('Jugó', 'J', 'Jugó')}${th('Ganó', 'G', 'Ganó')}${th('Perdió', 'P', 'Perdió')}${hayMvp ? th('MVP', '🏅', 'Veces MVP') : ''}${th('Presencia', '%', 'Presencia')}<th class="r hide-sm">Última</th></tr></thead><tbody>
     ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td><span class="st-nom">${esc(s.nombre)}${escuditos(s.id)}</span></td><td class="r"><b>${s.jugados}</b></td><td class="r gan">${n(s.ganados)}</td><td class="r">${n(s.perdidos)}</td>${hayMvp ? `<td class="r">${mvp[s.id] ? '🏅 ' + mvp[s.id] : '–'}</td>` : ''}<td class="r">${s.posibles ? Math.round((s.jugados * 100) / s.posibles) + '%' : '–'}</td><td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
-    </tbody></table><p class="hint sm-only">J jugó · G ganó · P perdió${hayMvp ? ' · 🏅 veces MVP' : ''} · % presencia</p></section>`;
+    </tbody></table><p class="hint sm-only">J jugó · G ganó · P perdió${hayMvp ? ' · 🏅 veces MVP' : ''} · % presencia</p></section>${asistencia(rows, yo)}`;
+}
+// Asistencia sobre el total: de todos los partidos que se armaron, cuántos jugó cada uno
+function asistencia(rows, yo) {
+  const T = D.totalJugados || 0; if (!T) return '';
+  const L = rows.filter((s) => s.jugados > 0).map((s) => ({ ...s, pc: Math.min(100, Math.round((s.jugados * 100) / T)) }))
+    .sort((a, b) => b.jugados - a.jugados || a.nombre.localeCompare(b.nombre, 'es'));
+  return `<section class="card" id="asistencia"><div class="ttop"><h2>📅 Asistencia</h2><span class="cuenta"><b>${T}</b> ${T === 1 ? 'partido' : 'partidos'}</span></div>
+    <p class="hint" style="margin:0 0 12px">Se ${T === 1 ? 'armó' : 'armaron'} <b>${T}</b> ${T === 1 ? 'partido' : 'partidos'} en total. El porcentaje es sobre todos esos partidos.</p>
+    <ul class="asis">${L.map((s) => `<li class="${yo && yo.id === s.id ? 'me' : ''}"><span class="as-n">${esc(s.nombre)}${escuditos(s.id, 15)}</span><span class="as-c">${s.jugados} de ${T}</span><span class="as-bar"><i style="width:${s.pc}%"></i></span><b class="as-p">${s.pc}%</b></li>`).join('')}</ul></section>`;
 }
 
 /* ---------- Editar y reiniciar estadísticas (solo el organizador) ---------- */
@@ -2926,26 +2935,50 @@ async function abrirImagen(file) {
   return cv;
 }
 // Editor: la foto se arrastra con el dedo y se acerca con la barra o con dos dedos. Devuelve un JPG de 864×1080.
+// Fondo desenfocado (la misma foto, borrosa y un poco más oscura) para rellenar lo que no cubre la foto
+function fondoBorroso(g, src, W, H) {
+  const k = Math.max(W / src.width, H / src.height), sw = W / k, sh = H / k;
+  const chico = document.createElement('canvas'); chico.width = 24; chico.height = Math.max(1, Math.round(24 * H / W));
+  const c1 = chico.getContext('2d'); c1.imageSmoothingQuality = 'high';
+  c1.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, chico.width, chico.height);
+  const medio = document.createElement('canvas'); medio.width = 96; medio.height = Math.max(1, Math.round(96 * H / W));
+  const c2 = medio.getContext('2d'); c2.imageSmoothingQuality = 'high'; c2.drawImage(chico, 0, 0, medio.width, medio.height);
+  g.imageSmoothingQuality = 'high'; g.drawImage(medio, 0, 0, W, H);
+  g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, 0, W, H);
+}
+// Editor: arranca con la foto entera. Se mueve con el dedo y se agranda o achica con la barra o con dos dedos.
+// Lo que no cubre la foto se rellena con la misma foto desenfocada. Devuelve un JPG de 864×1080.
 function editorFoto(src, listo) {
   const w = src.width, h = src.height;
   const fondo = document.createElement('div'); fondo.className = 'rc-fondo';
   fondo.innerHTML = `<div class="rc-caja" role="dialog" aria-label="Acomodar la foto del MVP"><h3>Acomodá la foto</h3>
-    <div class="rc-vista"><img alt="" draggable="false"><span class="rc-marco"></span></div>
-    <label class="rc-zoom"><span>➖</span><input type="range" min="1" max="4" step="0.01" value="1" aria-label="Acercar"><span>➕</span></label>
-    <p class="hint">Arrastrá la foto para centrar la cara y acercá con la barra (o con dos dedos).</p>
+    <div class="rc-vista"><canvas class="rc-borroso"></canvas><img alt="" draggable="false"><span class="rc-marco"></span></div>
+    <label class="rc-zoom"><span>➖</span><input type="range" step="0.005" aria-label="Tamaño de la foto"><span>➕</span></label>
+    <div class="rc-atajos"><button class="btn sm ghost" data-rc="entera">Ver entera</button><button class="btn sm ghost" data-rc="llenar">Llenar el recuadro</button></div>
+    <p class="hint">Mové la foto con el dedo y agrandala o achicala con la barra (o con dos dedos) hasta que quede como quieras.</p>
     <div class="dos"><button class="btn sm ghost" data-rc="no">Cancelar</button><button class="btn sm" data-rc="si">Guardar foto</button></div></div>`;
   document.body.appendChild(fondo); document.body.classList.add('rc-abierto');
-  const vista = fondo.querySelector('.rc-vista'), im = fondo.querySelector('img'), barra = fondo.querySelector('input');
+  const vista = fondo.querySelector('.rc-vista'), im = fondo.querySelector('img'), barra = fondo.querySelector('input'), borr = fondo.querySelector('canvas');
   im.src = src.toDataURL('image/jpeg', 0.9);
-  let V, VH, z = 1, x = 0, y = 0;
-  const base = () => Math.max(V / w, VH / h);
-  const limitar = () => { const s = base() * z, mx = Math.max(0, (w * s - V) / 2), my = Math.max(0, (h * s - VH) / 2); x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
-  const pintar = () => { limitar(); const s = base() * z; im.style.width = w * s + 'px'; im.style.height = h * s + 'px'; im.style.left = (V / 2 - (w * s) / 2 + x) + 'px'; im.style.top = (VH / 2 - (h * s) / 2 + y) + 'px'; };
-  const medir = () => { V = vista.clientWidth; VH = vista.clientHeight; };
-  medir();
-  // De entrada, si la foto es alta, se muestra la parte de arriba (donde suele estar la cabeza)
-  { const s = base(); y = Math.max(0, (h * s - VH) / 2) * 0.7; }
-  pintar();
+  let V, VH, s, x = 0, y = 0;
+  const entera = () => Math.min(V / w, VH / h), llena = () => Math.max(V / w, VH / h);
+  const sMin = () => entera() * 0.5, sMax = () => llena() * 4;
+  const limitar = () => {
+    s = Math.max(sMin(), Math.min(sMax(), s));
+    // La foto se puede mover libre, pero siempre queda al menos un pedazo adentro del recuadro
+    const mx = (w * s + V) / 2 - 40, my = (h * s + VH) / 2 - 40;
+    x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
+  };
+  const pintar = () => {
+    limitar(); barra.min = sMin(); barra.max = sMax(); barra.value = s;
+    im.style.width = w * s + 'px'; im.style.height = h * s + 'px';
+    im.style.left = (V / 2 - (w * s) / 2 + x) + 'px'; im.style.top = (VH / 2 - (h * s) / 2 + y) + 'px';
+  };
+  const medir = () => {
+    V = vista.clientWidth; VH = vista.clientHeight;
+    borr.width = Math.round(V); borr.height = Math.round(VH); fondoBorroso(borr.getContext('2d'), src, borr.width, borr.height);
+  };
+  medir(); s = entera(); pintar();
   const ptrs = new Map(); let ini = null;
   vista.addEventListener('pointerdown', (e) => { vista.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); ini = null; });
   vista.addEventListener('pointermove', (e) => {
@@ -2954,25 +2987,30 @@ function editorFoto(src, listo) {
     if (ptrs.size === 1) { x += e.clientX - ant.x; y += e.clientY - ant.y; }
     else if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (!ini) ini = { d, z }; else { z = Math.max(1, Math.min(4, ini.z * d / ini.d)); barra.value = z; }
+      if (!ini) ini = { d, s, x, y }; else { const k = d / ini.d; s = ini.s * k; x = ini.x * k; y = ini.y * k; }
     }
     pintar();
   });
   const soltar = (e) => { ptrs.delete(e.pointerId); ini = null; };
   vista.addEventListener('pointerup', soltar); vista.addEventListener('pointercancel', soltar);
-  vista.addEventListener('wheel', (e) => { e.preventDefault(); z = Math.max(1, Math.min(4, z * (e.deltaY < 0 ? 1.08 : 0.93))); barra.value = z; pintar(); }, { passive: false });
-  barra.addEventListener('input', () => { z = +barra.value; pintar(); });
+  const zoomA = (nuevo) => { const k = Math.max(sMin(), Math.min(sMax(), nuevo)) / s; x *= k; y *= k; s *= k; pintar(); };
+  vista.addEventListener('wheel', (e) => { e.preventDefault(); zoomA(s * (e.deltaY < 0 ? 1.06 : 0.94)); }, { passive: false });
+  barra.addEventListener('input', () => zoomA(+barra.value));
   const cerrar = () => { fondo.remove(); document.body.classList.remove('rc-abierto'); window.removeEventListener('resize', alCambiar); };
-  const alCambiar = () => { const kx = x / V, ky = y / VH; medir(); x = kx * V; y = ky * VH; pintar(); };
+  const alCambiar = () => { const k0 = V; medir(); const k = V / k0; s *= k; x *= k; y *= k; pintar(); };
   window.addEventListener('resize', alCambiar);
   fondo.addEventListener('click', (e) => {
     const b = e.target.closest('[data-rc]'); if (!b) { if (e.target === fondo) cerrar(); return; }
-    if (b.dataset.rc === 'no') { cerrar(); return; }
-    const s = base() * z, L = V / 2 - (w * s) / 2 + x, T = VH / 2 - (h * s) / 2 + y;
-    const OW = 864, OH = 1080, out = document.createElement('canvas'); out.width = OW; out.height = OH;
-    out.getContext('2d').drawImage(src, -L / s, -T / s, V / s, VH / s, 0, 0, OW, OH);
+    const q = b.dataset.rc;
+    if (q === 'no') { cerrar(); return; }
+    if (q === 'entera') { s = entera(); x = 0; y = 0; pintar(); return; }
+    if (q === 'llenar') { s = llena(); x = 0; y = Math.max(0, (h * s - VH) / 2); pintar(); return; }   // desde arriba, donde suele estar la cabeza
+    const OW = 864, OH = 1080, k = OW / V, out = document.createElement('canvas'); out.width = OW; out.height = OH;
+    const g = out.getContext('2d'); fondoBorroso(g, src, OW, OH);
+    const L = V / 2 - (w * s) / 2 + x, T = VH / 2 - (h * s) / 2 + y;
+    g.imageSmoothingQuality = 'high'; g.drawImage(src, L * k, T * k, w * s * k, h * s * k);
     cerrar();
-    out.toBlob((bl) => (bl ? listo(bl) : toast('No se pudo procesar la foto')), 'image/jpeg', 0.88);
+    out.toBlob((bl) => (bl ? listo(bl) : toast('No se pudo procesar la foto')), 'image/jpeg', 0.9);
   });
 }
 document.addEventListener('change', (e) => { if (e.target.id === 'statSel') { S.statJ = Number(e.target.value); render(); } });
