@@ -1100,26 +1100,22 @@ function pagar(admin) {
 }
 
 function estadisticas() {
-  const yo = miJugador();
+  const yo = miJugador(), T = D.totalJugados || 0;
   const rows = [...D.stats].map((s) => ({ ...s, jugados: +s.jugados, bajas: +s.bajas, no_fue: +s.no_fue, posibles: +s.posibles, ganados: +(s.ganados || 0), perdidos: +(s.perdidos || 0) }))
     .filter((s) => s.jugados || s.ganados || s.perdidos)
     .sort((a, b) => b.jugados - a.jugados || b.ganados - a.ganados || a.nombre.localeCompare(b.nombre, 'es'));
   if (!rows.length) return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="empty">Todavía no se jugó ningún partido.</p></section>`;
-  const th = (lg, sm, t) => `<th class="r" title="${t}"><span class="lg-only">${lg}</span><span class="sm-only" aria-label="${t}">${sm}</span></th>`;
-  const n = (v) => v || '–', mvp = mvpPorJugador(), hayMvp = Object.keys(mvp).length;
-  return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="hint" style="margin:0 0 8px">${D.totalJugados} partido${D.totalJugados === 1 ? '' : 's'} jugado${D.totalJugados === 1 ? '' : 's'}. Presencia: partidos que jugó desde que se sumó (abajo, en Asistencia, está sobre el total).</p>
-    <table class="stats"><thead><tr><th>Jugador</th>${th('Jugó', 'J', 'Jugó')}${th('Ganó', 'G', 'Ganó')}${th('Perdió', 'P', 'Perdió')}${hayMvp ? th('MVP', '🏅', 'Veces MVP') : ''}${th('Presencia', '%', 'Presencia')}<th class="r hide-sm">Última</th></tr></thead><tbody>
-    ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td><span class="st-nom">${esc(s.nombre)}${escuditos(s.id)}</span></td><td class="r"><b>${s.jugados}</b></td><td class="r gan">${n(s.ganados)}</td><td class="r">${n(s.perdidos)}</td>${hayMvp ? `<td class="r">${mvp[s.id] ? '🏅 ' + mvp[s.id] : '–'}</td>` : ''}<td class="r">${s.posibles ? Math.round((s.jugados * 100) / s.posibles) + '%' : '–'}</td><td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
-    </tbody></table><p class="hint sm-only">J jugó · G ganó · P perdió${hayMvp ? ' · 🏅 veces MVP' : ''} · % presencia</p></section>${asistencia(rows, yo)}`;
-}
-// Asistencia sobre el total: de todos los partidos que se armaron, cuántos jugó cada uno
-function asistencia(rows, yo) {
-  const T = D.totalJugados || 0; if (!T) return '';
-  const L = rows.filter((s) => s.jugados > 0).map((s) => ({ ...s, pc: Math.min(100, Math.round((s.jugados * 100) / T)) }))
-    .sort((a, b) => b.jugados - a.jugados || a.nombre.localeCompare(b.nombre, 'es'));
-  return `<section class="card" id="asistencia"><div class="ttop"><h2>📅 Asistencia</h2><span class="cuenta"><b>${T}</b> ${T === 1 ? 'partido' : 'partidos'}</span></div>
-    <p class="hint" style="margin:0 0 12px">Se ${T === 1 ? 'armó' : 'armaron'} <b>${T}</b> ${T === 1 ? 'partido' : 'partidos'} en total. El porcentaje es sobre todos esos partidos.</p>
-    <ul class="asis">${L.map((s) => `<li class="${yo && yo.id === s.id ? 'me' : ''}"><span class="as-n">${esc(s.nombre)}${escuditos(s.id, 15)}</span><span class="as-c">${s.jugados} de ${T}</span><span class="as-bar"><i style="width:${s.pc}%"></i></span><b class="as-p">${s.pc}%</b></li>`).join('')}</ul></section>`;
+  const th = (lg, sm, t, c = '') => `<th class="r ${c}" title="${t}"><span class="lg-only">${lg}</span><span class="sm-only" aria-label="${t}">${sm}</span></th>`;
+  const n = (v) => v || '–', mvp = mvpPorJugador();
+  const pc = (s) => (T ? Math.min(100, Math.round((s.jugados * 100) / T)) : 0);
+  const asis = (s) => `<td class="r st-as"><b>${pc(s)}%</b><span class="st-bar"><i style="width:${pc(s)}%"></i></span></td>`;
+  const hint = `Se ${T === 1 ? 'armó' : 'armaron'} <b>${T}</b> ${T === 1 ? 'partido' : 'partidos'}. <b>Asistencia</b>: cuántos jugó cada uno de todos esos partidos.`;
+  const ley = `J jugó · G ganó · P perdió · 🏅 veces MVP · Asist. sobre ${T} partidos`;
+  return `<section class="card" id="stats"><div class="ttop"><h2>📊 Estadísticas</h2><span class="cuenta"><b>${T}</b> ${T === 1 ? 'partido' : 'partidos'}</span></div>
+    <p class="hint" style="margin:0 0 8px">${hint}</p>
+    <table class="stats"><thead><tr><th>Jugador</th>${th('Jugó', 'J', 'Jugó')}${th('Ganó', 'G', 'Ganó')}${th('Perdió', 'P', 'Perdió')}${th('MVP', '🏅', 'Veces MVP')}${th('Asistencia', 'Asist.', 'Asistencia sobre todos los partidos', 'st-ash')}<th class="r hide-sm">Última</th></tr></thead><tbody>
+    ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td><span class="st-nom">${esc(s.nombre)}${escuditos(s.id)}</span></td><td class="r st-j"><b>${s.jugados}</b><small>/${T}</small></td><td class="r gan">${n(s.ganados)}</td><td class="r">${n(s.perdidos)}</td><td class="r st-mvp">${mvp[s.id] ? `<b>${mvp[s.id]}</b>` : '–'}</td>${asis(s)}<td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
+    </tbody></table><p class="hint sm-only">${ley}</p></section>`;
 }
 
 /* ---------- Editar y reiniciar estadísticas (solo el organizador) ---------- */
