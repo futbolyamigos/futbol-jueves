@@ -741,22 +741,19 @@ function equiposHist(p) {
 }
 // Tarjeta grande de un partido anterior (al tocar la flecha de la fecha)
 function histCard(p) {
-  pedirClimaHist();
-  const r = resultadoHist(p), c = climaHist(p);
+  const r = resultadoHist(p);
   return `<section class="card widget hist lift" aria-label="Partido del ${esc(fechaPildora(p))}">
     <p class="hk">Partido anterior${p.lugar ? ' · ' + esc(p.lugar) : ''}</p>
     <p class="hres ${r.cl}">${r.t}</p>
-    <p class="hclima">${climaHistTxt(c)}</p>
-    ${equiposHist(p)}
+    ${mvpHist(p)}${equiposHist(p)}
     <button class="link" data-act="histHoy" style="margin-top:12px">Volver al próximo partido ›</button></section>`;
 }
 // Sección con la lista de partidos anteriores
 function historialSeccion() {
   const H = historial(); if (!H.length) return '';
-  pedirClimaHist();
   const ver = S.histTodos ? H : H.slice(0, 6);
   return `<section class="card" id="historial"><h2>📅 Historial de partidos</h2>
-    <div class="hlista">${ver.map((p) => { const r = resultadoHist(p), c = climaHist(p); return `<details class="hrow"><summary><span class="hf"><b>${esc(fechaPildora(p))}</b><small>${climaHistTxt(c)}</small></span><span class="hchip ${r.cl}">${r.t.replace('Ganó ', '')}</span></summary>${mvpHist(p)}${equiposHist(p)}</details>`; }).join('')}</div>
+    <div class="hlista">${ver.map((p) => { const r = resultadoHist(p); return `<details class="hrow"><summary><span class="hf"><b>${esc(fechaPildora(p))}</b>${mvpFila(p)}</span><span class="hchip ${r.cl}">${r.t.replace('Ganó ', '')}</span></summary>${mvpHist(p)}${equiposHist(p)}</details>`; }).join('')}</div>
     ${H.length > ver.length ? `<button class="btn ghost full" style="margin-top:10px" data-act="histVer">Ver los ${H.length} partidos</button>` : ''}</section>`;
 }
 
@@ -2562,6 +2559,9 @@ function mvpConteo(pid) {
   const c = {}; mvpVotos(pid).forEach((v) => (c[v.elegido] = (c[v.elegido] || 0) + 1));
   return Object.entries(c).map(([id, n]) => ({ id: +id, n })).sort((a, b) => b.n - a.n || nombre(a.id).localeCompare(nombre(b.id), 'es'));
 }
+// "4 de 8 votos" (o "4 votos cada uno, de 8" si empataron)
+const mvpCuantos = (pid) => { const G = mvpGanadores(pid), t = mvpVotos(pid).length; if (!G.length) return ''; const n = G[0].n;
+  return G.length > 1 ? `Empatados: ${n} ${n === 1 ? 'voto' : 'votos'} cada uno, de ${t}` : `${n} de ${t} ${t === 1 ? 'voto' : 'votos'}`; };
 const mvpGanadores = (pid) => { const C = mvpConteo(pid); return C.length ? C.filter((x) => x.n === C[0].n) : []; };
 const listaNom = (L) => L.map((x) => esc(x)).join(L.length > 2 ? ', ' : ' y ').replace(/, ([^,]*)$/, ' y $1');
 const jugaronMvp = () => (D.inscripciones || []).filter((i) => i.estado === 'anotado' || (esConv() && i.estado === 'suplente')).map((i) => i.jugador_id);
@@ -2572,7 +2572,7 @@ function mvpCard(admin) {
   const J = jugaronMvp(), yo = miJugador(), yoJugo = !!yo && J.includes(yo.id), mio = yo && miVotoMvp(p.id, yo.id);
   const C = mvpConteo(p.id), G = mvpGanadores(p.id), max = C.length ? C[0].n : 1, esG = (id) => G.some((g) => g.id === id);
   let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta${abierto ? '' : ' mvp-cerr'}">${abierto ? `<b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}` : '🔒 Cerrada'}</span></div>`;
-  if (G.length) h += mvpFotoHtml(p, admin) + `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b>${G.length > 1 ? '<small>empatados</small>' : ''}</p>`;
+  if (G.length) h += mvpFotoHtml(p, admin) + `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p>`;
   if (abierto && !admin) {
     const soy = S.mvpSoy && J.includes(S.mvpSoy) ? S.mvpSoy : null;
     if (!S.mvpBloq && getPedido() && !yoJugo) { S.mvpBloq = getPedido(); S.mvpPedido = true; }
@@ -2640,7 +2640,7 @@ function mvpAnteriorCard(admin) {
   const C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), max = C[0].n, esG = (id) => G.some((g) => g.id === id);
   return `<section class="card" id="mvpAnt"><div class="ttop"><h2>🏅 MVP del partido anterior</h2><span class="cuenta"><b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}</span></div>
     <p class="hint" style="margin:0 0 10px">📅 ${esc(fechaLarga(p.fecha))}</p>${mvpFotoHtml(p, admin)}
-    <p class="mvp-gana"><span>${G.length > 1 ? 'Los MVP fueron' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b>${G.length > 1 ? '<small>empatados</small>' : ''}</p>
+    <p class="mvp-gana"><span>${G.length > 1 ? 'Los MVP fueron' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p>
     <ul class="mvp-res">${C.slice(0, 5).map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul>
     <p class="lbl" style="margin:16px 0 0">Mandar el MVP al grupo</p><div class="dos tt-comp"><button class="btn sm" data-act="compartirMvpAnt">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp(p, true)))}" target="_blank" rel="noopener">💬 Texto</a></div></section>`;
 }
@@ -2706,9 +2706,15 @@ async function imagenMvp(p = D.partido, final = false) {
   return new Promise((ok, mal) => out.toBlob((b) => (b ? ok(b) : mal(new Error('x'))), 'image/png'));
 }
 // Para el historial y las estadísticas
+// En la fila del historial: quién fue el MVP (solo si ya terminó la votación)
+function mvpFila(p) {
+  const G = mvpGanadores(p.id); if (!G.length || mvpAbierto(p)) return '';
+  return `<small class="hmvp">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b></small>`;
+}
 function mvpHist(p) {
   const G = mvpGanadores(p.id), n = G.length ? G[0].n : 0, t = mvpVotos(p.id).length;
-  return G.length ? `<p class="mvp-hist">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b> <small>(${n} de ${t} ${t === 1 ? 'voto' : 'votos'}${G.length > 1 ? ' cada uno' : ''})</small></p>` : '';
+  const f = imgSegura(p.mvp_foto);
+  return G.length ? (f ? `<img class="hmvp-foto" src="${esc(f)}" alt="Foto del MVP" loading="lazy">` : '') + `<p class="mvp-hist">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b> <small>(${n} de ${t} ${t === 1 ? 'voto' : 'votos'}${G.length > 1 ? ' cada uno' : ''})</small></p>` : '';
 }
 function mvpPorJugador() {
   const c = {}; ((D && D.historial) || []).forEach((p) => { if (mvpAbierto(p)) return; mvpGanadores(p.id).forEach((g) => (c[g.id] = (c[g.id] || 0) + 1)); });
