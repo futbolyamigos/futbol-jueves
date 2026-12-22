@@ -134,6 +134,7 @@
       },
       votarMvp: (pid, nombre, clave, elegido, disp) => q(sb.rpc('votar_mvp', { p_partido: pid, p_nombre: nombre, p_clave: clave || null, p_elegido: elegido, p_dispositivo: disp || '' })),
       vincular: (j, clave, disp) => q(sb.rpc('vincular_celular', { p_jugador: j, p_clave: clave, p_dispositivo: disp || '' })),
+      resumen: (anio) => q(sb.rpc('resumen_anio', { p_anio: anio, p_dispositivo: (window.miDispositivo && window.miDispositivo()) || '' })),
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
       amigo: (nombre, clave, amigoId, accion) => q(sb.rpc('gestionar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigoId, p_accion: accion })),
@@ -244,6 +245,7 @@
         restaurarStats: (copia) => q(sb.rpc('restaurar_stats', { p_copia: copia })),
         borrarJugador: (j) => q(sb.rpc('borrar_jugador', { p_jugador: j })),
         reasignarBorrado: (viejo, j) => q(sb.rpc('reasignar_borrado', { p_viejo: viejo, p_jugador: j })),
+        restaurarJugador: (j) => q(sb.rpc('restaurar_jugador', { p_jugador: j })),
         sugBorrar: (id) => q(sb.from('sugerencias').delete().eq('id', id)),
         cambiar: (p, j) => q(sb.rpc('cambiar_de_equipo', { p_partido: p, p_jugador: j })),
         posiciones: (j, pos) => q(sb.rpc('admin_posiciones', { p_jugador: j, p_pos: pos })),
@@ -303,10 +305,17 @@
       return r.id;
     }
     function exigirPartido() { const p = actual(); if (!p) throw new Error('Todavía no hay partido abierto'); return p.id; }
+    // Desde el link (sin sesión del organizador), el tercer tiempo solo acepta nombres del grupo
+    function delGrupo(nombre) {
+      if (logueado) return;
+      const n = String(nombre || '').trim().replace(/\s+/g, ' ');
+      if (!DB.jugadores.some((j) => !j.archivado && j.nombre.toLowerCase() === n.toLowerCase())) throw new Error(n + ' no está en el grupo. Elegí un nombre de la lista o pedile al organizador que lo agregue.');
+    }
     function jugadorPorNombre(nombre) {
       const n = String(nombre || '').trim().replace(/\s+/g, ' ');
       if (n.length < 2 || n.length > 30) throw new Error('Poné un nombre de 2 a 30 letras');
       let j = DB.jugadores.find((x) => x.nombre.toLowerCase() === n.toLowerCase());
+      if (j && j.archivado) j.archivado = false;   // si vuelve, deja de estar archivado
       if (!j) { j = { id: ++DB.seq, nombre: n }; DB.jugadores.push(j); }
       return j.id;
     }
@@ -477,7 +486,11 @@
               votos: DB.votos.filter((v) => ids.includes(v.encuesta_id)).map(({ dispositivo, ...v }) => v),
               mis: { votos: mv, creadas: DB.encuestas.filter((e) => e.dispositivo === disp).map((e) => e.id) },
               mvp: (DB.mvp || []).map((v) => ({ partido_id: v.partido_id, votante: logueado || (DB.celulares[disp] || {}).jugador_id === v.votante ? v.votante : null, elegido: v.elegido })),
-              perfiles: Object.entries(DB.perfiles || {}).map(([k, v]) => ({ jugador_id: +k, nacimiento: v.nacimiento || null, clubes: v.clubes || [], actualizado: v.actualizado || '2026-01-01T00:00:00Z' })),
+              perfiles: Object.entries(DB.perfiles || {}).map(([k, v]) => {
+                const dueno = (DB.celulares[disp] || {}).jugador_id === +k, n = v.nacimiento || null;
+                const edad = n ? (() => { const h = window.hoyAR(); let e = +h.slice(0, 4) - +n.slice(0, 4); if (h.slice(5) < n.slice(5)) e--; return e; })() : null;
+                return { jugador_id: +k, nacimiento: logueado || dueno ? n : null, edad, cumple: n ? n.slice(5) : null, clubes: v.clubes || [], actualizado: v.actualizado || '2026-01-01T00:00:00Z' };
+              }),
               posiciones: logueado ? Object.entries(DB.pos || {}).map(([k, v]) => ({ jugador_id: +k, pos: v })) : [],
               misSugerencias: (() => {
                 const dj = (DB.celulares[disp] || {}).jugador_id, mios = Object.keys(DB.celulares).filter((k) => dj && DB.celulares[k].jugador_id === dj);
@@ -513,6 +526,33 @@
         const J = DB.ins.filter((i) => i.partido_id === pid && jugo(i.jugador_id)).map((i) => i.jugador_id);
         if (!p.mvp_hasta && J.every((id) => DB.mvp.some((v) => v.partido_id === pid && v.votante === id))) p.mvp_hasta = window.tsAR(window.ahoraAR());
         return { clave: nueva };
+      }),
+      // Resumen del año (lo mismo que resumen_anio() en la base)
+      resumen: (anio) => run(() => {
+        const disp = (window.miDispositivo && window.miDispositivo()) || '', nom = (id) => (DB.jugadores.find((j) => j.id === id) || {}).nombre || 'Jugador';
+        const P = DB.partidos.filter((p) => p.estado !== 'cancelado' && +p.fecha.slice(0, 4) === anio && window.terminado(p));
+        const ids = new Set(P.map((p) => p.id)), J = DB.ins.filter((i) => ids.has(i.partido_id) && i.estado === 'anotado');
+        const cuenta = (L) => { const c = {}; L.forEach((x) => (c[x] = (c[x] || 0) + 1)); return c; };
+        const top = (c) => Object.entries(c).map(([k, n]) => ({ id: +k, nombre: nom(+k), n })).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre, 'es'));
+        const asis = cuenta(J.map((i) => i.jugador_id)), gan = {}, per = {}, emp = {}, mvp = {};
+        P.forEach((p) => { const e = p.equipos; if (!e) return; ['a', 'b'].forEach((k) => (e[k] || []).forEach((id) => {
+          if (p.resultado === k) gan[id] = (gan[id] || 0) + 1; else if (p.resultado === 'a' || p.resultado === 'b') per[id] = (per[id] || 0) + 1; else if (p.resultado === 'empate') emp[id] = (emp[id] || 0) + 1; })); });
+        P.forEach((p) => { if (window.ahoraAR() < window.finMvp(p)) return; const c = cuenta((DB.mvp || []).filter((v) => v.partido_id === p.id).map((v) => v.elegido)), m = Math.max(0, ...Object.values(c));
+          Object.entries(c).forEach(([k, n]) => { if (m && n === m) mvp[k] = (mvp[k] || 0) + 1; }); });
+        const meses = cuenta(P.map((p) => +p.fecha.slice(5, 7))), mesTop = Object.entries(meses).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+        const com = P.map((p) => DB.comida.filter((c) => c.partido_id === p.id).length).filter((n) => n > 0);
+        const yoId = (DB.celulares[disp] || {}).jugador_id || (() => { try { const n = JSON.parse(localStorage.getItem('futbol-yo-v2') || '{}').nombre; const j = n && DB.jugadores.find((x) => x.nombre.toLowerCase() === n.toLowerCase()); return j ? j.id : null; } catch (e) { return null; } })();
+        let yo = null;
+        if (yoId) {
+          const comp = {}; P.forEach((p) => { const e = p.equipos; if (!e) return; ['a', 'b'].forEach((k) => { if ((e[k] || []).includes(yoId)) e[k].forEach((o) => { if (o !== yoId) comp[o] = (comp[o] || 0) + 1; }); }); });
+          const c0 = top(comp)[0], mio = asis[yoId] || 0;
+          yo = { nombre: nom(yoId), jugados: mio, ganados: gan[yoId] || 0, perdidos: per[yoId] || 0, empates: emp[yoId] || 0, mvp: mvp[yoId] || 0,
+            puesto: Object.values(asis).filter((n) => n > mio).length + 1, companero: c0 ? c0.nombre : null, companeroVeces: c0 ? c0.n : null };
+        }
+        return { anio, partidos: P.length, jugadores: Object.keys(asis).length, presencias: J.length,
+          asistencia: top(asis).slice(0, 5), mvp: top(mvp).slice(0, 5), ganadores: top(gan).slice(0, 5),
+          pecheras: P.filter((p) => p.resultado === 'a').length, sinPechera: P.filter((p) => p.resultado === 'b').length, empates: P.filter((p) => p.resultado === 'empate').length,
+          mes: mesTop ? +mesTop[0] : null, mesPartidos: mesTop ? mesTop[1] : null, asados: com.length, comensales: com.length ? Math.round(com.reduce((a, b) => a + b, 0) / com.length) : 0, yo };
       }),
       vincular: (jid, clave, disp) => run(() => {
         if (!DB.claves[jid] || DB.claves[jid] !== clave) throw new Error('El link no es válido. Pedile uno nuevo al organizador.');
@@ -574,7 +614,7 @@
         DB.perfiles = DB.perfiles || {}; DB.perfiles[j.id] = { nacimiento: nac || null, clubes: (clubes || []).slice(0, 3), actualizado: new Date().toISOString() };
       }),
       posiciones: (nombre, clave, pos) => run(() => { const j = jugadorPorNombre(nombre); DB.pos = DB.pos || {}; DB.pos[j] = [...new Set(pos)]; }),
-      sumarAComida: (nombre) => run(() => { const pid = partidoComida(); sumarComida(pid, jugadorPorNombre(nombre), null); }),
+      sumarAComida: (nombre) => run(() => { const pid = partidoComida(); delGrupo(nombre); sumarComida(pid, jugadorPorNombre(nombre), null); }),
       miNombre: async (clave) => { const id = Object.keys(DB.claves || {}).find((k) => DB.claves[k] === clave); const j = id && DB.jugadores.find((x) => String(x.id) === String(id)); return j ? { nombre: j.nombre, clave } : null; },
       crearEncuesta: (preg, ops, nombre, disp) => run(() => {
         const q = String(preg || '').trim(); if (q.length < 3) throw new Error('Escribí la pregunta');
@@ -606,7 +646,7 @@
       agregarGasto: (pagador, monto, detalle, disp) => run(() => {
         const pid = partidoComida(), m = Math.round(+monto);
         if (!(m >= 1 && m <= 10000000)) throw new Error('Poné un monto válido');
-        const j = jugadorPorNombre(pagador); sumarComida(pid, j, null);
+        delGrupo(pagador); const j = jugadorPorNombre(pagador); sumarComida(pid, j, null);
         const g = { id: ++DB.seq, partido_id: pid, jugador_id: j, monto: m, detalle: String(detalle || '').trim().slice(0, 60), dispositivo: disp || '', creado: new Date().toISOString() };
         DB.gastos.push(g); return g.id;
       }),
@@ -623,6 +663,7 @@
         i.aviso_pago = si;
       }),
       comer: (nombre, si, clave) => run(() => {
+        if (si) delGrupo(nombre);
         const pid = partidoComida(), yo = identificar(nombre, clave);
         if (si) sumarComida(pid, yo.id, null);
         else {
@@ -716,14 +757,8 @@
           if (!n) throw new Error('No se encontró ese jugador borrado en los equipos');
           return n;
         }),
-        borrarJugador: (j) => adm(() => {
-          if (!DB.jugadores.some((x) => x.id === j)) throw new Error('Ese nombre ya no existe');
-          DB.jugadores = DB.jugadores.filter((x) => x.id !== j); DB.ins = DB.ins.filter((x) => x.jugador_id !== j); DB.bajas = DB.bajas.filter((x) => x.jugador_id !== j);
-          DB.comida = DB.comida.filter((x) => x.jugador_id !== j); DB.gastos = (DB.gastos || []).filter((x) => x.jugador_id !== j); DB.votos = (DB.votos || []).filter((x) => x.jugador_id !== j);
-          DB.registros = (DB.registros || []).filter((x) => x.jugador_id !== j); [DB.ins, DB.comida].forEach((L) => L.forEach((x) => { if (x.invitado_por === j) x.invitado_por = null; }));
-          Object.values(DB.celulares).forEach((c) => { if (c.jugador_id === j) c.jugador_id = null; }); (DB.encuestas || []).forEach((e) => { if (e.creado_por === j) e.creado_por = null; });
-          if (DB.claves) delete DB.claves[j];
-        }),
+        borrarJugador: (j) => adm(() => { const x = DB.jugadores.find((y) => y.id === j); if (!x) throw new Error('Ese nombre ya no existe'); x.archivado = true; }),
+        restaurarJugador: (j) => adm(() => { const x = DB.jugadores.find((y) => y.id === j); if (!x) throw new Error('Ese nombre ya no existe'); x.archivado = false; }),
         sugBorrar: (id) => adm(() => { DB.sugerencias = DB.sugerencias.filter((x) => x.id !== id); }),
         tercerSigue: (pid, s) => adm(() => { const p = part(pid); if (p.estado !== 'cancelado') throw new Error('Primero suspendé el partido'); p.comida_sigue = s; }),
         resultado: (pid, r) => adm(() => { const p = part(pid); if (r && !p.equipos) throw new Error('Primero tienen que estar armados los equipos'); p.resultado = r || null; }),

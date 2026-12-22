@@ -164,7 +164,7 @@ function escuditos(jid, tam) {
 }
 function chipPerfil(jid) {
   const pr = perfilDe(jid); if (!pr) return '';
-  const L = misClubes({ clubes: pr.clubes || [] }), e = edadDe(pr.nacimiento);
+  const L = misClubes({ clubes: pr.clubes || [] }), e = edadPr(pr);
   if (!L.length && e === null) return '';
   return `<span class="chip-pf">${L.map((x) => insignia(x.c, 17, x.o)).join('')}${e !== null ? `<small>${e} años</small>` : ''}</span>`;
 }
@@ -187,31 +187,50 @@ function sincPerfil(ya) {
 }
 // Al abrir: si este celular no tiene perfil pero la base sí (celular nuevo), lo trae; si difieren, sube el del celular
 function arrancarPerfil(soloTraer) {
+  if (soloTraer && S.perfEditado) return;   // ya cambió algo en este celular: manda lo suyo, no se pisa
   // Quién es: el jugador de este celular o, si todavía no se anotó desde acá, el nombre que puso en su perfil
   let jid = miJugadorId();
   if (!jid && nombrePerfil() && D) { const j = (D.jugadores || []).find((x) => igualNom(x.nombre, nombrePerfil())); jid = j ? j.id : null; soloTraer = true; }
   const pr = jid && perfilDe(jid), pf = getPerfil(), L = misClubes(pf);
   if (!jid) return;
   const remotoL = pr ? misClubes({ clubes: pr.clubes || [] }) : [], tRem = pr && pr.actualizado ? Date.parse(pr.actualizado) : 0;
-  const distinto = !pr || (pr.nacimiento || '') !== (pf.nac || '') || JSON.stringify(remotoL) !== JSON.stringify(L);
+  const sinFecha = !!pr && !pr.nacimiento && !!mdPr(pr);   // la base tiene fecha pero no la manda a este celular
+  const distinto = !pr || (!sinFecha && (pr.nacimiento || '') !== (pf.nac || '')) || JSON.stringify(remotoL) !== JSON.stringify(L);
   if (!distinto) return;
   // El de la base es más nuevo (o el celular no tiene nada): lo trae, por ejemplo si el organizador lo cambió
-  if (pr && (tRem > (pf.t || 0) || (!pf.nac && !L.length))) { setPerfil({ nac: pr.nacimiento || '', clubes: remotoL, t: tRem || Date.now() }); render(); return; }
+  if (pr && (tRem > (pf.t || 0) || (!pf.nac && !L.length))) { setPerfil({ nac: sinFecha ? (pf.nac || '') : (pr.nacimiento || ''), clubes: remotoL, t: tRem || Date.now() }); render(); return; }
   // El del celular es más nuevo: lo sube (solo al abrir la app)
   if (!soloTraer && (pf.nac || L.length)) sincPerfil(true);
 }
 // ---------- Cumpleaños ----------
 const esBisiesto = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-function cumpleHoy(nac) {
-  if (!/^\d{4}-\d\d-\d\d$/.test(nac || '')) return false;
-  const h = window.hoyAR(), md = nac.slice(5);
+// Desde el link la base manda la edad y el día del cumple (MM-DD), no la fecha completa
+const mdPr = (pr) => (pr && (pr.cumple || (/^\d{4}-\d\d-\d\d$/.test(pr.nacimiento || '') ? pr.nacimiento.slice(5) : null))) || null;
+const edadPr = (pr) => (!pr ? null : pr.nacimiento ? edadDe(pr.nacimiento) : Number.isInteger(pr.edad) ? pr.edad : null);
+function cumpleHoyMD(md) {
+  if (!/^\d\d-\d\d$/.test(md || '')) return false;
+  const h = window.hoyAR();
   return md === h.slice(5) || (md === '02-29' && h.slice(5) === '02-28' && !esBisiesto(+h.slice(0, 4)));
+}
+function cumpleHoy(nac) { return /^\d{4}-\d\d-\d\d$/.test(nac || '') && cumpleHoyMD(nac.slice(5)); }
+// En la pestaña Partido: quién cumple en los próximos 7 días (el de hoy ya tiene su aviso grande)
+function cumplesSemana() {
+  if (!D || !D.perfiles) return '';
+  const h = window.hoyAR(), L = [];
+  for (let k = 1; k <= 7; k++) {
+    const f = sumaDia(h, k), md = f.slice(5);
+    D.perfiles.forEach((x) => { const j = (D.jugadores || []).find((y) => y.id === x.jugador_id && !y.archivado);
+      if (j && mdPr(x) === md && !cumplesOcultos().includes(x.jugador_id)) L.push({ n: j.nombre, d: k === 1 ? 'mañana' : `el ${DIAS[dObj(f).getDay()]} ${+f.slice(8, 10)}` }); });
+  }
+  if (!L.length) return '';
+  const t = L.length === 1 ? `Esta semana cumple <b>${esc(L[0].n)}</b> (${L[0].d})` : `Esta semana cumplen ${L.map((x) => `<b>${esc(x.n)}</b> (${x.d})`).join(', ').replace(/, ([^,]*)$/, ' y $1')}`;
+  return `<p class="cu-semana">🎂 ${t}</p>`;
 }
 function avisoCumple() {
   if (S.cumpleOculto || !D || D.sinGrupo) return '';
   const pf = getPerfil(), mio = cumpleHoy(pf.nac), yoId = miJugadorId(), primer = (n) => String(n || '').trim().split(/\s+/)[0];
-  const otros = ((D && D.perfiles) || []).filter((x) => x.jugador_id !== yoId && cumpleHoy(x.nacimiento) && !cumplesOcultos().includes(x.jugador_id))
-    .map((x) => { const j = (D.jugadores || []).find((y) => y.id === x.jugador_id); return j ? { n: j.nombre, e: edadDe(x.nacimiento) } : null; }).filter(Boolean);
+  const otros = ((D && D.perfiles) || []).filter((x) => x.jugador_id !== yoId && cumpleHoyMD(mdPr(x)) && !cumplesOcultos().includes(x.jugador_id))
+    .map((x) => { const j = (D.jugadores || []).find((y) => y.id === x.jugador_id && !y.archivado); return j ? { n: j.nombre, e: edadPr(x) } : null; }).filter(Boolean);
   if (!mio && !otros.length) return '';
   const lista = (L) => L.map((x) => esc(x.n) + (x.e !== null ? ` (${x.e})` : '')).join(L.length > 2 ? ', ' : ' y ').replace(/, ([^,]*)$/, ' y $1');
   const tit = mio ? `¡Feliz cumpleaños${nombrePerfil() ? ', ' + esc(primer(nombrePerfil())) : ''}!` : (otros.length === 1 ? `¡Es el cumple de ${esc(otros[0].n)}!` : `¡Hoy cumplen ${lista(otros)}!`);
@@ -240,7 +259,13 @@ function panelPerfil() {
     <label class="pf-l">Fecha de nacimiento<input id="perfNac" type="date" value="${esc(pf.nac || '')}" max="${window.hoyAR()}"></label>
     ${e !== null ? `<p class="pf-edad"><b>${e} años</b> · Año ${esc(pf.nac.slice(0, 4))}</p>` : ''}
     <p class="hint" style="margin:6px 0 0">${S.perfErr ? '⚠️ ' + esc(S.perfErr) : getYo().nombre ? 'Tu edad y tus equipos los ven los del grupo.' : 'Cuando te anotes a un partido, el grupo va a ver tu edad y tus equipos.'} Si tu equipo todavía no tiene escudo cargado, aparece con sus colores.</p>
-    ${controlesApariencia()}</div></div>`;
+    ${controlesApariencia()}
+    ${cumpleanosPerfil()}
+    <p class="pf-org"><a href="#admin">Soy el organizador ›</a></p></div></div>`;
+}
+function cumpleanosPerfil() {
+  const c = cumpleanos(false); if (!c) return '';
+  return `<details class="pf-cumples"><summary>🎂 Cumpleaños del grupo</summary>${c.replace('<section class="card cu-ver" id="cumples">', '<div id="cumples">').replace(/<\/section>$/, '</div>')}</details>`;
 }
 // ---------- Feriados (nacionales, Ley 27.399 + decretos) ----------
 // Respaldo fijo; cuando responde api.argentinadatos.com se suman los decretos nuevos (puentes, traslados) sin tocar la app.
@@ -280,6 +305,22 @@ async function cargarFeriados() {
 const feriadoDe = (f) => FERIADOS[f] || null;
 const textoFeriado = (fe) => (fe[0] === 'especial' ? fe[1] + ' (no es feriado, pero muchos tienen planes)' : fe[0] === 'puente' || fe[0] === 'no laborable' ? fe[1] + ' (día no laborable)' : 'Feriado: ' + fe[1]);
 // Línea dentro del recuadro del partido (la ven todos)
+// Si el partido no cae en el día de siempre, un cartelito lo explica (y si fue por un feriado, cuál)
+function diaHabitual() {
+  const H = (D.historial || []).filter((x) => x.estado !== 'cancelado' && !(D.partido && x.id === D.partido.id)).slice(0, 8);
+  if (H.length < 2) return null;
+  const c = {}; H.forEach((x) => { const d = dObj(x.fecha).getDay(); c[d] = (c[d] || 0) + 1; });
+  const [d, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+  return n >= 2 ? +d : null;
+}
+function cambioDia(p) {
+  if (!p || !D.esActual) return '';
+  const u = diaHabitual(), d = dObj(p.fecha).getDay(); if (u === null || u === d) return '';
+  let dif = u - d; if (dif > 3) dif -= 7; if (dif < -3) dif += 7;
+  const orig = sumaDia(p.fecha, dif), fe = feriadoDe(orig), dia = `${DIAS[d]} ${+p.fecha.slice(8, 10)}`;
+  const mov = dif > 0 ? 'Adelantado' : 'Pasado';
+  return `<p class="wferi wcambio">📌 ${fe ? `${mov} por ${esc(fe[1])}: esta` : 'Esta'} semana jugamos el <b>${dia}</b>${fe ? '' : ` (no el ${DIAS[u]})`}</p>`;
+}
 function feriadoWidget(p) {
   const fe = p && D.esActual && feriadoDe(p.fecha);
   if (!fe) return '';
@@ -395,6 +436,8 @@ const codigoCel = (d) => String(d || '').replace(/[^a-z0-9]/gi, '').slice(0, 4).
 const esAdminVista = () => location.hash === '#admin';
 const nombre = (id) => (D.jugadores.find((j) => j.id === id) || {}).nombre || 'Jugador borrado';
 const existe = (id) => D.jugadores.some((j) => j.id === id);
+// Los archivados no aparecen en las listas, pero sus nombres siguen en el historial y las estadísticas
+const activos = () => (D.jugadores || []).filter((j) => !j.archivado);
 const grupos = () => {
   const I = D.inscripciones || [];
   const f = (e) => I.filter((i) => i.estado === e);
@@ -498,9 +541,12 @@ function climaWidget() {
       <div class="cchips"><span>💧 Lluvia ${c.ll}%</span><span>💨 Viento ${esc(v)}</span></div></div></div>`;
 }
 function climaHoras() {
-  const p = climaObjetivo(), { f, h } = horaPartido(p), horas = [];
-  for (let d = -1; d <= 2; d++) { let hh = h + d, ff = f; if (hh < 0) { hh += 24; ff = sumaDia(f, -1); } if (hh > 23) { hh -= 24; ff = sumaDia(f, 1); } const x = climaHora(ff, hh); if (x) horas.push(x); }
-  return `<div class="horas">${horas.map((x) => `<div class="hora${x.h === h ? ' ya' : ''}${x.ll >= 50 ? ' moja' : ''}"><small>${x.h} hs${x.h === h ? ' ⚽' : ''}</small><span aria-hidden="true">${x.emo}</span><b>${x.t}°</b><small>💧 ${x.ll}%</small></div>`).join('')}</div>`;
+  const p = climaObjetivo(), { f, h } = horaPartido(p), c = climaHora(f, h); if (!c) return '';
+  // Las dos horas siguientes: si sube la chance de lluvia, se avisa
+  let sube = null;
+  for (let d = 1; d <= 2; d++) { let hh = h + d, ff = f; if (hh > 23) { hh -= 24; ff = sumaDia(f, 1); } const x = climaHora(ff, hh); if (x && x.ll >= 40 && x.ll >= c.ll + 15 && (!sube || x.ll > sube.ll)) sube = x; }
+  return `<div class="hora1${c.ll >= 50 ? ' moja' : ''}"><span class="h1e" aria-hidden="true">${c.emo}</span><span class="h1t"><b>${c.t}° a las ${c.h} hs ⚽</b><small>${esc(c.cielo)} · 💧 ${c.ll}% · ${vientoTxt(c.v)}</small></span></div>`
+    + (sube ? `<p class="sube-lluvia">☔ Ojo: a las ${sube.h} hs sube a ${sube.ll}% de lluvia.</p>` : '');
 }
 function climaPublico() {
   const p = climaObjetivo();
@@ -535,6 +581,11 @@ function ganadorEnc(e, vs) {
 }
 // Fila de botones chicos, todos del mismo ancho
 const barra = (B) => { B = B.filter(Boolean); return B.length ? `<div class="jf-bar" style="--n:${B.length}">${B.join('')}</div>` : ''; };
+// Jugadores: las encuestas aparecen enteras solo si hay alguna abierta
+function encuestasJ(admin) {
+  if ((D.encuestas || []).some((e) => !e.cerrada) || S.encAbierta) return encuestas(!!admin);
+  return `<button class="mini-card" data-act="encAbrir">📊 <span>Encuestas<small>${(D.encuestas || []).length ? 'Armá una o mirá las anteriores' : 'Armá una votación para el grupo'}</small></span><i aria-hidden="true">›</i></button>`;
+}
 function encuestas(admin) {
   const T = D.encuestas || [], V = D.votos || [], mis = D.mis || { votos: {}, creadas: [] }, yoN = getYo().nombre || '';
   const E = T.filter((e) => !e.cerrada), H = T.filter((e) => e.cerrada);
@@ -562,7 +613,7 @@ function encuestas(admin) {
         maneja ? `<button class="mini" data-act="cerrarEnc" data-e="${e.id}" data-c="1">🏁 Finalizar</button>` : '',
         maneja ? `<button class="mini peligro" data-act="borrarEnc" data-e="${e.id}">🗑️ Borrar</button>` : ''])}</div>`;
   });
-  h += `<datalist id="jlcE">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
+  h += `<datalist id="jlcE">${activos().map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
     <details id="dEnc" class="enc-nueva"><summary>➕ Nueva encuesta</summary>
     <p class="lbl" style="margin-top:10px">Ideas rápidas</p>
     <div class="chips izq">${[['comida', '🍖 Qué comemos'], ['dia', '📅 Qué día'], ['hora', '🕘 A qué hora'], ['sino', '👍 Sí / No']].map(([k, l]) => `<button class="pill btnpill" data-act="encPlantilla" data-k="${k}">${l}</button>`).join('')}</div>
@@ -595,6 +646,11 @@ function mensajeEncuesta(e) {
 }
 
 /* ---------- Sugerencias ---------- */
+// El organizador va directo al buzón de sugerencias (desde el aviso o desde la notificación)
+function irBuzon() {
+  S.tab = 'stats'; render();
+  requestAnimationFrame(() => { const el = document.getElementById('buzon'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+}
 // Respuestas del organizador que este celular todavía no vio
 const SUG_VISTAS = 'futbol-sug-vistas' + SUF;
 const sugVistas = () => { try { return JSON.parse(localStorage.getItem(SUG_VISTAS)) || []; } catch (e) { return []; } };
@@ -615,12 +671,12 @@ function misSugerencias() {
       ${x.respuesta ? `<div class="ms-r"><b>💬 Respuesta del organizador</b><p>${esc(x.respuesta)}</p></div>` : '<small class="ms-esp">⏳ Todavía sin respuesta</small>'}</li>`).join('')}</ul></div>`;
 }
 function sugerir() {
-  const yoN = getYo().nombre || '';
-  return `<section class="card" id="sugerencias"><h2>💡 Sugerencias</h2>
+  const yoN = getYo().nombre || '', abierta = S.sugAbierta || sugNoVistas().length > 0;
+  return `<details class="card sug-det" id="sugerencias"${abierta ? ' open' : ''}><summary><h2>💡 Sugerencias</h2><small>Para el organizador</small></summary>
     <p class="hint" style="margin:0 0 10px">¿Qué agregarías o cambiarías? Solo lo lee el organizador, y te puede responder acá.</p>
     <form id="fSug"><textarea id="sugTxt" name="texto" data-keep maxlength="500" rows="3" placeholder="Estaría bueno que…" required></textarea>
       <input id="sugNom" name="nombre" data-keep maxlength="40" autocomplete="off" value="${esc(yoN)}" placeholder="Tu nombre (opcional)" aria-label="Tu nombre (opcional)" style="margin-top:8px">
-      <button class="btn full" type="submit" style="margin-top:10px">Enviar al organizador</button></form>${misSugerencias()}</section>`;
+      <button class="btn full" type="submit" style="margin-top:10px">Enviar al organizador</button></form>${misSugerencias()}</details>`;
 }
 const cuando = (t) => { try {
   const P = {}; new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Cordoba', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).forEach((x) => (P[x.type] = x.value));
@@ -645,7 +701,7 @@ function reasignarBorrado(viejo) {
   const veces = (D.historial || []).filter((p) => p.equipos && ((p.equipos.a || []).includes(viejo) || (p.equipos.b || []).includes(viejo))).length;
   // Solo los que no estaban en esos partidos (no puede jugar dos veces el mismo)
   const ya = new Set((D.historial || []).filter((p) => p.equipos && ((p.equipos.a || []).includes(viejo) || (p.equipos.b || []).includes(viejo))).flatMap((p) => [...(p.equipos.a || []), ...(p.equipos.b || [])]));
-  const L = D.jugadores.filter((j) => !ya.has(j.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const L = activos().filter((j) => !ya.has(j.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const fondo = document.createElement('div'); fondo.className = 'rc-fondo';
   fondo.innerHTML = `<div class="rc-caja" role="dialog" aria-label="¿Quién era?"><h3>¿Quién era?</h3>
     <p class="hint" style="margin:0 0 12px;text-align:left">Este jugador se borró, pero quedó su lugar en ${veces === 1 ? 'un partido' : veces + ' partidos'}. Elegí quién era: se le suman ${veces === 1 ? 'ese partido' : 'esos partidos'}, con sus victorias y derrotas.</p>
@@ -683,7 +739,7 @@ function avisoPagos() {
 }
 function avisoSugerencias() {
   const n = (D.sugerencias || []).filter((s) => !s.leida).length;
-  return n ? `<button class="aviso-sug" data-act="tab" data-t="stats">📬 Tenés ${n === 1 ? '1 sugerencia nueva' : n + ' sugerencias nuevas'} <span aria-hidden="true">›</span></button>` : '';
+  return n ? `<button class="aviso-sug" data-act="irBuzon">📬 Tenés ${n === 1 ? '1 sugerencia nueva' : n + ' sugerencias nuevas'} <span aria-hidden="true">›</span></button>` : '';
 }
 
 /* ---------- Piezas comunes ---------- */
@@ -698,28 +754,6 @@ function pildora(p, k, total) {
     <b>${p ? esc(fechaPildora(p)) : 'Próximo partido'}</b>
     <button class="wsb" data-act="histNext" aria-label="Partido siguiente"${k === 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
 }
-// Clima que hubo (Open-Meteo, datos históricos; sin clave)
-function pedirClimaHist() {
-  const H = historial().slice(0, 30); if (!H.length) return;
-  const [la, lo] = coordsCancha(), desde = H[H.length - 1].fecha, hasta = sumaDia(H[0].fecha, 1), k = desde + '|' + hasta + '|' + la.toFixed(2);
-  if (S.climaH && S.climaH.k === k) return;
-  S.climaH = { k, m: {} };
-  const guardar = (j) => { const x = j && j.hourly; if (!x) return; x.time.forEach((t, i) => { if (x.temperature_2m[i] != null) S.climaH.m[t] = { t: Math.round(x.temperature_2m[i]), mm: x.precipitation ? +x.precipitation[i] || 0 : 0, c: x.weather_code[i], dia: x.is_day ? x.is_day[i] : 0 }; }); };
-  if (API.demo) { H.forEach((p, n) => { const { f, h } = horaPartido(p); S.climaH.m[f + 'T' + String(h).padStart(2, '0') + ':00'] = { t: 16 + (n * 3) % 11, mm: n % 3 === 1 ? 4.2 : 0, c: [2, 61, 0, 3][n % 4], dia: 0 }; }); return; }
-  const q = '&hourly=temperature_2m,precipitation,weather_code,is_day&timezone=America%2FArgentina%2FCordoba';
-  const base = 'latitude=' + la + '&longitude=' + lo + q;
-  Promise.allSettled([
-    fetch('https://historical-forecast-api.open-meteo.com/v1/forecast?' + base + '&start_date=' + desde + '&end_date=' + hasta).then((r) => (r.ok ? r.json() : null)).then(guardar),
-    fetch('https://api.open-meteo.com/v1/forecast?' + base + '&past_days=7&forecast_days=1').then((r) => (r.ok ? r.json() : null)).then(guardar)
-  ]).then(() => { if (!editando()) render(); });
-}
-function climaHist(p) {
-  const { f, h } = horaPartido(p), x = S.climaH && S.climaH.m[f + 'T' + String(h).padStart(2, '0') + ':00'];
-  if (!x) return null;
-  const [emo, cielo] = CIELO(x.c, !!x.dia);
-  return { emo, cielo, t: x.t, mm: Math.round(x.mm * 10) / 10 };
-}
-const climaHistTxt = (c) => (c ? `${c.emo} ${c.t}° · ${c.cielo}${c.mm >= 0.2 ? ' · 💧 ' + String(c.mm).replace('.', ',') + ' mm' : ''}` : '🌡️ Clima sin datos');
 function resultadoHist(p) {
   if (p.estado === 'cancelado') return { t: '❌ Suspendido', cl: 'sus' };
   if (p.resultado === 'empate') return { t: '🤝 Empataron', cl: 'emp' };
@@ -753,7 +787,7 @@ function historialSeccion() {
   const H = historial(); if (!H.length) return '';
   const ver = S.histTodos ? H : H.slice(0, 6);
   return `<section class="card" id="historial"><h2>📅 Historial de partidos</h2>
-    <div class="hlista">${ver.map((p) => { const r = resultadoHist(p); return `<details class="hrow"><summary><span class="hf"><b>${esc(fechaPildora(p))}</b>${mvpFila(p)}</span><span class="hchip ${r.cl}">${r.t.replace('Ganó ', '')}</span></summary>${mvpHist(p)}${equiposHist(p)}</details>`; }).join('')}</div>
+    <div class="hlista">${ver.map((p) => { const r = resultadoHist(p); return `<details class="hrow"><summary><span class="hf"><b>${esc(fechaPildora(p))}</b>${mvpFila(p)}</span><span class="hchip ${r.cl}">${r.t.replace('Ganó ', '')}</span></summary>${mvpFotoHist(p)}${equiposHist(p)}</details>`; }).join('')}</div>
     ${H.length > ver.length ? `<button class="btn ghost full" style="margin-top:10px" data-act="histVer">Ver los ${H.length} partidos</button>` : ''}</section>`;
 }
 
@@ -815,7 +849,7 @@ function cabeceraJugador() {
   const dos = ej === 'suspendido' && (D.esActual || D.reciente), ts = tercerSusp(), lg = lugarDatos();
   return `<div class="wrap top${conGorro() ? ' con-gorro' : ''}">${conGorro() ? gorro() : ''}<section class="card widget wj lift e-${ej}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}">
     <p class="wtit">${esc(fechaLarga(p.fecha))} · ${esc(hs(p.hora))}</p>
-${feriadoWidget(p)}
+${cambioDia(p)}${feriadoWidget(p)}
     ${esConv() ? `${p.rival ? `<p class="wvs">vs ${esc(p.rival)}<small>${[p.condicion === 'local' ? 'Local' : p.condicion === 'visitante' ? 'Visitante' : '', modalidadTxt(cupo)].filter(Boolean).join(' · ')}</small></p>` : ''}${convWidget()}` : `
     <div class="wfila"><div class="wleft"><svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
@@ -843,7 +877,7 @@ function cabecera(jug) {
   const ej = estadoJuego(p);
   const dos = ej === 'suspendido' && (D.esActual || D.reciente), ts = tercerSusp();
   return nav + `<div class="wrap top${conGorro() ? ' con-gorro' : ''}">${conGorro() ? gorro() : ''}<section class="card widget lift e-${ej}${dos ? ' con-dos' : ''}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}${dos ? '. ' + TERCER_TXT[ts].replace(/^\S+\s/, '') : ''}">
-    <p class="wtit">${esc(fechaLarga(p.fecha))} · ${esc(hs(p.hora))}</p>${feriadoWidget(p)}
+    <p class="wtit">${esc(fechaLarga(p.fecha))} · ${esc(hs(p.hora))}</p>${cambioDia(p)}${feriadoWidget(p)}
     <div class="wleft"><svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}${modalidadTxt(cupo) ? ' · ' + modalidadTxt(cupo) : ''}</p></div>
@@ -956,7 +990,7 @@ function lista(admin) {
     : `<li class="libre"><span class="n">${k + 1}</span><span class="nm">Lugar libre</span></li>`).join('');
   if (!admin && !S.listaVer) {
     const yo = miJugador();
-    const item = (i, k) => { const pr = perfilDe(i.jugador_id), e = pr ? edadDe(pr.nacimiento) : null;
+    const item = (i, k) => { const pr = perfilDe(i.jugador_id), e = edadPr(pr);
       const esc2 = escuditos(i.jugador_id, 16);
       return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span><span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span><span class="lm-s">${esc2}${e !== null ? `<small>${e} años</small>` : ''}</span></span></li>`; };
     return `<section class="card" id="lista"><div class="ttop"><h2>Van</h2><span class="cuenta"><b>${tit.length}</b>/${p.cupo}</span></div>
@@ -1033,7 +1067,7 @@ function celEditores(jid, cel) {
   return `<form class="celform" data-disp="${esc(r.dispositivo)}">
         <label>Nombre o teléfono del celular<input name="etiqueta" id="celInp" data-keep maxlength="60" value="${esc(etq)}" placeholder="Ej: 351 555 1234"></label>
         <label>Es de<input name="dueno" id="celDue" data-keep list="jl2" maxlength="30" value="${esc(c.jugador_id ? nombre(c.jugador_id) : nombre(jid))}" placeholder="Nombre del jugador"></label>
-        <datalist id="jl2">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
+        <datalist id="jl2">${activos().map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
         <div class="row"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editCel" data-k="">Cancelar</button></div>
         <button class="link sm peligro" type="button" data-act="borrarCel" data-disp="${esc(r.dispositivo)}">🗑️ Borrar datos de este celular</button></form>`;
 }
@@ -1051,7 +1085,7 @@ function lineaCelular(jid, cel) {
   return celInfo(jid, cel) + `<span class="celacts">${celEditores(jid, cel)}</span>`;
 }
 
-const datalist = () => `<datalist id="jl">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
+const datalist = () => `<datalist id="jl">${activos().map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
 
 // El tercer tiempo queda abierto mientras se ve el partido (hasta 2 días después)
 const comidaAbierta = () => !!D.partido && (D.partido.estado !== 'cancelado' || D.partido.comida_sigue === true) && (D.esActual || D.reciente);
@@ -1092,7 +1126,7 @@ function tercerTiempo(admin) {
   let h = `<section class="card" id="comida"><p class="emo" aria-hidden="true">🥩 🌭 🍖 🍺 🥃</p>
     <div class="ttop"><h2>Tercer tiempo</h2><span class="cuenta"><b>${C.length}</b> ${C.length === 1 ? 'se queda' : 'se quedan'}</span></div>
     ${tercerSusp() === 'no' ? '<p class="tt-aviso no">El partido se suspendió y el tercer tiempo también.</p>' : tercerSusp() === 'confirmar' ? '<p class="tt-aviso">El partido se suspendió. El tercer tiempo está a confirmar.</p>' : tercerSusp() === 'sigue' ? '<p class="tt-aviso si">El partido se suspendió, pero el tercer tiempo sigue en pie. Anotate si venís.</p>' : '<p class="hint" style="margin:0 0 12px">Después del partido. Anotate si te quedás a comer y tomar.</p>'}
-    <datalist id="jlc">${D.jugadores.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
+    <datalist id="jlc">${activos().map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>`;
   if (C.length) {
     h += admin && ab
       ? `<ul class="lista">${C.map((c) => `<li><span class="nm">${esc(nombre(c.jugador_id))}${amigoDe(c)}${lineaCelular(c.jugador_id, celulares())}</span><span class="acts"><button class="mini peligro" data-act="sacarComida" data-id="${c.jugador_id}">🗑️ Sacar</button></span></li>`).join('')}</ul>`
@@ -1107,7 +1141,7 @@ function tercerTiempo(admin) {
     : `<form id="fComida" style="margin-top:14px"><input id="coYo" data-keep name="nombre" list="jlc" placeholder="Tu nombre" maxlength="30" autocomplete="off" aria-label="Tu nombre" required>
         <button class="btn full" style="margin-top:10px" type="submit">Me quedo a comer y tomar <span class="e" aria-hidden="true">🍖🍺</span></button></form>`;
   if (ab) h += `<form id="${admin ? 'fComidaAdm' : 'fSumaComida'}" class="row" style="margin-top:12px"><input id="${admin ? 'coNom' : 'coOtro'}" data-keep name="nombre" placeholder="¿Falta alguien? Escribí su nombre" maxlength="30" autocomplete="off" autocapitalize="words" aria-label="Nombre de quien falta"><button class="btn ghost" type="submit">Sumar</button></form>
-    <p class="hint" style="margin-top:6px">Podés poner cualquier nombre, aunque no se haya anotado nunca.</p>`;
+    <p class="hint" style="margin-top:6px">${admin ? 'Podés poner cualquier nombre, aunque no se haya anotado nunca.' : 'Elegí un nombre del grupo. Si es alguien nuevo, pedile al organizador que lo agregue (o sumalo como amigo tuyo).'}</p>`;
 
   // Cuentas
   h += `<h3 class="sub" style="margin-top:22px">Cuentas 🧾</h3>`;
@@ -1149,7 +1183,13 @@ function pagar(admin) {
     ${edita ? `<div class="divrow"><span>Dividir entre</span><div class="stepper"><button data-act="entre" data-d="-1" aria-label="Uno menos">−</button><b>${d.entre}</b><button data-act="entre" data-d="1" aria-label="Uno más">+</button></div></div>
       <form id="fMonto" class="row"><input type="number" name="monto" id="mMonto" data-keep min="0" step="100" inputmode="numeric" placeholder="Monto fijo c/u" value="${d.fijo ? p.monto_cada : ''}" aria-label="Monto fijo por persona"><button class="btn" type="submit">Usar</button></form>
       ${d.auto ? '' : `<button class="link" data-act="divAuto">Volver a dividir entre el cupo (${p.cupo})</button>`}` : ''}
-    <p class="hint">Pagaron ${pagaron} de ${tit.length}${pagaron ? ` · ${pesos(pagaron * d.cu)} juntados de ${pesos(p.precio)}` : ''}.</p></section>`;
+    <p class="hint">Pagaron ${pagaron} de ${tit.length}${pagaron ? ` · ${pesos(pagaron * d.cu)} juntados de ${pesos(p.precio)}` : ''}.</p>
+    ${admin && tit.length && pagaron < tit.length ? `<a class="btn sm ghost full" style="margin-top:8px" href="${esc(wa(recordatorioPago()))}" target="_blank" rel="noopener">📲 Recordar a los que faltan pagar (${tit.length - pagaron})</a>` : ''}</section>`;
+}
+// Mensaje para el grupo con los que todavía no pagaron
+function recordatorioPago() {
+  const p = D.partido, c = D.config, d = division(), F = grupos().tit.filter((i) => !i.pago).map((i) => nombre(i.jugador_id));
+  return `💸 *Recordatorio de la cancha* · ${fechaLarga(p.fecha)}\n\nFaltan pagar: ${F.join(', ')}.\nSon *${pesos(d.cu)}* cada uno.${c.alias_pago ? `\nAlias: *${c.alias_pago}*` : ''}\n\nCuando transfieras, avisá en la app: ${urlPublica()}`;
 }
 
 function estadisticas() {
@@ -1161,12 +1201,13 @@ function estadisticas() {
   const th = (lg, sm, t, c = '') => `<th class="r ${c}" title="${t}"><span class="lg-only">${lg}</span><span class="sm-only" aria-label="${t}">${sm}</span></th>`;
   const n = (v) => v || '–', mvp = mvpPorJugador();
   const pc = (s) => (T ? Math.min(100, Math.round((s.jugados * 100) / T)) : 0);
-  const asis = (s) => `<td class="r st-as"><b>${pc(s)}%</b><span class="st-bar"><i style="width:${pc(s)}%"></i></span></td>`;
-  const hint = `Se ${T === 1 ? 'armó' : 'armaron'} <b>${T}</b> ${T === 1 ? 'partido' : 'partidos'}. <b>Asistencia</b>: cuántos jugó cada uno de todos esos partidos.`;
-  const ley = `J jugó · G ganó · P perdió · 🏅 veces MVP · Asist. sobre ${T} partidos`;
+  const conPc = T >= 5;   // con pocos partidos, los porcentajes no dicen mucho
+  const asis = (s) => conPc ? `<td class="r st-as"><b>${pc(s)}%</b><span class="st-bar"><i style="width:${pc(s)}%"></i></span></td>` : '';
+  const hint = `Se ${T === 1 ? 'armó' : 'armaron'} <b>${T}</b> ${T === 1 ? 'partido' : 'partidos'}. ${conPc ? '<b>Asistencia</b>: cuántos jugó cada uno de todos esos partidos.' : 'Los porcentajes de asistencia aparecen desde el 5° partido.'}`;
+  const ley = `J jugó · G ganó · P perdió · 🏅 veces MVP${conPc ? ` · Asist. sobre ${T} partidos` : ''}`;
   return `<section class="card" id="stats"><div class="ttop"><h2>📊 Estadísticas</h2><span class="cuenta"><b>${T}</b> ${T === 1 ? 'partido' : 'partidos'}</span></div>
     <p class="hint" style="margin:0 0 8px">${hint}</p>
-    <table class="stats"><thead><tr><th>Jugador</th>${th('Jugó', 'J', 'Jugó')}${th('Ganó', 'G', 'Ganó')}${th('Perdió', 'P', 'Perdió')}${th('MVP', '🏅', 'Veces MVP')}${th('Asistencia', 'Asist.', 'Asistencia sobre todos los partidos', 'st-ash')}<th class="r hide-sm">Última</th></tr></thead><tbody>
+    <table class="stats"><thead><tr><th>Jugador</th>${th('Jugó', 'J', 'Jugó')}${th('Ganó', 'G', 'Ganó')}${th('Perdió', 'P', 'Perdió')}${th('MVP', '🏅', 'Veces MVP')}${conPc ? th('Asistencia', 'Asist.', 'Asistencia sobre todos los partidos', 'st-ash') : ''}<th class="r hide-sm">Última</th></tr></thead><tbody>
     ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td><span class="st-nom">${esc(s.nombre)}${escuditos(s.id)}</span></td><td class="r st-j"><b>${s.jugados}</b><small>/${T}</small></td><td class="r gan">${n(s.ganados)}</td><td class="r">${n(s.perdidos)}</td><td class="r st-mvp">${mvp[s.id] ? `<b>${mvp[s.id]}</b>` : '–'}</td>${asis(s)}<td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
     </tbody></table><p class="hint sm-only">${ley}</p></section>`;
 }
@@ -1333,17 +1374,17 @@ function vPublica() {
   const sinPartido = 'Todavía no hay partido abierto. Cuando el organizador abra el próximo, lo vas a ver acá.';
   let cuerpo;
   if (t === 'partido') {
-    cuerpo = limpio()
-      ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${mvpAnteriorCard()}${lugar(false)}${encuestas(false)}${sugerir()}`
-      : esConv() ? mvpAnteriorCard() + mvpCard(false) + convocadosLista() + formacion(false) + pagar(false) + climaPublico() + encuestas(false) + sugerir()
-      : mvpAnteriorCard() + mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + pagar(false) + climaPublico() + amigos() + encuestas(false) + sugerir();
+    cuerpo = resumenEnPartido() + (limpio()
+      ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${cumplesSemana()}${mvpAnteriorCard()}${lugar(false)}${encuestasJ()}${sugerir()}`
+      : esConv() ? cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + convocadosLista() + formacion(false) + pagar(false) + climaPublico() + encuestasJ() + sugerir()
+      : cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + pagar(false) + climaPublico() + amigos() + encuestasJ() + sugerir());
   } else if (t === 'equipos') {
     cuerpo = limpio() ? vacio(sinPartido) : esConv() ? (formacion(false) || vacio('El organizador todavía no armó la formación. Cuando esté, la vas a ver acá.'))
       : (formacion(false) || equipos(false) || vacio(sinPartido));
   } else if (t === 'tercer') {
     cuerpo = (!limpio() && tercerTiempo(false)) || (D.partido && comidaAbierta() && tercerTiempo(false)) || vacio(sinPartido);
   } else if (t === 'stats') {
-    cuerpo = (cumpleanos(false) + estadisticas()) || vacio('Todavía no hay estadísticas.');
+    cuerpo = (botonResumen() + estadisticas()) || vacio('Todavía no hay estadísticas.');
   } else {
     const todos = S.histTodos; S.histTodos = true;
     cuerpo = historialSeccion() || vacio('Todavía no hay partidos anteriores.');
@@ -1356,7 +1397,118 @@ function vPublica() {
     + `<nav class="tabbar t5" aria-label="Secciones">${TABS_J.map(([k, l]) => `<button data-act="tabJ" data-t="${k}" aria-pressed="${t === k}">${ICONOS[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
-const pie = (admin) => `<footer>${admin ? '<a href="#jugadores">Ver la página de los jugadores</a>' : '<a href="#admin">Soy el organizador</a>'}</footer>`;
+const pie = (admin) => (admin ? '<footer><a href="#jugadores">Ver la página de los jugadores</a></footer>' : '<footer></footer>');
+
+/* ---------- Resumen del año (tipo "Wrapped") ---------- */
+const MESES_RES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// De qué año: en enero todavía se muestra el año anterior
+const anioResumen = () => { const h = window.hoyAR(); return +h.slice(5, 7) === 1 ? +h.slice(0, 4) - 1 : +h.slice(0, 4); };
+function botonResumen(chico) {
+  if (!D || !(D.totalJugados > 0)) return '';
+  const a = anioResumen();
+  return `<button class="wr-boton${chico ? ' chico' : ''}" data-act="resumen"><span class="wr-b-ico" aria-hidden="true">🎁</span><span class="wr-b-tx"><b>El ${a} del grupo en números</b><small>Partidos, cracks, MVP y tus números del año</small></span><span aria-hidden="true">›</span></button>`;
+}
+// En diciembre y enero, un acceso también en la pestaña Partido
+const resumenEnPartido = () => { const m = +window.hoyAR().slice(5, 7); return (m === 12 && +window.hoyAR().slice(8, 10) >= 10) || m === 1 ? botonResumen(true) : ''; };
+const WR_COLORES = [['#ff3cac', '#784ba0', '#2b86c5'], ['#f83600', '#f97d00'], ['#00c6fb', '#005bea'], ['#8e2de2', '#4a00e0'], ['#0f9b8e', '#1fb86a'],
+  ['#ee0979', '#ff6a00'], ['#fc466b', '#3f5efb'], ['#ff512f', '#dd2476'], ['#0f0c29', '#302b63', '#24243e']];
+const wrGrad = (k, ang = 160) => `linear-gradient(${ang}deg,${WR_COLORES[k % WR_COLORES.length].join(',')})`;
+function wrSlides(R) {
+  const g = esc(D.config.nombre), S2 = [], top = (L, u) => (L || []).slice(1, 5).map((x, i) => `<li><span>${i + 2}</span>${esc(x.nombre)}<b>${x.n} ${x.n === 1 ? u[0] : u[1]}</b></li>`).join('');
+  S2.push(`<p class="wr-k">${g}</p><p class="wr-mega">${R.anio}</p><p class="wr-t">Así fue el año<br>en la cancha</p><p class="wr-s">Tocá para seguir ›</p>`);
+  S2.push(`<p class="wr-k">Este año</p><p class="wr-t">jugamos</p><p class="wr-mega">${R.partidos}</p><p class="wr-t">${R.partidos === 1 ? 'partido' : 'partidos'}</p>
+    <p class="wr-s">Pasaron <b>${R.jugadores}</b> jugadores y sumamos <b>${R.presencias}</b> presencias.</p>`);
+  if ((R.asistencia || []).length) S2.push(`<p class="wr-k">El que nunca faltó</p><p class="wr-nom">${esc(R.asistencia[0].nombre)}</p>
+    <p class="wr-s">Vino a <b>${R.asistencia[0].n}</b> de ${R.partidos} partidos${R.asistencia[0].n === R.partidos ? '. ¡A todos! 👏' : ''}</p><ol class="wr-top">${top(R.asistencia, ['partido', 'partidos'])}</ol>`);
+  if ((R.mvp || []).length) S2.push(`<p class="wr-k">El crack del año</p><p class="wr-ico">🏅</p><p class="wr-nom">${esc(R.mvp[0].nombre)}</p>
+    <p class="wr-s">Fue MVP <b>${R.mvp[0].n} ${R.mvp[0].n === 1 ? 'vez' : 'veces'}</b></p><ol class="wr-top">${top(R.mvp, ['vez', 'veces'])}</ol>`);
+  if ((R.ganadores || []).length) S2.push(`<p class="wr-k">El que más ganó</p><p class="wr-ico">🏆</p><p class="wr-nom">${esc(R.ganadores[0].nombre)}</p>
+    <p class="wr-s"><b>${R.ganadores[0].n}</b> ${R.ganadores[0].n === 1 ? 'victoria' : 'victorias'}</p><ol class="wr-top">${top(R.ganadores, ['victoria', 'victorias'])}</ol>`);
+  if (R.pecheras + R.sinPechera + R.empates > 0) {
+    const gan = R.pecheras > R.sinPechera ? 'Ganaron las pecheras 🦺' : R.sinPechera > R.pecheras ? 'Ganaron los sin pechera ⚪' : 'Empate técnico 🤝';
+    S2.push(`<p class="wr-k">El clásico de todos los partidos</p><div class="wr-vs"><span><b>${R.pecheras}</b>🦺 Pecheras</span><i>vs</i><span><b>${R.sinPechera}</b>⚪ Sin pechera</span></div>
+      <p class="wr-s">${R.empates ? `Y ${R.empates} ${R.empates === 1 ? 'empate' : 'empates'}. ` : ''}<b>${gan}</b></p>`);
+  }
+  if (R.asados || R.mes) S2.push(`<p class="wr-k">Y después del partido…</p>${R.asados ? `<p class="wr-ico">🍖</p><p class="wr-mega">${R.asados}</p><p class="wr-t">${R.asados === 1 ? 'tercer tiempo' : 'tercer tiempos'}</p><p class="wr-s">Con <b>${R.comensales}</b> por mesa, en promedio.</p>` : ''}
+    ${R.mes ? `<p class="wr-s">📅 El mes más futbolero fue <b>${MESES_RES[R.mes - 1]}</b>, con ${R.mesPartidos} ${R.mesPartidos === 1 ? 'partido' : 'partidos'}.</p>` : ''}`);
+  const Y = R.yo;
+  if (Y && Y.jugados) S2.push(`<p class="wr-k">Tu ${R.anio}, ${esc(String(Y.nombre).split(/\s+/)[0])}</p><div class="wr-grid">
+      <span><b>${Y.jugados}</b>${Y.jugados === 1 ? 'partido' : 'partidos'}</span><span><b>${Y.ganados}</b>${Y.ganados === 1 ? 'ganado' : 'ganados'}</span>
+      <span><b>${Y.perdidos}</b>${Y.perdidos === 1 ? 'perdido' : 'perdidos'}</span><span><b>${Y.mvp}</b>${Y.mvp === 1 ? 'vez MVP' : 'veces MVP'}</span></div>
+    <p class="wr-s">Fuiste el <b>#${Y.puesto}</b> en asistencia de ${R.jugadores}${Y.companero ? `, y con <b>${esc(Y.companero)}</b> compartiste equipo ${Y.companeroVeces} ${Y.companeroVeces === 1 ? 'vez' : 'veces'}` : ''}.</p>`);
+  S2.push(`<p class="wr-ico">⚽</p><p class="wr-t">¡Gracias por un año<br>de fútbol con amigos!</p><p class="wr-s">Nos vemos en la cancha en ${R.anio + 1}.</p>
+    <div class="wr-acc"><button class="wr-btn" data-wr="compartir">📸 Compartir el resumen</button><button class="wr-btn ghost" data-wr="otra">↺ Ver de nuevo</button></div>`);
+  return S2;
+}
+async function abrirResumen() {
+  const fondo = document.createElement('div'); fondo.className = 'wr-fondo'; fondo.setAttribute('role', 'dialog'); fondo.setAttribute('aria-label', 'Resumen del año');
+  fondo.innerHTML = `<div class="wr-slide" style="background:${wrGrad(0)}"><div class="wr-in"><p class="wr-t">Armando el resumen…</p></div></div>`;
+  document.body.appendChild(fondo); document.body.classList.add('rc-abierto');
+  let R;
+  try { R = await API.resumen(anioResumen()); } catch (e) { fondo.remove(); document.body.classList.remove('rc-abierto'); toast(e.message || 'No se pudo armar el resumen'); return; }
+  if (!R || !R.partidos) { fondo.remove(); document.body.classList.remove('rc-abierto'); toast('Todavía no hay partidos jugados este año'); return; }
+  const SL = wrSlides(R); let k = 0, t = null;
+  const pintar = () => {
+    clearTimeout(t);
+    fondo.innerHTML = `<div class="wr-barras">${SL.map((_, i) => `<i class="${i < k ? 'lleno' : i === k ? 'va' : ''}"></i>`).join('')}</div>
+      <button class="wr-x" data-wr="cerrar" aria-label="Cerrar">✕</button>
+      <div class="wr-slide" style="background:${wrGrad(k)}"><span class="wr-blob a"></span><span class="wr-blob b"></span><div class="wr-in">${SL[k]}</div></div>`;
+    if (k < SL.length - 1) t = setTimeout(() => { k++; pintar(); }, 6500);
+  };
+  const cerrar = () => { clearTimeout(t); fondo.remove(); document.body.classList.remove('rc-abierto'); document.removeEventListener('keydown', tecla); };
+  const tecla = (e) => { if (e.key === 'Escape') cerrar(); else if (e.key === 'ArrowRight' && k < SL.length - 1) { k++; pintar(); } else if (e.key === 'ArrowLeft' && k > 0) { k--; pintar(); } };
+  document.addEventListener('keydown', tecla);
+  fondo.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-wr]');
+    if (b) { const q = b.dataset.wr; if (q === 'cerrar') cerrar(); else if (q === 'otra') { k = 0; pintar(); } else if (q === 'compartir') compartirImagen(() => imagenResumen(R), mensajeResumen(R), `resumen-${R.anio}.png`); return; }
+    const izq = e.clientX < window.innerWidth * 0.33;
+    if (izq && k > 0) { k--; pintar(); } else if (!izq && k < SL.length - 1) { k++; pintar(); }
+  });
+  pintar();
+}
+function mensajeResumen(R) {
+  let t = `🎁 *El ${R.anio} de ${D.config.nombre} en números*\n\n⚽ ${R.partidos} partidos · ${R.jugadores} jugadores\n`;
+  if ((R.asistencia || [])[0]) t += `📅 El que nunca faltó: *${R.asistencia[0].nombre}* (${R.asistencia[0].n})\n`;
+  if ((R.mvp || [])[0]) t += `🏅 Crack del año: *${R.mvp[0].nombre}* (${R.mvp[0].n} MVP)\n`;
+  if ((R.ganadores || [])[0]) t += `🏆 El que más ganó: *${R.ganadores[0].nombre}* (${R.ganadores[0].n})\n`;
+  if (R.pecheras + R.sinPechera) t += `🦺 Pecheras ${R.pecheras} - ${R.sinPechera} Sin pechera\n`;
+  if (R.asados) t += `🍖 ${R.asados} tercer tiempos\n`;
+  return t + '\n' + urlPublica();
+}
+async function imagenResumen(R) {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const F = '-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif', W = 1080, H = 1920, X = 80;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, W * 0.4, H); ['#ff3cac', '#784ba0', '#2b86c5'].forEach((c, i, a) => gr.addColorStop(i / (a.length - 1), c));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  // Manchas de luz
+  [[880, 260, 420, 'rgba(255,214,10,0.35)'], [160, 1500, 520, 'rgba(56,239,125,0.28)'], [980, 1250, 360, 'rgba(255,106,0,0.30)']].forEach(([x, y, r0, c]) => {
+    const rg = g.createRadialGradient(x, y, 0, x, y, r0); rg.addColorStop(0, c); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
+  g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+  g.font = '800 34px ' + F; g.globalAlpha = 0.85; g.fillText(cortar(g, D.config.nombre.toUpperCase(), W - 2 * X), X, 150); g.globalAlpha = 1;
+  g.font = '900 240px ' + F; g.fillText(String(R.anio), X - 8, 380);
+  g.font = '800 54px ' + F; g.fillText('en números ⚽', X, 460);
+  const tile = (x, y, w, h, big, lab, sub) => {
+    rrect(g, x, y, w, h, 40); g.fillStyle = 'rgba(255,255,255,0.16)'; g.fill(); g.fillStyle = '#fff';
+    g.font = '800 26px ' + F; g.globalAlpha = 0.85; g.fillText(lab.toUpperCase(), x + 36, y + 58); g.globalAlpha = 1;
+    let fs = Math.min(92, h - 140); g.font = '900 ' + fs + 'px ' + F; while (fs > 44 && g.measureText(big).width > w - 72) { fs -= 4; g.font = '900 ' + fs + 'px ' + F; }
+    g.fillText(big, x + 36, y + 58 + fs + 6);
+    if (sub) { g.font = '600 30px ' + F; g.globalAlpha = 0.9; g.fillText(cortar(g, sub, w - 72), x + 36, y + h - 34); g.globalAlpha = 1; }
+  };
+  const w2 = (W - 2 * X - 24) / 2, ESP = 20, CH = 220, GR = 232; let y = 500;
+  tile(X, y, w2, GR, String(R.partidos), 'Partidos', `${R.presencias} presencias`); tile(X + w2 + 24, y, w2, GR, String(R.jugadores), 'Jugadores', 'pasaron por la cancha'); y += GR + ESP;
+  const a0 = (R.asistencia || [])[0], m0 = (R.mvp || [])[0], g0 = (R.ganadores || [])[0];
+  if (a0) { tile(X, y, W - 2 * X, CH, a0.nombre, '📅 El que nunca faltó', `${a0.n} de ${R.partidos} partidos`); y += CH + ESP; }
+  if (m0) { tile(X, y, W - 2 * X, CH, m0.nombre, '🏅 Crack del año', `${m0.n} ${m0.n === 1 ? 'vez' : 'veces'} MVP`); y += CH + ESP; }
+  if (g0) tile(X, y, w2, GR, g0.nombre, '🏆 Más ganó', `${g0.n} ${g0.n === 1 ? 'victoria' : 'victorias'}`);
+  tile(g0 ? X + w2 + 24 : X, y, g0 ? w2 : W - 2 * X, GR, `${R.pecheras} - ${R.sinPechera}`, '🦺 vs ⚪', R.empates ? `y ${R.empates} ${R.empates === 1 ? 'empate' : 'empates'}` : 'Pecheras vs Sin pechera'); y += GR + ESP;
+  const lugar = (h) => y + h < H - 170;
+  if (R.yo && R.yo.jugados && lugar(CH)) { tile(X, y, W - 2 * X, CH, `${R.yo.jugados} PJ · ${R.yo.ganados} G · ${R.yo.mvp} MVP`, `⭐ Mi ${R.anio} · ${R.yo.nombre}`, `#${R.yo.puesto} en asistencia`); y += CH + ESP; }
+  if (R.asados && lugar(CH)) { tile(X, y, W - 2 * X, CH, `${R.asados} ${R.asados === 1 ? 'asado' : 'asados'}`, '🍖 Tercer tiempo', `con ${R.comensales} por mesa en promedio`); y += CH + ESP; }
+  g.font = '700 30px ' + F; g.globalAlpha = 0.85; g.fillText('⚽ Fútbol con amigos', X, H - 110);
+  g.font = '600 32px ' + F; g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 2 * X), X, H - 64); g.globalAlpha = 1;
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('x'))), 'image/png'));
+}
 
 /* ---------- Panel del organizador ---------- */
 function login() {
@@ -1454,7 +1606,8 @@ function vAdmin() {
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) { tabs.push(['dueno', 'Dueño']); if (S.duenoMsj === undefined) setTimeout(cargarDuenoMsj, 0); }
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
-  const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + tPartido() + encuestas(true) + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => cumpleanos(true) + estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin(), ajustes: tAjustes, dueno: tDueno }[S.tab]();
+  const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + cumplesSemana() + tPartido() + encuestasJ(true) + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => ((D.sugerencias || []).some((x) => !x.leida) ? sugerenciasAdmin() + botonResumen() + estadisticas() + historialSeccion() + statsAdmin()
+      : botonResumen() + estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin()), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   const nav = navGrupo(), cab = cabecera();
   return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>`;
 }
@@ -2106,16 +2259,16 @@ const MESES_L = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
 const DIAS_C = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 function cumpleanos(admin) {
   const h = window.hoyAR(), aH = +h.slice(0, 4), mH = +h.slice(5, 7), dH = +h.slice(8, 10);
-  const hoyT = Date.UTC(aH, mH - 1, dH), ids = new Set(D.jugadores.map((j) => j.id));
-  const oc = cumplesOcultos(), conFecha = (D.perfiles || []).filter((x) => ids.has(x.jugador_id) && /^\d{4}-\d\d-\d\d$/.test(x.nacimiento || ''));
+  const hoyT = Date.UTC(aH, mH - 1, dH), ids = new Set(activos().map((j) => j.id));
+  const oc = cumplesOcultos(), conFecha = (D.perfiles || []).filter((x) => ids.has(x.jugador_id) && mdPr(x));
   const P = conFecha.filter((x) => !oc.includes(x.jugador_id)), O = conFecha.filter((x) => oc.includes(x.jugador_id));
   const meses = [];
   for (let k = 0; k < 12; k++) {
     const m = ((mH - 1 + k) % 12) + 1, anio = aH + (mH - 1 + k >= 12 ? 1 : 0);
-    const L = P.filter((x) => +x.nacimiento.slice(5, 7) === m).map((x) => {
-      let d = +x.nacimiento.slice(8, 10);
+    const L = P.filter((x) => +mdPr(x).slice(0, 2) === m).map((x) => {
+      let d = +mdPr(x).slice(3, 5);
       if (m === 2 && d === 29 && !esBisiesto(anio)) d = 28;
-      const t = Date.UTC(anio, m - 1, d), dias = Math.round((t - hoyT) / 864e5), cumple = anio - +x.nacimiento.slice(0, 4);
+      const t = Date.UTC(anio, m - 1, d), dias = Math.round((t - hoyT) / 864e5), e = edadPr(x), cumple = e === null ? '' : (dias <= 0 ? e : e + 1);
       return { id: x.jugador_id, d, dias, cumple, dow: DIAS_C[new Date(t).getUTCDay()] };
     }).sort((a, b) => a.d - b.d);
     if (L.length) meses.push({ m, anio, L });
@@ -2129,13 +2282,13 @@ function cumpleanos(admin) {
   ver.forEach(({ m, anio, L }) => {
     h2 += `<div class="cu-mes"><p class="cu-tit">${MESES_L[m - 1]}${anio !== aH ? ' ' + anio : ''}<span>${L.length === 1 ? '1 cumple' : L.length + ' cumples'}</span></p><ul class="cu-lista">${L.map((x) => `
       <li class="${x.dias < 0 ? 'pasado' : x.dias === 0 ? 'hoy' : ''}"><span class="cu-dia"><b>${x.d}</b><small>${x.dow}</small></span>
-        <span class="cu-nom"><span>${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><small>${x.dias < 0 ? 'Cumplió' : 'Cumple'} ${x.cumple}</small></span>
+        <span class="cu-nom"><span>${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><small>${x.cumple === '' ? (x.dias < 0 ? 'Ya cumplió' : 'Cumple') : (x.dias < 0 ? 'Cumplió' : 'Cumple') + ' ' + x.cumple}</small></span>
         <span class="cu-cuando">${cuando(x)}</span>
         ${admin ? `<button class="cu-x" data-act="cuSacar" data-id="${x.id}" aria-label="Sacar a ${esc(nombre(x.id))} de cumpleaños" title="Sacar de la lista">✕</button>` : ''}</li>`).join('')}</ul></div>`;
   });
   if (meses.length > 3) h2 += `<button class="btn ghost full" style="margin-top:12px" data-act="cumpleTodo" aria-expanded="${todo}">${todo ? 'Ver menos' : `📅 Ver todo el año (${P.length})`}</button>`;
   if (admin && O.length) h2 += `<details class="cu-ocultos" id="dCuOc"><summary>🙈 Sacados de la lista <span class="cuenta"><b>${O.length}</b></span></summary>
-    <ul class="cu-lista">${O.map((x) => `<li class="oc"><span class="cu-nom"><span>${esc(nombre(x.jugador_id))}${escuditos(x.jugador_id, 15)}</span><small>${+x.nacimiento.slice(8, 10)} de ${MESES_L[+x.nacimiento.slice(5, 7) - 1].toLowerCase()}</small></span>
+    <ul class="cu-lista">${O.map((x) => `<li class="oc"><span class="cu-nom"><span>${esc(nombre(x.jugador_id))}${escuditos(x.jugador_id, 15)}</span><small>${+mdPr(x).slice(3, 5)} de ${MESES_L[+mdPr(x).slice(0, 2) - 1].toLowerCase()}</small></span>
       <button class="mini" data-act="cuVolver" data-id="${x.jugador_id}">↩️ Volver a agregar</button></li>`).join('')}</ul></details>`;
   if (admin && P.length && sinFecha) h2 += `<p class="hint" style="margin:12px 0 0;text-align:center">${sinFecha === 1 ? '1 anotado no cargó' : sinFecha + ' anotados no cargaron'} su fecha. Se la podés poner con 🛡️ Perfil en la lista.</p>`;
   if (!admin && !(miJugadorId() && P.some((x) => x.jugador_id === miJugadorId()))) h2 += '<p class="hint" style="margin:12px 0 0;text-align:center">¿No estás? Cargá tu fecha de nacimiento en <button class="link" data-act="perfil">Perfil</button>.</p>';
@@ -2163,7 +2316,7 @@ function cambiarModo(m) {
 
 /* ---------- Plantel y convocados (modo convocatoria) ---------- */
 const plantelFuera = () => ((D.config && D.config.plantel_fuera) || []).map(Number);
-const plantel = () => D.jugadores.filter((j) => !plantelFuera().includes(j.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+const plantel = () => activos().filter((j) => !plantelFuera().includes(j.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 const posTxt = (jid) => { const ps = posDe(jid); return ps.length ? POS.filter(([k]) => ps.includes(k)).map(([, , n]) => n).join(' / ') : ''; };
 function rivalTxt(p) { return p && p.rival ? 'vs ' + p.rival : ''; }
 function rivalCard() {
@@ -2178,7 +2331,7 @@ function convocatoriaCard() {
   const rolDe = (id) => (tit.some((i) => i.jugador_id === id) ? 't' : sup.some((i) => i.jugador_id === id) ? 's' : '');
   const conv = L.filter((j) => rolDe(j.id)), resto = L.filter((j) => !rolDe(j.id));
   const orden = [...conv.filter((j) => rolDe(j.id) === 't'), ...conv.filter((j) => rolDe(j.id) === 's'), ...resto];
-  const fila = (j) => { const r = rolDe(j.id), pt = posTxt(j.id), pr = perfilDe(j.id), e = pr ? edadDe(pr.nacimiento) : null;
+  const fila = (j) => { const r = rolDe(j.id), pt = posTxt(j.id), pr = perfilDe(j.id), e = edadPr(pr);
     return `<li class="${r ? 'si' : 'no'}">
       <button class="ck" data-act="convocar" data-id="${j.id}" data-rol="${r ? 'no' : (tit.length < p.cupo ? 'titular' : 'suplente')}" aria-pressed="${!!r}" aria-label="${r ? 'Desconvocar' : 'Convocar'} a ${esc(j.nombre)}" ${edita ? '' : 'disabled'}>${r ? '✓' : ''}</button>
       <span class="nm2"><span>${esc(j.nombre)}${escuditos(j.id, 15)}</span><small>${[pt, e !== null ? e + ' años' : ''].filter(Boolean).join(' · ') || '&nbsp;'}</small></span>
@@ -2572,7 +2725,8 @@ function mvpCard(admin) {
   const J = jugaronMvp(), yo = miJugador(), yoJugo = !!yo && J.includes(yo.id), mio = yo && miVotoMvp(p.id, yo.id);
   const C = mvpConteo(p.id), G = mvpGanadores(p.id), max = C.length ? C[0].n : 1, esG = (id) => G.some((g) => g.id === id);
   let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta${abierto ? '' : ' mvp-cerr'}">${abierto ? `<b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}` : '🔒 Cerrada'}</span></div>`;
-  if (G.length) h += mvpFotoHtml(p, admin) + `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p>`;
+  const gana = G.length ? `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p>` : '';
+  if (G.length) h += abierto ? mvpFotoHtml(p, admin) + gana : `<div class="mvp-cmp">${mvpThumb(p)}${gana}</div>`;
   if (abierto && !admin) {
     const soy = S.mvpSoy && J.includes(S.mvpSoy) ? S.mvpSoy : null;
     if (!S.mvpBloq && getPedido() && !yoJugo) { S.mvpBloq = getPedido(); S.mvpPedido = true; }
@@ -2587,6 +2741,7 @@ function mvpCard(admin) {
     else h += `<p class="lbl" style="margin-top:4px">¿Quién fue el mejor del partido?</p><div class="mvp-op">${J.filter((id) => id !== yo.id).map((id) => `<button class="mvp-b${mio && mio.elegido === id ? ' on' : ''}" data-act="mvpVotar" data-id="${id}"><span class="mvp-i">${iniciales(nombre(id))}</span><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div>
       ${mio ? '<button class="link" data-act="mvpCambiar" style="margin-top:6px">Cancelar</button>' : ''}`;
   }
+  h += '<!--MAS-->';
   if (C.length) {
     const ver = S.mvpTodos ? C : C.slice(0, 5);
     h += `<ul class="mvp-res">${ver.map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul>`;
@@ -2606,9 +2761,16 @@ function mvpCard(admin) {
       ? `<button class="btn sm ghost mvp-acc" data-act="mvpCerrar">🔒 Cerrar votación ya</button>`
       : `<button class="btn sm ghost mvp-acc" data-act="mvpReabrir">🔓 Reabrir votación por 24 horas</button>`;
   }
+  h += '<!--/MAS-->';
   if (G.length && (admin || !abierto)) {
     h += `<p class="lbl" style="margin:16px 0 0">${abierto ? 'Mandar cómo va la votación' : 'Mandar el MVP al grupo'}</p><div class="dos tt-comp"><button class="btn sm" data-act="compartirMvp">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp()))}" target="_blank" rel="noopener">💬 Texto</a></div>`;
   }
+  // Votación cerrada: la tarjeta queda chica; los votos y las opciones, plegados
+  if (!abierto) {
+    const [a0, resto] = h.split('<!--MAS-->'), [mas, fin] = resto.split('<!--/MAS-->');
+    return a0 + fin + `<details class="mvp-mas"><summary>Ver los votos${admin ? ' y opciones' : ''}</summary>${admin ? mvpFotoBotones(p, admin) : ''}${mas}</details></section>`;
+  }
+  h = h.replace('<!--MAS-->', '').replace('<!--/MAS-->', '');
   h += `<p class="hint" style="margin:10px 0 0">${abierto ? `Votan los que jugaron. Se cierra ${mvpCierreTxt(p)}, o antes si ya votaron todos. Cada uno puede cambiar su voto y nadie se puede votar a sí mismo.` : 'La votación ya cerró.'}</p>`;
   return h + '</section>';
 }
@@ -2622,9 +2784,12 @@ function linkBox(donde) {
     <p class="hint" style="margin:6px 0 0">Mandáselo solo a ${esc(n)}: con este link se responde a su nombre.</p></div>`;
 }
 // Foto del MVP
-function mvpFotoHtml(p, admin) {
+// Foto chica al lado del nombre (cuando la votación ya cerró)
+const mvpThumb = (p) => { const f = imgSegura(p.mvp_foto); return f ? `<img class="mvp-th" src="${esc(f)}" alt="Foto del MVP">` : ''; };
+function mvpFotoBotones(p, admin) { return mvpFotoHtml(p, admin, true); }
+function mvpFotoHtml(p, admin, soloBotones) {
   const f = imgSegura(p.mvp_foto), G = mvpGanadores(p.id);
-  let h = f ? `<div class="mvp-foto"><img src="${esc(f)}" alt="Foto del MVP"></div>` : '';
+  let h = f && !soloBotones ? `<div class="mvp-foto"><img src="${esc(f)}" alt="Foto del MVP"></div>` : '';
   if (admin && G.length) h += `<div class="mvp-fsub"><label class="btn sm ghost">📷 ${f ? 'Cambiar foto' : 'Poner foto del MVP'}<input type="file" accept="image/*" data-mvpfoto="${p.id}" hidden></label>${f ? `<button class="btn sm ghost" data-act="mvpSinFoto" data-pid="${p.id}">Quitar foto</button>` : ''}</div>`;
   return h;
 }
@@ -2639,10 +2804,10 @@ function mvpAnteriorCard(admin) {
   const p = mvpAnterior(); if (!p) return '';
   const C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), max = C[0].n, esG = (id) => G.some((g) => g.id === id);
   return `<section class="card" id="mvpAnt"><div class="ttop"><h2>🏅 MVP del partido anterior</h2><span class="cuenta"><b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}</span></div>
-    <p class="hint" style="margin:0 0 10px">📅 ${esc(fechaLarga(p.fecha))}</p>${mvpFotoHtml(p, admin)}
-    <p class="mvp-gana"><span>${G.length > 1 ? 'Los MVP fueron' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p>
-    <ul class="mvp-res">${C.slice(0, 5).map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul>
-    <p class="lbl" style="margin:16px 0 0">Mandar el MVP al grupo</p><div class="dos tt-comp"><button class="btn sm" data-act="compartirMvpAnt">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp(p, true)))}" target="_blank" rel="noopener">💬 Texto</a></div></section>`;
+    <p class="hint" style="margin:0 0 10px">📅 ${esc(fechaLarga(p.fecha))}</p>
+    <div class="mvp-cmp">${mvpThumb(p)}<p class="mvp-gana"><span>${G.length > 1 ? 'Los MVP fueron' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p></div>
+    <div class="dos tt-comp"><button class="btn sm" data-act="compartirMvpAnt">📸 Mandar imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp(p, true)))}" target="_blank" rel="noopener">💬 Texto</a></div>
+    <details class="mvp-mas"><summary>Ver los votos${admin ? ' y opciones' : ''}</summary>${admin ? mvpFotoBotones(p, admin) : ''}<ul class="mvp-res">${C.slice(0, 5).map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul></details></section>`;
 }
 // Texto e imagen del MVP para mandar al grupo
 function mensajeMvp(p = D.partido, final = false) {
@@ -2709,8 +2874,10 @@ async function imagenMvp(p = D.partido, final = false) {
 // En la fila del historial: quién fue el MVP (solo si ya terminó la votación)
 function mvpFila(p) {
   const G = mvpGanadores(p.id); if (!G.length || mvpAbierto(p)) return '';
-  return `<small class="hmvp">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b></small>`;
+  return `<small class="hmvp">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b> <i>· ${mvpCuantos(p.id)}</i></small>`;
 }
+// Al abrir un partido del historial: solo la foto (el nombre ya está en la fila)
+function mvpFotoHist(p) { const f = imgSegura(p.mvp_foto); return f && mvpGanadores(p.id).length && !mvpAbierto(p) ? `<img class="hmvp-foto" src="${esc(f)}" alt="Foto del MVP" loading="lazy">` : ''; }
 function mvpHist(p) {
   const G = mvpGanadores(p.id), n = G.length ? G[0].n : 0, t = mvpVotos(p.id).length;
   const f = imgSegura(p.mvp_foto);
@@ -2734,13 +2901,13 @@ function selModalidad(inputId, cupo) {
 }
 function tAjustes() {
   const c = D.config;
-  const conNombre = [...D.jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const conNombre = activos().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), archivados = D.jugadores.filter((j) => j.archivado).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const ta = { color: colorGrupo(c.tema) };
   const colores = `<section class="card" id="colores"><h2>🎨 Colores del grupo</h2><p class="hint" style="margin:0 0 12px">Es el color que ve todo el grupo de entrada. Cada uno puede cambiarlo en su celular desde «Perfil» → Apariencia, igual que el modo oscuro o claro.</p>
     <p class="lbl">Color de botones y detalles</p>
     <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === ta.color}"><i style="background:${lin(t.g)}"></i><span>${esc(t.n)}${k === 'verde' ? '<small>original</small>' : ''}</span></button>`).join('')}</div></section>`;
   const manual = `<a class="aviso-sug" href="info/manual.html" target="_blank" rel="noopener">📘 Manual del organizador: cómo usar cada parte de la app <span aria-hidden="true">›</span></a>`;
-  return avisosCard() + contactoDueno() + manual + modoCard() + colores + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
+  return avisosCard() + contactoDueno() + manual + modoCard() + colores + cumpleanos(true) + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
     <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
     <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120" autocomplete="off" placeholder="Empezá a escribir y elegí de la lista"></label>
@@ -2760,8 +2927,9 @@ function tAjustes() {
     <form id="fRenombrar"><label>Jugador<select name="jugador">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select></label>
     <label>Nombre correcto<input name="nombre" id="renAj" data-keep maxlength="30" required list="jl3"></label><datalist id="jl3">${conNombre.map((x) => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
     <button class="btn full" type="submit">Guardar nombre</button></form></section>
-    <section class="card"><h2>Borrar nombres</h2><p class="hint" style="margin:0 0 10px">Para nombres inventados o repetidos. Se borra el nombre con sus partidos, estadísticas y gastos. Si es la misma persona con otro nombre, mejor usá "Corregir nombres" para unirlos.</p>
-    <form id="fBorrarNom" class="row"><select name="jugador" aria-label="Nombre a borrar">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn warn" type="submit">Borrar</button></form></section>
+    <section class="card" id="archivar"><h2>🗄️ Archivar nombres</h2><p class="hint" style="margin:0 0 10px">Para los que ya no vienen o los nombres inventados. Dejan de aparecer en las listas, pero sus partidos, estadísticas y el historial quedan intactos. Si es la misma persona con otro nombre, mejor usá "Corregir nombres" para unirlos.</p>
+    <form id="fBorrarNom" class="row"><select name="jugador" aria-label="Nombre a archivar">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn warn" type="submit">Archivar</button></form>
+    ${archivados.length ? `<details class="cu-ocultos" id="dArch"><summary>🗄️ Archivados <span class="cuenta"><b>${archivados.length}</b></span></summary><ul class="cu-lista">${archivados.map((j) => `<li class="oc"><span class="cu-nom"><span>${esc(j.nombre)}</span></span><button class="mini" data-act="restaurarJug" data-id="${j.id}">↩️ Restaurar</button></li>`).join('')}</ul></details>` : ''}</section>
     <section class="card"><h2>Cambio de celular</h2><p class="hint" style="margin:0 0 10px">Cada nombre queda atado al celular con el que respondió. Si alguien cambió de celular o borró el navegador, liberalo acá.</p>
     <form id="fLiberar" class="row"><select name="jugador" aria-label="Jugador">${conNombre.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select><button class="btn" type="submit">Liberar</button></form>
     <p class="hint" style="margin:12px 0 8px">O mandale su link personal: cuando lo abre, su celular queda a su nombre (sirve para los que anotaste vos).</p>
@@ -2960,8 +3128,13 @@ document.addEventListener('change', (e) => {   // editor del organizador: mostra
   if (!e.target.classList || !e.target.classList.contains('paSel')) return;
   const o = e.target.parentElement.querySelector('.paOtro'); if (o) { o.hidden = e.target.value !== 'otro'; if (!o.hidden) o.focus(); }
 });
+// La fecha se guarda también mientras se elige (algunos celulares avisan el cambio recién al salir)
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'perfNac' && /^\d{4}-\d\d-\d\d$/.test(e.target.value)) { S.perfEditado = true; setPerfil({ nac: e.target.value, t: Date.now() }); }
+});
 document.addEventListener('change', (e) => {   // perfil: se guarda al cambiar cada dato
   const id = e.target.id;
+  if (id === 'perfNom' || id === 'perfNac' || (e.target.classList && (e.target.classList.contains('perfClub') || e.target.classList.contains('perfOtro')))) S.perfEditado = true;
   if (id === 'perfNom') setPerfil({ nombre: e.target.value.trim().slice(0, 20) });
   else if (e.target.classList.contains('perfClub') || e.target.classList.contains('perfOtro')) {
     const L = misClubes().map((x) => ({ c: x.c, o: x.o || '' })), i = +e.target.dataset.i;
@@ -3336,9 +3509,13 @@ document.addEventListener('click', (e) => {
       hacer(async () => { await API.admin.nombreCelular(b.dataset.disp, b.dataset.etq || '', id); await API.admin.sugLeida(+b.dataset.s, true); }, `Listo: ese celular quedó a nombre de ${n}. Ya puede votar.`);
       break; }
     case 'reasig': reasignarBorrado(id); break;
+    case 'restaurarJug': hacer(() => API.admin.restaurarJugador(id), nombre(id) + ' volvió a la lista'); break;
     case 'respSug': S.respSug = id || null; render(); if (id) { const t = document.querySelector(`form.resp-sug[data-sug="${id}"] textarea`); if (t) t.focus(); } break;
     case 'respRapida': { const t = b.closest('form').querySelector('textarea'); t.value = b.dataset.t; t.focus(); break; }
-    case 'verRespuestas': { marcarSugVistas(); S.tabJ = 'partido'; render(); const el = document.getElementById('sugerencias'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
+    case 'resumen': abrirResumen(); break;
+    case 'irBuzon': irBuzon(); break;
+    case 'encAbrir': S.encAbierta = true; render(); { const el = document.getElementById('encuestas'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
+    case 'verRespuestas': { marcarSugVistas(); S.sugAbierta = true; S.tabJ = 'partido'; render(); const el = document.getElementById('sugerencias'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'sugLeida': hacer(() => API.admin.sugLeida(+b.dataset.id, b.dataset.l === '1'), b.dataset.l === '1' ? 'Marcada como leída' : 'Marcada como no leída'); break;
     case 'sugBorrar': if (confirm('¿Borrar esta sugerencia?')) hacer(() => API.admin.sugBorrar(+b.dataset.id), 'Sugerencia borrada'); break;
     case 'tercerSigue': { const s = b.dataset.s === '1', antes = D.partido.comida_sigue; hacer(() => API.admin.tercerSigue(D.partido.id, s), s ? 'El tercer tiempo sigue en pie' : 'Tercer tiempo suspendido', antes == null ? null : () => API.admin.tercerSigue(D.partido.id, antes)); break; }
@@ -3435,8 +3612,8 @@ document.addEventListener('submit', (e) => {
   if (f.id === 'fBorrarNom') {
     const jid = Number(f.elements.jugador.value), n = nombre(jid);
     const st = (D.stats || []).find((s) => (s.id ?? s.jugador_id) === jid), jugo = st ? +st.jugados || 0 : 0;
-    if (!confirm(`¿Borrar a ${n}? ${jugo ? 'Tiene ' + jugo + (jugo === 1 ? ' partido jugado' : ' partidos jugados') + ' y se borran sus estadísticas.\n\nSi es un nombre repetido, mejor no lo borres: cambiale el nombre por el del otro y se unen, con todos sus partidos.\n\n' : ''}No se puede deshacer.`)) return;
-    hacer(() => API.admin.borrarJugador(jid), n + ' borrado');
+    if (!confirm(`¿Archivar a ${n}? Deja de aparecer en las listas, pero ${jugo ? 'sus ' + jugo + (jugo === 1 ? ' partido' : ' partidos') + ', estadísticas e historial quedan guardados' : 'no se pierde nada'}. Lo podés restaurar cuando quieras.${jugo ? '\n\nSi es un nombre repetido, mejor cambiale el nombre por el del otro: se unen, con todos sus partidos.' : ''}`)) return;
+    hacer(() => API.admin.borrarJugador(jid), n + ' archivado');
     return;
   }
   if (f.classList.contains('renform') || f.id === 'fRenombrar') {
@@ -3549,7 +3726,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && AP
 // Mientras alguien escribe o tiene cambios sin guardar, la actualización automática espera
 const editando = () => {
   const el = document.activeElement;
-  return (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) || !!document.querySelector('[data-dirty]') || S.amigoForm || !!S.confirmar || !!S.editCel || !!S.editNom;
+  return (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) || !!document.querySelector('[data-dirty]') || S.amigoForm || !!S.confirmar || !!S.editCel || !!S.editNom || !!S.perfAbierto;
 };
 // Cada 60 segundos pregunta si cambió algo en el grupo (un pedido mínimo) y solo entonces recarga todo
 setInterval(async () => {
@@ -3622,6 +3799,7 @@ async function grupoDeEsteCelular(cliente) {
   } catch (e) {}
   await recargar();
   if (S.bienvenida) { toast(S.bienvenida); S.bienvenida = null; }
+  try { const q = new URLSearchParams(location.search); if (q.get('ir') === 'buzon') { q.delete('ir'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); if (esAdminVista()) irBuzon(); } } catch (e) {}
   // Recordar el grupo de este celular, para cuando abra la dirección sola (o la app instalada)
   try {
     if (GRUPO && D && !D.sinGrupo) localStorage.setItem('futbol-ultimo-grupo', GRUPO);
