@@ -59,7 +59,7 @@
               reciente: !d.esActual && !!partido && window.reciente(partido), jugadores: d.jugadores || [], stats: d.stats || [],
               inscripciones: d.inscripciones || [], comida: d.comida || [], registros: d.registros || [], celulares: d.celulares || [], gastos: d.gastos || [],
               totalJugados: jugados.length, encuestas: d.encuestas || [], votos: d.votos || [], mis: d.mis || { votos: {}, creadas: [] },
-              sugerencias: d.sugerencias || [], posiciones: d.posiciones || []
+              sugerencias: d.sugerencias || [], misSugerencias: d.misSugerencias || [], posiciones: d.posiciones || []
             };
           }
           if (!/cargar_todo|function|schema cache/i.test(r.error.message || '')) throw new Error(r.error.message);
@@ -237,6 +237,7 @@
         linkJugador: (j) => q(sb.rpc('admin_link_jugador', { p_jugador: j })),
         tercerSigue: (p, s) => q(sb.rpc('tercer_tiempo_sigue', { p_partido: p, p_sigue: s })),
         sugLeida: (id, l) => q(sb.from('sugerencias').update({ leida: l }).eq('id', id)),
+        responderSug: (id, t) => q(sb.rpc('responder_sugerencia', { p_id: id, p_texto: t || '' })),
         borrarCelular: (d) => q(sb.rpc('borrar_celular', { p_dispositivo: d })),
         ajustarStats: (j, aj) => q(sb.rpc('ajustar_stats', { p_jugador: j, p_jugados: aj.j, p_ganados: aj.g, p_perdidos: aj.p })),
         reiniciarStats: () => q(sb.rpc('reiniciar_stats')),
@@ -477,6 +478,11 @@
               mvp: (DB.mvp || []).map((v) => ({ partido_id: v.partido_id, votante: v.votante, elegido: v.elegido })),
               perfiles: Object.entries(DB.perfiles || {}).map(([k, v]) => ({ jugador_id: +k, nacimiento: v.nacimiento || null, clubes: v.clubes || [], actualizado: v.actualizado || '2026-01-01T00:00:00Z' })),
               posiciones: logueado ? Object.entries(DB.pos || {}).map(([k, v]) => ({ jugador_id: +k, pos: v })) : [],
+              misSugerencias: (() => {
+                const dj = (DB.celulares[disp] || {}).jugador_id, mios = Object.keys(DB.celulares).filter((k) => dj && DB.celulares[k].jugador_id === dj);
+                return [...DB.sugerencias].filter((x) => disp && (x.dispositivo === disp || mios.includes(x.dispositivo))).sort((x, y) => y.id - x.id).slice(0, 20)
+                  .map((x) => ({ id: x.id, texto: x.texto, creado: x.creado, respuesta: x.respuesta || '', respondida: x.respondida || null }));
+              })(),
               sugerencias: logueado ? [...DB.sugerencias].sort((x, y) => y.id - x.id).map(({ dispositivo, ...s }) => {
                 const c = DB.celulares[dispositivo] || {}, regs = (DB.registros || []).filter((r) => r.dispositivo === dispositivo && r.accion !== 'amigo');
                 const nn = [...new Set(regs.map((r) => (DB.jugadores.find((j) => j.id === r.jugador_id) || {}).nombre).filter(Boolean))];
@@ -540,7 +546,7 @@
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => run(() => {
         const pid = exigirPartido();
         if (!disp || disp.length < 8) throw new Error('Actualizá la página e intentá de nuevo.');
-        if (DB.registros.some((r) => r.partido_id === pid && r.dispositivo === disp && r.accion === 'amigo')) throw new Error('Ya sumaste un amigo. Si traés a alguien más, pedile al organizador que lo agregue.');
+        if (DB.registros.filter((r) => r.partido_id === pid && r.dispositivo === disp && r.accion === 'amigo').length >= 5) throw new Error('Ya sumaste 5 amigos. Si traés a alguien más, pedile al organizador que lo agregue.');
         const yo = identificar(nombre, clave);
         if (!yo.valido) throw new Error('Para sumar amigos usá el celular con el que te anotaste.');
         const a = jugadorPorNombre(amigo);
@@ -691,6 +697,7 @@
         mvpCerrar: (pid, c) => adm(() => { const p = part(pid); p.mvp_hasta = window.tsAR(window.ahoraAR() + (c ? 0 : 24 * 3600000)); }),
         estado: (pid, e) => adm(() => { const p = part(pid); p.comida_sigue = null; if (e === 'suspendido') p.estado = 'cancelado'; else { p.estado = 'abierto'; p.juego = e; } }),
         sugLeida: (id, l) => adm(() => { const s = DB.sugerencias.find((x) => x.id === id); if (s) s.leida = l; }),
+        responderSug: (id, t) => adm(() => { const s = DB.sugerencias.find((x) => x.id === id); if (!s) throw new Error('No se encontró la sugerencia'); const v = String(t || '').trim().slice(0, 500); s.respuesta = v; s.respondida = v ? new Date().toISOString() : null; s.leida = true; }),
         ajustarStats: (j, aj) => adm(() => { DB.ajustes = DB.ajustes || {}; if (!aj.j && !aj.g && !aj.p) delete DB.ajustes[j]; else DB.ajustes[j] = { jugados: aj.j, ganados: aj.g, perdidos: aj.p }; }),
         reiniciarStats: () => adm(() => { const c = { desde: DB.config.stats_desde || null, ajustes: Object.entries(DB.ajustes || {}).map(([k, v]) => ({ jugador_id: +k, ...v })) }; const h = window.hoyAR(), yaJugo = DB.partidos.some((p) => p.fecha === h && p.estado !== 'cancelado' && window.terminado(p)); DB.config.stats_desde = yaJugo ? new Date(Date.parse(h + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10) : h; DB.ajustes = {}; return c; }),
         restaurarStats: (c) => adm(() => { DB.config.stats_desde = c.desde || null; if (Array.isArray(c.ajustes)) { DB.ajustes = {}; c.ajustes.forEach((x) => { if (DB.jugadores.some((j) => j.id === x.jugador_id)) DB.ajustes[x.jugador_id] = { jugados: +x.jugados, ganados: +x.ganados, perdidos: +x.perdidos }; }); } }),

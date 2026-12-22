@@ -11,6 +11,7 @@ self.addEventListener('push', (e) => {
   e.waitUntil(self.registration.showNotification(d.title || 'Fútbol con amigos', {
     body: d.body || '',
     icon: 'icon-192.png',
+    badge: 'badge-96.png',   // silueta blanca para la barra de Android (si no, sale un cuadrado blanco)
     tag: d.tag || undefined,
     renotify: !!d.tag,
     data: { url: d.url || './' },
