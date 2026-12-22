@@ -152,7 +152,7 @@ function edadDe(f) {
   if (h.slice(5) < f.slice(5)) e--;
   return e >= 0 && e < 120 ? e : null;
 }
-const botonPerfil = () => { const n = nombrePerfil(), L = misClubes(); return `<button class="yo-btn" data-act="perfil" aria-expanded="${!!S.perfAbierto}"><span>${n ? esc(n.split(/\s+/)[0].toUpperCase()) : 'Mi perfil'}</span>${L.length ? `<i class="yo-ins">${L.map((x) => insignia(x.c, 22, x.o)).join('')}</i>` : ''}</button>`; };
+const botonPerfil = () => { const n = nombrePerfil(), L = misClubes(); if (!n && !L.length) return ''; return `<button class="yo-btn" data-act="perfil" aria-expanded="${!!S.perfAbierto}"><span>${n ? esc(n.split(/\s+/)[0].toUpperCase()) : 'Mi perfil'}</span>${L.length ? `<i class="yo-ins">${L.map((x) => insignia(x.c, 22, x.o)).join('')}</i>` : ''}</button>`; };
 // Perfil compartido (actualización 18): edad y equipos de cada uno los ve todo el grupo
 const perfilDe = (jid) => ((D && D.perfiles) || []).find((x) => x.jugador_id === jid) || null;
 const miJugadorId = () => { const n = getYo().nombre; const j = n && D && (D.jugadores || []).find((x) => igualNom(x.nombre, n)); return j ? j.id : null; };
@@ -393,7 +393,8 @@ const registrar = async (nombreJ, accion) => { try { await API.registrar(nombreJ
 const codigoCel = (d) => String(d || '').replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase();
 
 const esAdminVista = () => location.hash === '#admin';
-const nombre = (id) => (D.jugadores.find((j) => j.id === id) || {}).nombre || 'Sin nombre';
+const nombre = (id) => (D.jugadores.find((j) => j.id === id) || {}).nombre || 'Jugador borrado';
+const existe = (id) => D.jugadores.some((j) => j.id === id);
 const grupos = () => {
   const I = D.inscripciones || [];
   const f = (e) => I.filter((i) => i.estado === e);
@@ -479,8 +480,11 @@ function pedirClima() {
 function climaHora(f, h) {
   const C = S.clima, H = C && C.k === climaClave() && C.datos && C.datos.hourly; if (!H) return null;
   const i = H.time.indexOf(f + 'T' + String(h).padStart(2, '0') + ':00'); if (i < 0 || H.temperature_2m[i] == null) return null;
-  const [emo, cielo] = CIELO(H.weather_code[i], H.is_day ? H.is_day[i] : (h >= 7 && h < 20));
-  return { h, emo, cielo, t: Math.round(H.temperature_2m[i]), st: Math.round(H.apparent_temperature[i]), ll: Math.round(H.precipitation_probability[i] || 0), v: Math.round(H.wind_speed_10m[i] || 0) };
+  const ll = Math.round(H.precipitation_probability[i] || 0), dia = H.is_day ? H.is_day[i] : (h >= 7 && h < 20);
+  let [emo, cielo] = CIELO(H.weather_code[i], dia);
+  // El código del cielo puede decir "chaparrones" aunque la chance de lluvia sea baja: el ícono sigue al porcentaje
+  if (/Llovizna|Lluvia|Chaparrones|Tormenta/.test(cielo) && ll < 30) [emo, cielo] = [dia ? '⛅' : '☁️', 'Nublado'];
+  return { h, emo, cielo, t: Math.round(H.temperature_2m[i]), st: Math.round(H.apparent_temperature[i]), ll, v: Math.round(H.wind_speed_10m[i] || 0) };
 }
 function climaPartido() { const { f, h } = horaPartido(climaObjetivo()); return climaHora(f, h); }
 const climaLinea = (c) => `${c.t}° · 💧 ${c.ll}% de lluvia · ${vientoTxt(c.v)}`;
@@ -636,6 +640,26 @@ function pedidoLink(s) {
   return (s.cel_disp && !ya ? `<button class="btn sm" data-act="aceptarCel" data-id="${j.id}" data-s="${s.id}" data-disp="${esc(s.cel_disp)}" data-etq="${esc(s.cel_etiqueta || '')}">✅ Aceptar</button>` : '')
     + (ya ? '<span class="sug-ok">✅ Aceptado</span>' : `<button class="btn sm ghost" data-act="linkJug" data-donde="sug${s.id}" data-id="${j.id}">📲 Link</button>`);
 }
+// El organizador dice quién era un jugador borrado (se le suman esos partidos)
+function reasignarBorrado(viejo) {
+  const veces = (D.historial || []).filter((p) => p.equipos && ((p.equipos.a || []).includes(viejo) || (p.equipos.b || []).includes(viejo))).length;
+  // Solo los que no estaban en esos partidos (no puede jugar dos veces el mismo)
+  const ya = new Set((D.historial || []).filter((p) => p.equipos && ((p.equipos.a || []).includes(viejo) || (p.equipos.b || []).includes(viejo))).flatMap((p) => [...(p.equipos.a || []), ...(p.equipos.b || [])]));
+  const L = D.jugadores.filter((j) => !ya.has(j.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const fondo = document.createElement('div'); fondo.className = 'rc-fondo';
+  fondo.innerHTML = `<div class="rc-caja" role="dialog" aria-label="¿Quién era?"><h3>¿Quién era?</h3>
+    <p class="hint" style="margin:0 0 12px;text-align:left">Este jugador se borró, pero quedó su lugar en ${veces === 1 ? 'un partido' : veces + ' partidos'}. Elegí quién era: se le suman ${veces === 1 ? 'ese partido' : 'esos partidos'}, con sus victorias y derrotas.</p>
+    ${L.length ? `<select aria-label="Jugador"><option value="">Elegí un jugador…</option>${L.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}</select>` : '<p class="hint" style="text-align:left">Todos los jugadores de la lista ya estaban en esos partidos. Si era alguien que no está en la lista, primero anotalo con su nombre.</p>'}
+    <div class="dos" style="margin-top:14px"><button class="btn sm ghost" data-rc="no">Cancelar</button><button class="btn sm" data-rc="si">Guardar</button></div></div>`;
+  document.body.appendChild(fondo); document.body.classList.add('rc-abierto');
+  const cerrar = () => { fondo.remove(); document.body.classList.remove('rc-abierto'); };
+  fondo.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rc]'); if (!b) { if (e.target === fondo) cerrar(); return; }
+    if (b.dataset.rc === 'no') { cerrar(); return; }
+    const sel = fondo.querySelector('select'), j = sel ? Number(sel.value) : 0; if (!j) { if (sel) toast('Elegí quién era'); else cerrar(); return; }
+    cerrar(); hacer(() => API.admin.reasignarBorrado(viejo, j), `Listo: esos partidos ahora son de ${nombre(j)}`);
+  });
+}
 // Respuesta del organizador a una sugerencia (la ve quien la mandó)
 function respuestaSug(s) {
   if (S.respSug === s.id) return `<form class="resp-sug" data-sug="${s.id}"><div class="rs-rap">${['✅ Ya está solucionado', '👍 Gracias, lo vamos a hacer', '🤔 Lo vamos a pensar'].map((t) => `<button type="button" class="chip-btn" data-act="respRapida" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
@@ -706,7 +730,9 @@ function equiposHist(p) {
   const e = p.equipos || {}, A = e.a || [], B = e.b || [], r = p.resultado;
   if (p.estado === 'cancelado') return '<p class="hint" style="margin:0">Ese partido no se jugó.</p>';
   if (!A.length && !B.length) return '<p class="hint" style="margin:0">No quedaron guardados los equipos.</p>';
-  const lado = (ids, t, cl) => `<div class="hlado ${cl}"><small>${t}</small><p>${ids.map((id) => esc(nombre(id))).join(', ') || '—'}</p></div>`;
+  const quien = (id) => existe(id) ? esc(nombre(id))
+    : esAdminVista() && S.sesion ? `<button class="borrado" data-act="reasig" data-id="${id}">Jugador borrado ✏️</button>` : '<span class="borrado">Jugador borrado</span>';
+  const lado = (ids, t, cl) => `<div class="hlado ${cl}"><small>${t}</small><p>${ids.map(quien).join(', ') || '—'}</p></div>`;
   if (r === 'a' || r === 'b') {
     const gan = r === 'a' ? A : B, per = r === 'a' ? B : A, tg = r === 'a' ? 'Pecheras' : 'Sin pechera', tp = r === 'a' ? 'Sin pechera' : 'Pecheras';
     return `<div class="hequ">${lado(gan, '🏆 Ganaron · ' + tg, 'g')}${lado(per, '😓 Perdieron · ' + tp, 'p')}</div>`;
@@ -1295,7 +1321,7 @@ async function revisarPedido() {
 }
 function avisoMvp() {
   const p = D && D.partido; if (!p || !mvpAbierto(p)) return '';
-  const yo = miJugador(); if (!yo || !jugaronMvp().includes(yo.id) || mvpVotos(p.id).some((v) => v.votante === yo.id)) return '';
+  const yo = miJugador(); if (!yo || !jugaronMvp().includes(yo.id) || miVotoMvp(p.id, yo.id)) return '';
   try { if (localStorage.getItem(mvpOcultoKey(p.id))) return ''; } catch (e) { /* sin almacenamiento */ }
   return `<div class="wrap avisos"><div class="aviso-enc aviso-mvp"><button class="ae-ir" data-act="irMvp"><span class="ae-ico" aria-hidden="true">🏅</span>
     <span class="ae-tx"><b>¡Votá al MVP del partido!</b><small>¿Quién fue el mejor? Tenés hasta ${mvpCierreTxt(p)}.</small></span><span class="ae-v" aria-hidden="true">›</span></button>
@@ -2525,6 +2551,13 @@ function mvpCierreTxt(p) {
   return (dia === window.hoyAR() ? 'hoy' : 'mañana') + ' a las ' + horaCorta(f);
 }
 const mvpVotos = (pid) => (D.mvp || []).filter((v) => v.partido_id === pid);
+const MVP_MIO = (pid) => 'futbol-mvp-mio-' + pid;
+// Mi voto: lo dice la base (si el celular es mío) o lo recuerda este celular
+function miVotoMvp(pid, jid) {
+  const v = mvpVotos(pid).find((x) => x.votante === jid); if (v) return v;
+  try { const m = JSON.parse(localStorage.getItem(MVP_MIO(pid)) || 'null'); if (m && m.j === jid && mvpVotos(pid).some((x) => x.elegido === m.e)) return { votante: jid, elegido: m.e }; } catch (e) {}
+  return null;
+}
 function mvpConteo(pid) {
   const c = {}; mvpVotos(pid).forEach((v) => (c[v.elegido] = (c[v.elegido] || 0) + 1));
   return Object.entries(c).map(([id, n]) => ({ id: +id, n })).sort((a, b) => b.n - a.n || nombre(a.id).localeCompare(nombre(b.id), 'es'));
@@ -2536,7 +2569,7 @@ function mvpCard(admin) {
   const p = D.partido; if (!p || p.estado === 'cancelado' || !(D.esActual || D.reciente)) return '';
   const abierto = mvpAbierto(p), V = mvpVotos(p.id);
   if (!abierto && !V.length && !(admin && mvpEmpezo(p))) return '';
-  const J = jugaronMvp(), yo = miJugador(), yoJugo = !!yo && J.includes(yo.id), mio = yo && V.find((v) => v.votante === yo.id);
+  const J = jugaronMvp(), yo = miJugador(), yoJugo = !!yo && J.includes(yo.id), mio = yo && miVotoMvp(p.id, yo.id);
   const C = mvpConteo(p.id), G = mvpGanadores(p.id), max = C.length ? C[0].n : 1, esG = (id) => G.some((g) => g.id === id);
   let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta${abierto ? '' : ' mvp-cerr'}">${abierto ? `<b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}` : '🔒 Cerrada'}</span></div>`;
   if (G.length) h += mvpFotoHtml(p, admin) + `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b>${G.length > 1 ? '<small>empatados</small>' : ''}</p>`;
@@ -2674,8 +2707,8 @@ async function imagenMvp(p = D.partido, final = false) {
 }
 // Para el historial y las estadísticas
 function mvpHist(p) {
-  const G = mvpGanadores(p.id), n = mvpVotos(p.id).length;
-  return G.length ? `<p class="mvp-hist">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b> <small>(${n} ${n === 1 ? 'voto' : 'votos'})</small></p>` : '';
+  const G = mvpGanadores(p.id), n = G.length ? G[0].n : 0, t = mvpVotos(p.id).length;
+  return G.length ? `<p class="mvp-hist">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b> <small>(${n} de ${t} ${t === 1 ? 'voto' : 'votos'}${G.length > 1 ? ' cada uno' : ''})</small></p>` : '';
 }
 function mvpPorJugador() {
   const c = {}; ((D && D.historial) || []).forEach((p) => { if (mvpAbierto(p)) return; mvpGanadores(p.id).forEach((g) => (c[g.id] = (c[g.id] || 0) + 1)); });
@@ -3167,6 +3200,8 @@ document.addEventListener('click', (e) => {
         try { r = await API.votarMvp(pid, quien, claveDe(quien), el, miDispositivo()); }
         catch (e) { if (/otro celular/i.test(e.message || '')) { S.mvpBloq = quien; S.mvpPedido = false; S.mvpSoy = null; return; } throw e; }
         if (S.mvpSoy || (r && r.clave)) setYo(quien, r && r.clave);
+        const j = (D.jugadores.find((x) => igualNom(x.nombre, quien)) || {}).id;
+        try { if (j) localStorage.setItem(MVP_MIO(pid), JSON.stringify({ j, e: el })); } catch (e) {}
         S.mvpCambiar = false; S.mvpSoy = null; S.mvpElegir = false;
       }, () => (S.mvpBloq ? 'Tu nombre ya está en otro celular' : `Votaste a ${n} como MVP 🏅`));
       break; }
@@ -3294,6 +3329,7 @@ document.addEventListener('click', (e) => {
       if (!confirm(`¿Aceptar este celular como de ${n}? Hacelo solo si sabés que es él.`)) break;
       hacer(async () => { await API.admin.nombreCelular(b.dataset.disp, b.dataset.etq || '', id); await API.admin.sugLeida(+b.dataset.s, true); }, `Listo: ese celular quedó a nombre de ${n}. Ya puede votar.`);
       break; }
+    case 'reasig': reasignarBorrado(id); break;
     case 'respSug': S.respSug = id || null; render(); if (id) { const t = document.querySelector(`form.resp-sug[data-sug="${id}"] textarea`); if (t) t.focus(); } break;
     case 'respRapida': { const t = b.closest('form').querySelector('textarea'); t.value = b.dataset.t; t.focus(); break; }
     case 'verRespuestas': { marcarSugVistas(); S.tabJ = 'partido'; render(); const el = document.getElementById('sugerencias'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
@@ -3393,7 +3429,7 @@ document.addEventListener('submit', (e) => {
   if (f.id === 'fBorrarNom') {
     const jid = Number(f.elements.jugador.value), n = nombre(jid);
     const st = (D.stats || []).find((s) => (s.id ?? s.jugador_id) === jid), jugo = st ? +st.jugados || 0 : 0;
-    if (!confirm(`¿Borrar a ${n}? ${jugo ? 'Tiene ' + jugo + (jugo === 1 ? ' partido jugado' : ' partidos jugados') + ' y se borran sus estadísticas. ' : ''}No se puede deshacer.`)) return;
+    if (!confirm(`¿Borrar a ${n}? ${jugo ? 'Tiene ' + jugo + (jugo === 1 ? ' partido jugado' : ' partidos jugados') + ' y se borran sus estadísticas.\n\nSi es un nombre repetido, mejor no lo borres: cambiale el nombre por el del otro y se unen, con todos sus partidos.\n\n' : ''}No se puede deshacer.`)) return;
     hacer(() => API.admin.borrarJugador(jid), n + ' borrado');
     return;
   }

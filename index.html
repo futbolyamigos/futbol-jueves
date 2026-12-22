@@ -54,7 +54,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026122201">
+<link rel="manifest" href="manifest.webmanifest?v=2026122202">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -554,7 +554,7 @@ td.gan{color:var(--tint);font-weight:600}
 .luz path:first-of-type{filter:drop-shadow(0 0 5px var(--c));animation:prende 1.4s steps(1,end) infinite}
 .luz.g1 path:first-of-type{animation-delay:-.7s}
 @keyframes prende{0%{opacity:1}50%{opacity:.28;filter:none}}
-.con-gorro{position:relative}
+.con-gorro{position:relative;margin-top:30px}
 .gorro{position:absolute;z-index:3;left:6px;top:-26px;width:84px;transform:rotate(-16deg);pointer-events:none;filter:drop-shadow(0 3px 4px rgb(0 0 0/.35))}
 @media (prefers-reduced-motion:reduce){.luz path:first-of-type{animation:none}}
 
@@ -774,6 +774,9 @@ td.gan{color:var(--tint);font-weight:600}
 .mvp-det li{display:flex;gap:8px;font-size:14px;align-items:center;min-width:0}
 .mvp-det li span:first-child,.mvp-det li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mvp-fl{color:var(--mut)}
 .mvp-acc{width:100%;margin-top:14px;justify-content:center}
+.borrado{color:var(--mut);font-style:italic}
+button.borrado{border:0;background:none;padding:0;font:inherit;font-style:italic;color:rgb(var(--c2));text-decoration:underline dotted;cursor:pointer}
+.rc-caja select{width:100%}
 .mis-sug{margin-top:16px;padding-top:12px;border-top:1px solid var(--sep)}
 .mis-sug ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
 .mis-sug li{padding:10px 12px;border-radius:14px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
@@ -846,8 +849,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026122201"></script>
-<script src="api.js?v=2026122201"></script>
-<script src="app.js?v=2026122201"></script>
+<script src="config.js?v=2026122202"></script>
+<script src="api.js?v=2026122202"></script>
+<script src="app.js?v=2026122202"></script>
 </body>
 </html>

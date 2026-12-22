@@ -243,6 +243,7 @@
         reiniciarStats: () => q(sb.rpc('reiniciar_stats')),
         restaurarStats: (copia) => q(sb.rpc('restaurar_stats', { p_copia: copia })),
         borrarJugador: (j) => q(sb.rpc('borrar_jugador', { p_jugador: j })),
+        reasignarBorrado: (viejo, j) => q(sb.rpc('reasignar_borrado', { p_viejo: viejo, p_jugador: j })),
         sugBorrar: (id) => q(sb.from('sugerencias').delete().eq('id', id)),
         cambiar: (p, j) => q(sb.rpc('cambiar_de_equipo', { p_partido: p, p_jugador: j })),
         posiciones: (j, pos) => q(sb.rpc('admin_posiciones', { p_jugador: j, p_pos: pos })),
@@ -475,7 +476,7 @@
               encuestas: E.map(({ dispositivo, ...e }) => e),
               votos: DB.votos.filter((v) => ids.includes(v.encuesta_id)).map(({ dispositivo, ...v }) => v),
               mis: { votos: mv, creadas: DB.encuestas.filter((e) => e.dispositivo === disp).map((e) => e.id) },
-              mvp: (DB.mvp || []).map((v) => ({ partido_id: v.partido_id, votante: v.votante, elegido: v.elegido })),
+              mvp: (DB.mvp || []).map((v) => ({ partido_id: v.partido_id, votante: logueado || (DB.celulares[disp] || {}).jugador_id === v.votante ? v.votante : null, elegido: v.elegido })),
               perfiles: Object.entries(DB.perfiles || {}).map(([k, v]) => ({ jugador_id: +k, nacimiento: v.nacimiento || null, clubes: v.clubes || [], actualizado: v.actualizado || '2026-01-01T00:00:00Z' })),
               posiciones: logueado ? Object.entries(DB.pos || {}).map(([k, v]) => ({ jugador_id: +k, pos: v })) : [],
               misSugerencias: (() => {
@@ -702,6 +703,19 @@
         reiniciarStats: () => adm(() => { const c = { desde: DB.config.stats_desde || null, ajustes: Object.entries(DB.ajustes || {}).map(([k, v]) => ({ jugador_id: +k, ...v })) }; const h = window.hoyAR(), yaJugo = DB.partidos.some((p) => p.fecha === h && p.estado !== 'cancelado' && window.terminado(p)); DB.config.stats_desde = yaJugo ? new Date(Date.parse(h + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10) : h; DB.ajustes = {}; return c; }),
         restaurarStats: (c) => adm(() => { DB.config.stats_desde = c.desde || null; if (Array.isArray(c.ajustes)) { DB.ajustes = {}; c.ajustes.forEach((x) => { if (DB.jugadores.some((j) => j.id === x.jugador_id)) DB.ajustes[x.jugador_id] = { jugados: +x.jugados, ganados: +x.ganados, perdidos: +x.perdidos }; }); } }),
         borrarCelular: (d) => adm(() => { delete DB.celulares[d]; DB.registros = (DB.registros || []).filter((r) => r.dispositivo !== d); }),
+        reasignarBorrado: (viejo, j) => adm(() => {
+          if (DB.jugadores.some((x) => x.id === viejo)) throw new Error('Ese jugador no está borrado');
+          let n = 0;
+          DB.partidos.forEach((p) => {
+            if (!p.equipos || !(p.equipos.a.includes(viejo) || p.equipos.b.includes(viejo))) return;
+            if (p.equipos.a.includes(j) || p.equipos.b.includes(j)) throw new Error('Ese jugador ya estaba en uno de esos partidos. Elegí a otro.');
+            const a = [...new Set(p.equipos.a.map((x) => (x === viejo ? j : x)))], b = [...new Set(p.equipos.b.map((x) => (x === viejo ? j : x)))].filter((x) => !a.includes(x));
+            p.equipos = { a, b }; n++;
+            if (p.estado !== 'cancelado') { const i = DB.ins.find((x) => x.partido_id === p.id && x.jugador_id === j); if (i) i.estado = 'anotado'; else DB.ins.push({ partido_id: p.id, jugador_id: j, estado: 'anotado', pago: false, creado: new Date().toISOString() }); }
+          });
+          if (!n) throw new Error('No se encontró ese jugador borrado en los equipos');
+          return n;
+        }),
         borrarJugador: (j) => adm(() => {
           if (!DB.jugadores.some((x) => x.id === j)) throw new Error('Ese nombre ya no existe');
           DB.jugadores = DB.jugadores.filter((x) => x.id !== j); DB.ins = DB.ins.filter((x) => x.jugador_id !== j); DB.bajas = DB.bajas.filter((x) => x.jugador_id !== j);
