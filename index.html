@@ -54,7 +54,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026122212">
+<link rel="manifest" href="manifest.webmanifest?v=2026122213">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -794,6 +794,10 @@ button.borrado{border:0;background:none;padding:0;font:inherit;font-style:italic
 .wcambio{background:rgb(255 214 10/.18);box-shadow:inset 0 0 0 1px rgb(255 214 10/.45)}
 .cu-semana{margin:0 0 14px;padding:10px 14px;border-radius:14px;background:linear-gradient(135deg,rgb(255 55 95/.16),rgb(255 159 10/.14));box-shadow:inset 0 0 0 1px rgb(255 159 10/.3);font-size:14.5px}
 /* Perfil: cumpleaños y acceso del organizador */
+.cu-det{padding:0;overflow:hidden}.cu-det>summary{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;list-style:none}.cu-det>summary::-webkit-details-marker{display:none}
+.cu-det>summary span:not(.cu-ico){flex:1;display:grid;gap:2px}.cu-det>summary small{font-size:13px;color:var(--mut)}.cu-det .cu-ico{font-size:26px}
+.cu-det>summary i{font-style:normal;color:var(--mut);font-size:20px;transition:transform .2s}.cu-det[open]>summary i{transform:rotate(90deg)}
+.cu-det[open]>summary small{display:none}.cu-det #cumples{padding:0 16px 14px}.cu-det .ttop h2{display:none}
 .pf-cumples{margin-top:14px;border-top:1px solid var(--sep);padding-top:10px}.pf-cumples>summary{cursor:pointer;font-weight:700;padding:4px 0}
 .pf-cumples #cumples{margin-top:8px}.pf-cumples .ttop h2{display:none}
 .pf-org{margin:14px 0 0;text-align:center;font-size:14px}.pf-org a{color:var(--mut);font-weight:600}
@@ -926,8 +930,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026122212"></script>
-<script src="api.js?v=2026122212"></script>
-<script src="app.js?v=2026122212"></script>
+<script src="config.js?v=2026122213"></script>
+<script src="api.js?v=2026122213"></script>
+<script src="app.js?v=2026122213"></script>
 </body>
 </html>

@@ -260,13 +260,14 @@ function panelPerfil() {
     ${e !== null ? `<p class="pf-edad"><b>${e} años</b> · Año ${esc(pf.nac.slice(0, 4))}</p>` : ''}
     <p class="hint" style="margin:6px 0 0">${S.perfErr ? '⚠️ ' + esc(S.perfErr) : getYo().nombre ? 'Tu edad y tus equipos los ven los del grupo.' : 'Cuando te anotes a un partido, el grupo va a ver tu edad y tus equipos.'} Si tu equipo todavía no tiene escudo cargado, aparece con sus colores.</p>
     ${controlesApariencia()}
-    ${cumpleanosPerfil()}
     <p class="pf-org"><a href="#admin">Soy el organizador ›</a></p></div></div>`;
 }
-function cumpleanosPerfil() {
+// Cumpleaños del grupo: una fila simple que se abre para ver la lista (va junto a las encuestas)
+function cumpleanosLista() {
   const c = cumpleanos(false); if (!c) return '';
-  return `<details class="pf-cumples"><summary>🎂 Cumpleaños del grupo</summary>${c.replace('<section class="card cu-ver" id="cumples">', '<div id="cumples">').replace(/<\/section>$/, '</div>')}</details>`;
+  return `<details class="card cu-det" id="cumplesDet"${S.cuAbierto ? ' open' : ''}><summary><span class="cu-ico" aria-hidden="true">🎂</span><span><b>Cumpleaños del grupo</b><small>Tocá para ver la lista</small></span><i aria-hidden="true">›</i></summary>${c.replace('<section class="card cu-ver" id="cumples">', '<div id="cumples">').replace(/<\/section>$/, '</div>')}</details>`;
 }
+document.addEventListener('toggle', (e) => { if (e.target && e.target.id === 'cumplesDet') S.cuAbierto = e.target.open; }, true);
 // ---------- Feriados (nacionales, Ley 27.399 + decretos) ----------
 // Respaldo fijo; cuando responde api.argentinadatos.com se suman los decretos nuevos (puentes, traslados) sin tocar la app.
 const FERIADOS_BASE = {
@@ -1375,9 +1376,9 @@ function vPublica() {
   let cuerpo;
   if (t === 'partido') {
     cuerpo = (limpio()
-      ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${cumplesSemana()}${mvpAnteriorCard()}${lugar(false)}${encuestasJ()}${sugerir()}`
-      : esConv() ? cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + convocadosLista() + formacion(false) + pagar(false) + climaPublico() + encuestasJ() + sugerir()
-      : cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + pagar(false) + climaPublico() + amigos() + encuestasJ() + sugerir());
+      ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${cumplesSemana()}${mvpAnteriorCard()}${lugar(false)}${encuestasJ()}${cumpleanosLista()}${sugerir()}`
+      : esConv() ? cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + convocadosLista() + formacion(false) + pagar(false) + climaPublico() + encuestasJ() + cumpleanosLista() + sugerir()
+      : cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + pagar(false) + climaPublico() + amigos() + encuestasJ() + cumpleanosLista() + sugerir());
   } else if (t === 'equipos') {
     cuerpo = limpio() ? vacio(sinPartido) : esConv() ? (formacion(false) || vacio('El organizador todavía no armó la formación. Cuando esté, la vas a ver acá.'))
       : (formacion(false) || equipos(false) || vacio(sinPartido));
@@ -1754,7 +1755,7 @@ function vAdmin() {
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) { tabs.push(['dueno', 'Dueño']); if (S.duenoMsj === undefined) setTimeout(cargarDuenoMsj, 0); }
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
-  const cuerpo = { partido: () => avisoResumen() + avisoPagos() + avisoFeriados() + avisoSugerencias() + cumplesSemana() + tPartido() + encuestasJ(true) + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => ((D.sugerencias || []).some((x) => !x.leida) ? sugerenciasAdmin() + botonResumen() + estadisticas() + historialSeccion() + statsAdmin()
+  const cuerpo = { partido: () => avisoResumen() + avisoPagos() + avisoFeriados() + avisoSugerencias() + cumplesSemana() + tPartido() + encuestasJ(true) + cumpleanosLista() + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => ((D.sugerencias || []).some((x) => !x.leida) ? sugerenciasAdmin() + botonResumen() + estadisticas() + historialSeccion() + statsAdmin()
       : botonResumen() + estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin()), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   const nav = navGrupo(), cab = cabecera();
   return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>`;
