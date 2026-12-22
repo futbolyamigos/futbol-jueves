@@ -54,7 +54,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026122209">
+<link rel="manifest" href="manifest.webmanifest?v=2026122211">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -818,6 +818,11 @@ button.borrado{border:0;background:none;padding:0;font:inherit;font-style:italic
 .wr-x{position:absolute;z-index:6;top:calc(env(safe-area-inset-top) + 4px);right:8px;width:44px;height:44px;border:0;border-radius:50%;background:rgb(0 0 0/.25);color:#fff;font-size:20px;cursor:pointer}
 .wr-k{margin:0 0 6px;font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
 .wr-mega{margin:0;font-size:clamp(84px,28vw,150px);font-weight:900;line-height:.95;letter-spacing:-.04em}
+.wr-mega.mes{font-size:clamp(46px,15vw,84px);line-height:1}
+.wr-listo{box-shadow:0 0 0 3px rgb(255 255 255/.35),0 10px 30px rgb(120 75 160/.45);animation:wrLate 2.4s ease-in-out infinite}
+@keyframes wrLate{50%{transform:scale(1.015)}}
+.wr-arriba{padding-bottom:0}.wr-arriba .wr-boton{margin:6px 0 0}
+.wr-meses{margin:-4px 0 14px;display:grid;gap:8px}.wr-meses>span{font-size:13px;font-weight:700;opacity:.75}.wr-meses>div{display:flex;flex-wrap:wrap;gap:6px}
 .wr-t{margin:4px 0;font-size:clamp(26px,8vw,38px);font-weight:900;line-height:1.08}
 .wr-nom{margin:4px 0;font-size:clamp(40px,13vw,64px);font-weight:900;line-height:1;letter-spacing:-.02em;word-break:break-word}
 .wr-ico{margin:0;font-size:56px;line-height:1.2}
@@ -843,7 +848,7 @@ button.borrado{border:0;background:none;padding:0;font:inherit;font-style:italic
 @keyframes wrSube{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes wrFlota{from{transform:translate(0,0) scale(1)}to{transform:translate(-6vw,5vw) scale(1.15)}}
 @keyframes wrBarra{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@media (prefers-reduced-motion:reduce){.wr-i3,.wr-slide,.wr-in,.wr-blob,.wr-barras i.va::after{animation:none}.wr-barras i.va{background:#fff}}
+@media (prefers-reduced-motion:reduce){.wr-listo,.wr-i3,.wr-slide,.wr-in,.wr-blob,.wr-barras i.va::after{animation:none}.wr-barras i.va{background:#fff}}
 .mis-sug{margin-top:16px;padding-top:12px;border-top:1px solid var(--sep)}
 .mis-sug ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
 .mis-sug li{padding:10px 12px;border-radius:14px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
@@ -916,8 +921,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026122209"></script>
-<script src="api.js?v=2026122209"></script>
-<script src="app.js?v=2026122209"></script>
+<script src="config.js?v=2026122211"></script>
+<script src="api.js?v=2026122211"></script>
+<script src="app.js?v=2026122211"></script>
 </body>
 </html>

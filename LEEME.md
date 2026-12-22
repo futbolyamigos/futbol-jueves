@@ -175,3 +175,9 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 ## Actualización 37: resumen del año con empates
 - Si varios empatan en el primer puesto (asistencia, MVP o victorias), el resumen los muestra a todos en grande, aunque sean más de 5.
 - Correr `actualizacion-37.sql` en Supabase (después de la 36). Se puede correr más de una vez.
+
+## Actualización 38: el resumen cuenta apenas se carga el resultado
+- Un partido cuenta para el resumen del año apenas se carga quién ganó (antes había que esperar a que terminara el horario).
+- resumen_rango(desde, hasta, dispositivo): los números para cualquier período; resumen_anio() la usa.
+- En la app, el resumen del año está disponible del 20 al 31 de diciembre: arriba de Partido para todos y en Estadísticas.
+- Correr `actualizacion-38.sql` en Supabase (después de la 37). Se puede correr más de una vez.

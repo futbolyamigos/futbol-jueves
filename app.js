@@ -1374,7 +1374,7 @@ function vPublica() {
   const sinPartido = 'Todavía no hay partido abierto. Cuando el organizador abra el próximo, lo vas a ver acá.';
   let cuerpo;
   if (t === 'partido') {
-    cuerpo = resumenEnPartido() + (limpio()
+    cuerpo = (limpio()
       ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${cumplesSemana()}${mvpAnteriorCard()}${lugar(false)}${encuestasJ()}${sugerir()}`
       : esConv() ? cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + convocadosLista() + formacion(false) + pagar(false) + climaPublico() + encuestasJ() + sugerir()
       : cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + pagar(false) + climaPublico() + amigos() + encuestasJ() + sugerir());
@@ -1393,7 +1393,7 @@ function vPublica() {
   // El aviso de encuesta va arriba de todo, justo debajo del nombre del grupo
   const nav = navGrupo(), arriba = t === 'partido' ? cabecera(true) : nav;
   const sinNav = arriba.startsWith(nav) ? arriba.slice(nav.length) : arriba;
-  return (arriba.startsWith(nav) ? nav : '') + (avisoRespuesta() + avisoMvp() + avisoEncuesta()).split('</div></div><div class="wrap avisos">').join('</div>') + sinNav + `<div class="wrap">${cuerpo}</div>` + pie(false)
+  return (arriba.startsWith(nav) ? nav : '') + (avisoRespuesta() + avisoMvp() + avisoEncuesta()).split('</div></div><div class="wrap avisos">').join('</div>') + (t === 'partido' && avisoResumen() ? `<div class="wrap wr-arriba">${avisoResumen()}</div>` : '') + sinNav + `<div class="wrap">${cuerpo}</div>` + pie(false)
     + `<nav class="tabbar t5" aria-label="Secciones">${TABS_J.map(([k, l]) => `<button data-act="tabJ" data-t="${k}" aria-pressed="${t === k}">${ICONOS[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
@@ -1493,15 +1493,22 @@ const i3dImg = (k) => new Promise((ok) => { const im = new Image(); im.onload = 
 
 /* ---------- Resumen del año (tipo "Wrapped") ---------- */
 const MESES_RES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-// De qué año: en enero todavía se muestra el año anterior
-const anioResumen = () => { const h = window.hoyAR(); return +h.slice(5, 7) === 1 ? +h.slice(0, 4) - 1 : +h.slice(0, 4); };
+const anioResumen = () => +window.hoyAR().slice(0, 4);
 function botonResumen(chico) {
-  if (!D || !(D.totalJugados > 0)) return '';
+  if (!D || !(D.totalJugados > 0) || !enVentanaResumen()) return '';
   const a = anioResumen();
-  return `<button class="wr-boton${chico ? ' chico' : ''}" data-act="resumen"><span class="wr-b-ico" aria-hidden="true">${I3D.regalo}</span><span class="wr-b-tx"><b>El ${a} del grupo en números</b><small>Partidos, cracks, MVP y tus números del año</small></span><span aria-hidden="true">›</span></button>`;
+  return `<button class="wr-boton${chico ? ' chico' : ''}" data-act="resumen"><span class="wr-b-ico" aria-hidden="true">${I3D.regalo}</span><span class="wr-b-tx"><b>El ${a} del grupo en números</b><small>Partidos, cracks, MVP y tus números. Hasta el 31 de diciembre</small></span><span aria-hidden="true">›</span></button>`;
 }
 // En diciembre y enero, un acceso también en la pestaña Partido
-const resumenEnPartido = () => { const m = +window.hoyAR().slice(5, 7); return (m === 12 && +window.hoyAR().slice(8, 10) >= 10) || m === 1 ? botonResumen(true) : ''; };
+const MesCap = (m) => MESES_RES[m - 1][0].toUpperCase() + MESES_RES[m - 1].slice(1);
+// El resumen del año está disponible una vez por año: del 20 al 31 de diciembre
+const enVentanaResumen = () => window.hoyAR().slice(5) >= '12-20';
+function avisoResumen() {
+  if (!D || !(D.totalJugados > 0) || !enVentanaResumen()) return '';
+  const a = anioResumen();
+  return `<button class="wr-boton wr-listo" data-act="resumen" data-anio="${a}"><span class="wr-b-ico" aria-hidden="true">${I3D.regalo}</span>
+    <span class="wr-b-tx"><b>¡Ya está el resumen del ${a}!</b><small>Miralo y compartilo con el grupo. Disponible hasta el 31 de diciembre</small></span><span aria-hidden="true">›</span></button>`;
+}
 // Los empatados en el primer puesto, y el resto (hasta 5 en total) con su puesto
 const wrLideres = (L) => (L || []).filter((x) => x.n === L[0].n);
 const wrResto = (L) => { const a = wrLideres(L).length; return (L || []).slice(a, Math.max(a, 5)).map((x) => ({ ...x, pos: L.filter((o) => o.n > x.n).length + 1 })); };
@@ -1515,15 +1522,15 @@ const WR_COLORES = [['#ff3cac', '#784ba0', '#2b86c5'], ['#f83600', '#f97d00'], [
 const wrGrad = (k, ang = 160) => `linear-gradient(${ang}deg,${WR_COLORES[k % WR_COLORES.length].join(',')})`;
 function wrSlides(R) {
   const g = esc(D.config.nombre), S2 = [], top = (L, u) => { const T = wrResto(L); return T.length ? `<ol class="wr-top">${T.map((x) => `<li><span>${x.pos}</span>${esc(x.nombre)}<b>${x.n} ${x.n === 1 ? u[0] : u[1]}</b></li>`).join('')}</ol>` : ''; };
-  const varios = (L) => wrLideres(L).length > 1;
-  S2.push(`<div class="wr-i3">${I3D.pelota}</div><p class="wr-k">${g}</p><p class="wr-mega">${R.anio}</p><p class="wr-t">Así fue el año<br>en la cancha</p><p class="wr-s">Tocá para seguir ›</p>`);
-  S2.push(`<div class="wr-i3">${I3D.jugadores}</div><p class="wr-k">Este año</p><p class="wr-t">jugamos</p><p class="wr-mega">${R.partidos}</p><p class="wr-t">${R.partidos === 1 ? 'partido' : 'partidos'}</p>
+  const varios = (L) => wrLideres(L).length > 1, M = R.mesR, del = M ? 'del mes' : 'del año';
+  S2.push(`<div class="wr-i3">${I3D.pelota}</div><p class="wr-k">${g}${M ? ' · ' + R.anio : ''}</p><p class="wr-mega${M ? ' mes' : ''}">${M ? MesCap(M) : R.anio}</p><p class="wr-t">Así fue ${M ? 'el mes' : 'el año'}<br>en la cancha</p><p class="wr-s">Tocá para seguir ›</p>`);
+  S2.push(`<div class="wr-i3">${I3D.jugadores}</div><p class="wr-k">${M ? 'Este mes' : 'Este año'}</p><p class="wr-t">jugamos</p><p class="wr-mega">${R.partidos}</p><p class="wr-t">${R.partidos === 1 ? 'partido' : 'partidos'}</p>
     <p class="wr-s">Pasaron <b>${R.jugadores}</b> jugadores distintos y fuimos <b>${wrProm(R)}</b> por partido, en promedio.</p>`);
   if ((R.asistencia || []).length) { const A = R.asistencia, v = varios(A), todos = A[0].n === R.partidos;
     S2.push(`<div class="wr-i3">${I3D.calendario}</div><p class="wr-k">${wrTitAsis(R)}</p>${wrNoms(A)}
     <p class="wr-s">${v ? 'Vinieron' : 'Vino'} a <b>${A[0].n}</b> de ${R.partidos} partidos${todos ? '. ¡A todos!' : ''}</p>${top(A, ['partido', 'partidos'])}`); }
   if ((R.mvp || []).length) { const M = R.mvp, v = varios(M);
-    S2.push(`<div class="wr-i3">${I3D.medalla}</div><p class="wr-k">${v ? 'Los cracks del año' : 'El crack del año'}</p>${wrNoms(M)}
+    S2.push(`<div class="wr-i3">${I3D.medalla}</div><p class="wr-k">${v ? 'Los cracks ' + del : 'El crack ' + del}</p>${wrNoms(M)}
     <p class="wr-s">${v ? 'Fueron' : 'Fue'} MVP <b>${M[0].n} ${M[0].n === 1 ? 'vez' : 'veces'}</b>${v ? ' cada uno' : ''}</p>${top(M, ['vez', 'veces'])}`); }
   if ((R.ganadores || []).length) { const G = R.ganadores, v = varios(G);
     S2.push(`<div class="wr-i3">${I3D.copa}</div><p class="wr-k">${v ? 'Los que más ganaron' : 'El que más ganó'}</p>${wrNoms(G)}
@@ -1533,24 +1540,24 @@ function wrSlides(R) {
     S2.push(`<div class="wr-i3">${I3D.pecheras}</div><p class="wr-k">El clásico de todos los partidos</p><div class="wr-vs"><span><b>${R.pecheras}</b>Pecheras</span><i>vs</i><span><b>${R.sinPechera}</b>Sin pechera</span></div>
       <p class="wr-s">${R.empates ? `Y ${R.empates} ${R.empates === 1 ? 'empate' : 'empates'}. ` : ''}<b>${gan}</b></p>`);
   }
-  if (R.asados || R.mes) S2.push(`<p class="wr-k">Y después del partido…</p>${R.asados ? `<div class="wr-i3">${I3D.asado}</div><p class="wr-mega">${R.asados}</p><p class="wr-t">${R.asados === 1 ? 'tercer tiempo' : 'tercer tiempos'}</p><p class="wr-s">Con <b>${R.comensales}</b> por mesa, en promedio.</p>` : ''}
-    ${R.mes ? `<p class="wr-s">El mes más futbolero fue <b>${MESES_RES[R.mes - 1]}</b>, con ${R.mesPartidos} ${R.mesPartidos === 1 ? 'partido' : 'partidos'}.</p>` : ''}`);
+  if (R.asados || (R.mes && !M)) S2.push(`<p class="wr-k">Y después del partido…</p>${R.asados ? `<div class="wr-i3">${I3D.asado}</div><p class="wr-mega">${R.asados}</p><p class="wr-t">${R.asados === 1 ? 'tercer tiempo' : 'tercer tiempos'}</p><p class="wr-s">Con <b>${R.comensales}</b> por mesa, en promedio.</p>` : ''}
+    ${R.mes && !M ? `<p class="wr-s">El mes más futbolero fue <b>${MESES_RES[R.mes - 1]}</b>, con ${R.mesPartidos} ${R.mesPartidos === 1 ? 'partido' : 'partidos'}.</p>` : ''}`);
   const Y = R.yo;
-  if (Y && Y.jugados) S2.push(`<div class="wr-i3">${I3D.estrella}</div><p class="wr-k">Tu ${R.anio}, ${esc(String(Y.nombre).split(/\s+/)[0])}</p><div class="wr-grid">
+  if (Y && Y.jugados) S2.push(`<div class="wr-i3">${I3D.estrella}</div><p class="wr-k">Tu ${M ? MESES_RES[M - 1] : R.anio}, ${esc(String(Y.nombre).split(/\s+/)[0])}</p><div class="wr-grid">
       <span><b>${Y.jugados}</b>${Y.jugados === 1 ? 'partido' : 'partidos'}</span><span><b>${Y.ganados}</b>${Y.ganados === 1 ? 'ganado' : 'ganados'}</span>
       <span><b>${Y.perdidos}</b>${Y.perdidos === 1 ? 'perdido' : 'perdidos'}</span><span><b>${Y.mvp}</b>${Y.mvp === 1 ? 'vez MVP' : 'veces MVP'}</span></div>
     <p class="wr-s">Fuiste el <b>#${Y.puesto}</b> en asistencia de ${R.jugadores}${Y.companero ? `, y con <b>${esc(Y.companero)}</b> compartiste equipo ${Y.companeroVeces} ${Y.companeroVeces === 1 ? 'vez' : 'veces'}` : ''}.</p>`);
-  S2.push(`<div class="wr-i3">${I3D.pelota}</div><p class="wr-t">¡Gracias por un año<br>de fútbol con amigos!</p><p class="wr-s">Nos vemos en la cancha en ${R.anio + 1}.</p>
+  S2.push(`<div class="wr-i3">${I3D.pelota}</div><p class="wr-t">¡Gracias por ${M ? 'otro mes' : 'un año'}<br>de fútbol con amigos!</p><p class="wr-s">Nos vemos en la cancha en ${M ? MESES_RES[M % 12] : R.anio + 1}.</p>
     <div class="wr-acc"><button class="wr-btn" data-wr="compartir">Compartir el resumen</button><button class="wr-btn ghost" data-wr="otra">Ver de nuevo</button></div>`);
   return S2;
 }
-async function abrirResumen() {
+async function abrirResumen(per = { anio: anioResumen(), mes: null }) {
   const fondo = document.createElement('div'); fondo.className = 'wr-fondo'; fondo.setAttribute('role', 'dialog'); fondo.setAttribute('aria-label', 'Resumen del año');
   fondo.innerHTML = `<div class="wr-slide" style="background:${wrGrad(0)}"><div class="wr-in"><p class="wr-t">Armando el resumen…</p></div></div>`;
   document.body.appendChild(fondo); document.body.classList.add('rc-abierto');
   let R;
-  try { R = await API.resumen(anioResumen()); } catch (e) { fondo.remove(); document.body.classList.remove('rc-abierto'); toast(e.message || 'No se pudo armar el resumen'); return; }
-  if (!R || !R.partidos) { fondo.remove(); document.body.classList.remove('rc-abierto'); toast('Todavía no hay partidos jugados este año'); return; }
+  try { R = await API.resumen(per.anio, per.mes); if (R) R.mesR = per.mes || null; } catch (e) { fondo.remove(); document.body.classList.remove('rc-abierto'); toast(e.message || 'No se pudo armar el resumen'); return; }
+  if (!R || !R.partidos) { fondo.remove(); document.body.classList.remove('rc-abierto'); toast(per.mes ? `Todavía no hay partidos jugados en ${MESES_RES[per.mes - 1]}` : 'Todavía no hay partidos jugados este año'); return; }
   const SL = wrSlides(R); let k = 0, t = null;
   const pintar = () => {
     clearTimeout(t);
@@ -1564,18 +1571,20 @@ async function abrirResumen() {
   document.addEventListener('keydown', tecla);
   fondo.addEventListener('click', (e) => {
     const b = e.target.closest('[data-wr]');
-    if (b) { const q = b.dataset.wr; if (q === 'cerrar') cerrar(); else if (q === 'otra') { k = 0; pintar(); } else if (q === 'compartir') compartirImagen(() => imagenResumen(R), mensajeResumen(R), `resumen-${R.anio}.png`); return; }
+    if (b) { const q = b.dataset.wr; if (q === 'cerrar') cerrar(); else if (q === 'otra') { k = 0; pintar(); } else if (q === 'compartir') compartirImagen(() => imagenResumen(R), mensajeResumen(R), `resumen-${R.anio}${R.mesR ? '-' + String(R.mesR).padStart(2, '0') : ''}.png`); return; }
     const izq = e.clientX < window.innerWidth * 0.33;
     if (izq && k > 0) { k--; pintar(); } else if (!izq && k < SL.length - 1) { k++; pintar(); }
   });
   pintar();
 }
 function mensajeResumen(R) {
-  let t = `🎁 *El ${R.anio} de ${D.config.nombre} en números*\n\n⚽ ${R.partidos} partidos · ${R.jugadores} jugadores\n`;
+  const M = R.mesR, del = M ? 'del mes' : 'del año';
+  let t = M ? `🎁 *${D.config.nombre}: así fue ${MESES_RES[M - 1]} ${R.anio}*` : `🎁 *El ${R.anio} de ${D.config.nombre} en números*`;
+  t += `\n\n⚽ ${R.partidos} partidos · ${R.jugadores} jugadores\n`;
   const ns = (L) => { const A = wrLideres(L).map((x) => `*${x.nombre}*`); return A.length > 1 ? A.slice(0, -1).join(', ') + ' y ' + A[A.length - 1] : A[0]; };
   const v = (L) => wrLideres(L).length > 1;
   if ((R.asistencia || [])[0]) t += `📅 ${wrTitAsis(R)}: ${ns(R.asistencia)} (${R.asistencia[0].n} de ${R.partidos})\n`;
-  if ((R.mvp || [])[0]) t += `🏅 ${v(R.mvp) ? 'Cracks' : 'Crack'} del año: ${ns(R.mvp)} (${R.mvp[0].n} MVP${v(R.mvp) ? ' cada uno' : ''})\n`;
+  if ((R.mvp || [])[0]) t += `🏅 ${v(R.mvp) ? 'Cracks' : 'Crack'} ${del}: ${ns(R.mvp)} (${R.mvp[0].n} MVP${v(R.mvp) ? ' cada uno' : ''})\n`;
   if ((R.ganadores || [])[0]) t += `🏆 ${v(R.ganadores) ? 'Los que más ganaron' : 'El que más ganó'}: ${ns(R.ganadores)} (${R.ganadores[0].n}${v(R.ganadores) ? ' cada uno' : ''})\n`;
   if (R.pecheras + R.sinPechera) t += `🦺 Pecheras ${R.pecheras} - ${R.sinPechera} Sin pechera\n`;
   if (R.asados) t += `🍖 ${R.asados} tercer tiempos\n`;
@@ -1596,8 +1605,10 @@ async function imagenResumen(R) {
   g = cv.getContext('2d');
   g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
   g.font = '800 34px ' + F; g.globalAlpha = 0.85; g.fillText(cortar(g, D.config.nombre.toUpperCase(), W - 2 * X), X, 150); g.globalAlpha = 1;
-  g.font = '900 240px ' + F; g.fillText(String(R.anio), X - 8, 380);
-  g.font = '800 54px ' + F; g.fillText('en números', X, 460);
+  const M = R.mesR;
+  if (M) { let fs = 200; g.font = '900 200px ' + F; while (fs > 90 && g.measureText(MesCap(M)).width > W - 2 * X - 270) { fs -= 6; g.font = '900 ' + fs + 'px ' + F; } g.fillText(MesCap(M), X - 6, 380); }
+  else { g.font = '900 240px ' + F; g.fillText(String(R.anio), X - 8, 380); }
+  g.font = '800 54px ' + F; g.fillText(M ? R.anio + ' en números' : 'en números', X, 460);
   if (IC.pelota) g.drawImage(IC.pelota, W - X - 250, 150, 250, 250);
   // Nombres empatados: en renglones, sin cortar un nombre por la mitad; devuelve los renglones y el tamaño
   const armarNoms = (L, w) => {
@@ -1632,13 +1643,13 @@ async function imagenResumen(R) {
   const a0 = (R.asistencia || [])[0], m0 = (R.mvp || [])[0], g0 = (R.ganadores || [])[0];
   const cu = (L) => (wrLideres(L).length > 1 ? ' cada uno' : ''), CW = W - 2 * X;
   if (a0) y += tileNoms(X, y, CW, R.asistencia, wrTitAsis(R), `${a0.n} de ${R.partidos} partidos${cu(R.asistencia)}`, 'calendario') + ESP;
-  if (m0) y += tileNoms(X, y, CW, R.mvp, wrLideres(R.mvp).length > 1 ? 'Cracks del año' : 'Crack del año', `${m0.n} ${m0.n === 1 ? 'vez' : 'veces'} MVP${cu(R.mvp)}`, 'medalla') + ESP;
+  if (m0) y += tileNoms(X, y, CW, R.mvp, (wrLideres(R.mvp).length > 1 ? 'Cracks ' : 'Crack ') + (M ? 'del mes' : 'del año'), `${m0.n} ${m0.n === 1 ? 'vez' : 'veces'} MVP${cu(R.mvp)}`, 'medalla') + ESP;
   const pech = (x, w) => tile(x, y, w, GR, `${R.pecheras} - ${R.sinPechera}`, 'Pecheras vs Sin', R.empates ? `y ${R.empates} ${R.empates === 1 ? 'empate' : 'empates'}` : 'el clásico', 'pecheras');
   if (g0 && wrLideres(R.ganadores).length > 1) { y += tileNoms(X, y, CW, R.ganadores, 'Los que más ganaron', `${g0.n} ${g0.n === 1 ? 'victoria' : 'victorias'}${cu(R.ganadores)}`, 'copa') + ESP; pech(X, CW); }
   else { if (g0) tile(X, y, w2, GR, g0.nombre, 'Más ganó', `${g0.n} ${g0.n === 1 ? 'victoria' : 'victorias'}`, 'copa'); pech(g0 ? X + w2 + 24 : X, g0 ? w2 : CW); }
   y += GR + ESP;
   const lugar = (h) => y + h < H - 170;
-  if (R.yo && R.yo.jugados && lugar(CH)) { tile(X, y, W - 2 * X, CH, `${R.yo.jugados} PJ · ${R.yo.ganados} G · ${R.yo.mvp} MVP`, `Mi ${R.anio} · ${R.yo.nombre}`, `#${R.yo.puesto} en asistencia`, 'estrella'); y += CH + ESP; }
+  if (R.yo && R.yo.jugados && lugar(CH)) { tile(X, y, W - 2 * X, CH, `${R.yo.jugados} PJ · ${R.yo.ganados} G · ${R.yo.mvp} MVP`, `Mi ${M ? MESES_RES[M - 1] : R.anio} · ${R.yo.nombre}`, `#${R.yo.puesto} en asistencia`, 'estrella'); y += CH + ESP; }
   if (R.asados && lugar(CH)) { tile(X, y, W - 2 * X, CH, `${R.asados} ${R.asados === 1 ? 'asado' : 'asados'}`, 'Tercer tiempo', `con ${R.comensales} por mesa en promedio`, 'asado'); y += CH + ESP; }
   const alto = Math.max(H, y + 150);
   g.font = '700 30px ' + F; g.globalAlpha = 0.85; g.fillText('Fútbol con amigos', X, alto - 110);
@@ -1743,7 +1754,7 @@ function vAdmin() {
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) { tabs.push(['dueno', 'Dueño']); if (S.duenoMsj === undefined) setTimeout(cargarDuenoMsj, 0); }
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
-  const cuerpo = { partido: () => avisoPagos() + avisoFeriados() + avisoSugerencias() + cumplesSemana() + tPartido() + encuestasJ(true) + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => ((D.sugerencias || []).some((x) => !x.leida) ? sugerenciasAdmin() + botonResumen() + estadisticas() + historialSeccion() + statsAdmin()
+  const cuerpo = { partido: () => avisoResumen() + avisoPagos() + avisoFeriados() + avisoSugerencias() + cumplesSemana() + tPartido() + encuestasJ(true) + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => ((D.sugerencias || []).some((x) => !x.leida) ? sugerenciasAdmin() + botonResumen() + estadisticas() + historialSeccion() + statsAdmin()
       : botonResumen() + estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin()), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   const nav = navGrupo(), cab = cabecera();
   return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>`;
@@ -3649,7 +3660,7 @@ document.addEventListener('click', (e) => {
     case 'restaurarJug': hacer(() => API.admin.restaurarJugador(id), nombre(id) + ' volvió a la lista'); break;
     case 'respSug': S.respSug = id || null; render(); if (id) { const t = document.querySelector(`form.resp-sug[data-sug="${id}"] textarea`); if (t) t.focus(); } break;
     case 'respRapida': { const t = b.closest('form').querySelector('textarea'); t.value = b.dataset.t; t.focus(); break; }
-    case 'resumen': abrirResumen(); break;
+    case 'resumen': abrirResumen({ anio: +b.dataset.anio || anioResumen(), mes: +b.dataset.mes || null }); break;
     case 'irBuzon': irBuzon(); break;
     case 'encAbrir': S.encAbierta = true; render(); { const el = document.getElementById('encuestas'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
     case 'verRespuestas': { marcarSugVistas(); S.sugAbierta = true; S.tabJ = 'partido'; render(); const el = document.getElementById('sugerencias'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }

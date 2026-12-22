@@ -4044,6 +4044,84 @@ end $$;
 revoke execute on function resumen_anio(int, text) from public;
 grant execute on function resumen_anio(int, text) to anon, authenticated;
 
+-- ============================================================
+-- Actualización 38: el resumen cuenta apenas se carga el resultado
+-- - resumen_rango(desde, hasta, dispositivo): los mismos números del resumen del año,
+--   para cualquier período.
+-- - Un partido cuenta para el resumen apenas el organizador carga quién ganó
+--   (antes había que esperar a que terminara el horario del partido).
+-- Requiere la actualización 37. Se puede correr más de una vez.
+-- ============================================================
+
+create or replace function resumen_rango(p_desde date, p_hasta date, p_dispositivo text) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare v_yo bigint; r json;
+begin
+  begin v_yo := (select id from jugadores where lower(nombre) = lower(quien_soy(coalesce(p_dispositivo, '')))); exception when others then v_yo := null; end;
+  with par as (
+    select id, fecha, equipos, resultado, mvp_hasta, hora from partidos
+     where estado <> 'cancelado' and fecha between p_desde and p_hasta
+       and (fin_partido(fecha, hora) <= ahora() or resultado is not null)),  -- con el resultado cargado ya cuenta
+  jug as (select i.partido_id, i.jugador_id from inscripciones i join par on par.id = i.partido_id where i.estado = 'anotado'),
+  asis as (select jugador_id, count(*) n from jug group by jugador_id),
+  lado as (  -- de qué equipo fue cada uno en cada partido
+    select par.id partido_id, (x #>> '{}')::bigint jugador_id, 'a' eq, par.resultado from par, jsonb_array_elements(coalesce(par.equipos->'a', '[]')) x
+    union all
+    select par.id, (x #>> '{}')::bigint, 'b', par.resultado from par, jsonb_array_elements(coalesce(par.equipos->'b', '[]')) x),
+  gan as (select jugador_id, count(*) filter (where resultado = eq) g, count(*) filter (where resultado in ('a','b') and resultado <> eq) p,
+                 count(*) filter (where resultado = 'empate') e from lado group by jugador_id),
+  votos as (select v.partido_id, v.elegido, count(*) n from mvp_votos v join par on par.id = v.partido_id
+             where coalesce(par.mvp_hasta, par.fecha + coalesce(nullif(par.hora, '')::time, '21:00'::time) + interval '24 hours') <= ahora()
+             group by v.partido_id, v.elegido),
+  mvps as (select elegido jugador_id, count(*) n from votos v
+            where v.n = (select max(n) from votos w where w.partido_id = v.partido_id) group by elegido),
+  mes as (select extract(month from fecha)::int m, count(*) n from par group by 1 order by 2 desc, 1 limit 1),
+  com as (select c.partido_id, count(*) n from comida c join par on par.id = c.partido_id group by c.partido_id),
+  comp as (  -- con quién compartí más veces el equipo
+    select b.jugador_id, count(*) n from lado a join lado b on a.partido_id = b.partido_id and a.eq = b.eq and b.jugador_id <> a.jugador_id
+     where a.jugador_id = v_yo group by b.jugador_id order by 2 desc limit 1),
+  nom as (select id, nombre from jugadores)
+  select json_build_object(
+    'anio', extract(year from p_desde)::int,
+    'partidos', (select count(*) from par),
+    'jugadores', (select count(*) from asis),
+    'presencias', (select coalesce(sum(n), 0) from asis),
+    'asistencia', coalesce((select json_agg(json_build_object('nombre', nom.nombre, 'n', a.n) order by a.n desc, nom.nombre)
+                              from (select * from (select *, row_number() over (order by n desc, jugador_id) rn, max(n) over () mx from asis) z where n = mx or rn <= 5) a join nom on nom.id = a.jugador_id), '[]'),
+    'mvp', coalesce((select json_agg(json_build_object('nombre', nom.nombre, 'n', m.n) order by m.n desc, nom.nombre)
+                       from (select * from (select *, row_number() over (order by n desc, jugador_id) rn, max(n) over () mx from mvps) z where n = mx or rn <= 5) m join nom on nom.id = m.jugador_id), '[]'),
+    'ganadores', coalesce((select json_agg(json_build_object('nombre', nom.nombre, 'n', g.g) order by g.g desc, nom.nombre)
+                             from (select * from (select *, row_number() over (order by g desc, jugador_id) rn, max(g) over () mx from gan where g > 0) z where g = mx or rn <= 5) g join nom on nom.id = g.jugador_id), '[]'),
+    'pecheras', (select count(*) from par where resultado = 'a'),
+    'sinPechera', (select count(*) from par where resultado = 'b'),
+    'empates', (select count(*) from par where resultado = 'empate'),
+    'mes', (select m from mes), 'mesPartidos', (select n from mes),
+    'asados', (select count(*) from com), 'comensales', (select coalesce(round(avg(n)), 0) from com),
+    'yo', case when v_yo is null then null else json_build_object(
+      'nombre', (select nombre from nom where id = v_yo),
+      'jugados', coalesce((select n from asis where jugador_id = v_yo), 0),
+      'ganados', coalesce((select g from gan where jugador_id = v_yo), 0),
+      'perdidos', coalesce((select p from gan where jugador_id = v_yo), 0),
+      'empates', coalesce((select e from gan where jugador_id = v_yo), 0),
+      'mvp', coalesce((select n from mvps where jugador_id = v_yo), 0),
+      'puesto', (select count(*) + 1 from asis where n > coalesce((select n from asis where jugador_id = v_yo), 0)),
+      'companero', (select nom.nombre from comp join nom on nom.id = comp.jugador_id),
+      'companeroVeces', (select n from comp),
+      'primero', (select min(par.fecha) from jug join par on par.id = jug.partido_id where jug.jugador_id = v_yo)) end
+  ) into r;
+  return r;
+end $$;
+revoke execute on function resumen_rango(date, date, text) from public;
+grant execute on function resumen_rango(date, date, text) to anon, authenticated;
+
+create or replace function resumen_anio(p_anio int, p_dispositivo text) returns json
+language sql stable security definer set search_path = public as $$
+  select resumen_rango(make_date(p_anio, 1, 1), make_date(p_anio, 12, 31), p_dispositivo);
+$$;
+revoke execute on function resumen_anio(int, text) from public;
+grant execute on function resumen_anio(int, text) to anon, authenticated;
+select arreglar_duenos();
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --

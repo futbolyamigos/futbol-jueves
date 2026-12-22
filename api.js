@@ -13,6 +13,7 @@
   };
   const HORA = 3600000;
   // Se cierra la anotación 2 h después de empezar; se sigue mostrando 2 días para cobrar
+  window.rangoMes = (a, m) => { const d = new Date(Date.UTC(a, m, 0)).getUTCDate(); return [`${a}-${String(m).padStart(2, '0')}-01`, `${a}-${String(m).padStart(2, '0')}-${d}`]; };
   window.terminado = (p) => window.inicioPartido(p) + 2 * HORA <= window.ahoraAR();
   window.reciente = (p) => window.ahoraAR() < window.inicioPartido(p) + 48 * HORA;
   // Hasta cuándo se vota el MVP: 24 h después del inicio, salvo que el organizador la cierre o la reabra
@@ -134,7 +135,9 @@
       },
       votarMvp: (pid, nombre, clave, elegido, disp) => q(sb.rpc('votar_mvp', { p_partido: pid, p_nombre: nombre, p_clave: clave || null, p_elegido: elegido, p_dispositivo: disp || '' })),
       vincular: (j, clave, disp) => q(sb.rpc('vincular_celular', { p_jugador: j, p_clave: clave, p_dispositivo: disp || '' })),
-      resumen: (anio) => q(sb.rpc('resumen_anio', { p_anio: anio, p_dispositivo: (window.miDispositivo && window.miDispositivo()) || '' })),
+      resumen: (anio, mes) => { const disp = (window.miDispositivo && window.miDispositivo()) || '';
+        return mes ? q(sb.rpc('resumen_rango', { p_desde: window.rangoMes(anio, mes)[0], p_hasta: window.rangoMes(anio, mes)[1], p_dispositivo: disp }))
+          : q(sb.rpc('resumen_anio', { p_anio: anio, p_dispositivo: disp })); },
       responder: (nombre, respuesta, clave, disp, equipo) => q(sb.rpc('responder_cel', { p_nombre: nombre, p_respuesta: respuesta, p_clave: clave || null, p_dispositivo: disp, p_equipo: equipo || '' })),
       sumarAmigo: (nombre, clave, amigo, juega, come, disp, equipo) => q(sb.rpc('sumar_amigo_cel', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigo, p_juega: juega, p_come: come, p_dispositivo: disp, p_equipo: equipo || '' })),
       amigo: (nombre, clave, amigoId, accion) => q(sb.rpc('gestionar_amigo', { p_nombre: nombre, p_clave: clave || null, p_amigo: amigoId, p_accion: accion })),
@@ -528,9 +531,10 @@
         return { clave: nueva };
       }),
       // Resumen del año (lo mismo que resumen_anio() en la base)
-      resumen: (anio) => run(() => {
+      resumen: (anio, mes) => run(() => {
         const disp = (window.miDispositivo && window.miDispositivo()) || '', nom = (id) => (DB.jugadores.find((j) => j.id === id) || {}).nombre || 'Jugador';
-        const P = DB.partidos.filter((p) => p.estado !== 'cancelado' && +p.fecha.slice(0, 4) === anio && window.terminado(p));
+        const [r0, r1] = mes ? window.rangoMes(anio, mes) : [anio + '-01-01', anio + '-12-31'];
+        const P = DB.partidos.filter((p) => p.estado !== 'cancelado' && p.fecha >= r0 && p.fecha <= r1 && (window.terminado(p) || p.resultado));
         const ids = new Set(P.map((p) => p.id)), J = DB.ins.filter((i) => ids.has(i.partido_id) && i.estado === 'anotado');
         const cuenta = (L) => { const c = {}; L.forEach((x) => (c[x] = (c[x] || 0) + 1)); return c; };
         const top = (c) => Object.entries(c).map(([k, n]) => ({ id: +k, nombre: nom(+k), n })).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre, 'es'));
