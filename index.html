@@ -54,7 +54,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026122211">
+<link rel="manifest" href="manifest.webmanifest?v=2026122212">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -765,7 +765,7 @@ td.gan{color:var(--tint);font-weight:600}
 .mvp-res b{text-align:right;font-variant-numeric:tabular-nums}
 .mvp-hist{margin:8px 0 6px;font-size:14px}
 .hf small.hmvp{color:var(--ink);font-weight:600}.hmvp b{color:#ffb800}
-.hmvp-foto{display:block;width:88px;aspect-ratio:4/5;object-fit:cover;border-radius:12px;margin:8px 0 2px;box-shadow:0 0 0 3px #ffc300}.mvp-hist small{color:var(--mut)}
+.hmvp-foto{display:block;width:auto;max-width:130px;max-height:170px;height:auto;object-fit:contain;border-radius:12px;margin:8px 0 2px;box-shadow:0 0 0 3px #ffc300}.mvp-hist small{color:var(--mut)}
 .mvp-cerr{font-weight:700}
 .mvp-quien{margin-top:14px;padding-top:12px;border-top:1px solid var(--sep)}
 .mvp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -781,7 +781,7 @@ button.borrado{border:0;background:none;padding:0;font:inherit;font-style:italic
 .rc-caja select{width:100%}
 /* MVP compacto */
 .mvp-cmp{display:flex;align-items:center;gap:12px;margin:0 0 12px}.mvp-cmp .mvp-gana{flex:1;margin:0}
-.mvp-th{width:64px;aspect-ratio:4/5;object-fit:cover;border-radius:12px;flex:none;box-shadow:0 0 0 3px #ffc300}
+.mvp-th{width:auto;height:auto;max-width:96px;max-height:124px;min-width:48px;object-fit:contain;border-radius:12px;flex:none;box-shadow:0 0 0 3px #ffc300}
 .mvp-mas{margin-top:12px}.mvp-mas>summary{cursor:pointer;font-weight:700;font-size:14px;color:rgb(var(--c2));padding:6px 0}
 .mvp-mas[open]>summary{margin-bottom:8px}
 .hmvp i{font-style:normal;color:var(--mut);font-weight:500}
@@ -879,10 +879,15 @@ button.mvp-ch{border:0;font:inherit;font-size:13.5px;font-weight:600;color:var(-
 .mvp-bloq{margin:4px 0 6px;padding:12px 14px;border-radius:16px;background:rgb(255 159 10/.12);box-shadow:inset 0 0 0 1px rgb(255 159 10/.4)}
 .mvp-bloq p{margin:0 0 8px}.mvp-bloq .hint{margin:0 0 12px}.mvp-ok{font-weight:700}
 .sug-ok{font-weight:700;font-size:14px;align-self:center}
-.mvp-foto{display:flex;justify-content:center;margin:2px 0 14px}
-.mvp-foto img{width:min(240px,70%);aspect-ratio:4/5;height:auto;border-radius:18px;object-fit:cover;box-shadow:0 0 0 5px #ffc300,0 12px 28px rgb(0 0 0/.35)}
+.mvp-foto{display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 14px}.mvp-foto small{font-size:12px;color:var(--mut)}
+.mvp-foto img{width:auto;max-width:min(280px,80%);max-height:360px;height:auto;border-radius:18px;object-fit:contain;box-shadow:0 0 0 5px #ffc300,0 12px 28px rgb(0 0 0/.35)}
 .rc-fondo{position:fixed;inset:0;z-index:200;background:rgb(0 0 0/.72);display:flex;align-items:center;justify-content:center;padding:16px}
 body.rc-abierto{overflow:hidden}
+.mvp-ver{cursor:zoom-in}
+.foto-grande{position:fixed;inset:0;z-index:3000;background:rgb(0 0 0/.92);display:flex;align-items:center;justify-content:center;padding:calc(56px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));animation:fgIn .18s ease-out}
+.foto-grande img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:14px;box-shadow:0 0 0 4px #ffc300,0 20px 50px rgb(0 0 0/.5);touch-action:pinch-zoom}
+.fg-x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:42px;height:42px;border:0;border-radius:50%;background:rgb(255 255 255/.16);color:#fff;font-size:20px;cursor:pointer}
+@keyframes fgIn{from{opacity:0}to{opacity:1}}
 .rc-caja{width:min(380px,100%);max-height:100%;overflow:auto;background:var(--bg2);background-image:var(--sheen),var(--glass);color:var(--ink);border-radius:24px;padding:18px;box-shadow:0 20px 60px rgb(0 0 0/.5)}
 .rc-caja h3{margin:0 0 12px;font-size:19px;font-weight:800;text-align:center}
 .rc-vista{position:relative;width:min(280px,100%);aspect-ratio:4/5;margin:0 auto;overflow:hidden;border-radius:18px;background:#000;touch-action:none;cursor:grab;user-select:none}
@@ -921,8 +926,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026122211"></script>
-<script src="api.js?v=2026122211"></script>
-<script src="app.js?v=2026122211"></script>
+<script src="config.js?v=2026122212"></script>
+<script src="api.js?v=2026122212"></script>
+<script src="app.js?v=2026122212"></script>
 </body>
 </html>

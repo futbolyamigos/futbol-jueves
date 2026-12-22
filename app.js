@@ -2933,11 +2933,21 @@ function linkBox(donde) {
 }
 // Foto del MVP
 // Foto chica al lado del nombre (cuando la votación ya cerró)
-const mvpThumb = (p) => { const f = imgSegura(p.mvp_foto); return f ? `<img class="mvp-th" src="${esc(f)}" alt="Foto del MVP">` : ''; };
+const mvpThumb = (p) => { const f = imgSegura(p.mvp_foto); return f ? `<img class="mvp-th mvp-ver" src="${esc(f)}" alt="Foto del MVP (tocá para verla grande)" data-act="verFoto">` : ''; };
+// La foto del MVP en grande, entera, sobre fondo oscuro
+function verFoto(src) {
+  if (!imgSegura(src)) return;
+  const f = document.createElement('div'); f.className = 'foto-grande'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Foto del MVP');
+  f.innerHTML = `<button class="fg-x" aria-label="Cerrar">✕</button><img src="${esc(imgSegura(src))}" alt="Foto del MVP">`;
+  const cerrar = () => { f.remove(); document.body.classList.remove('rc-abierto'); document.removeEventListener('keydown', tecla); };
+  const tecla = (e) => { if (e.key === 'Escape') cerrar(); };
+  f.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.tagName !== 'IMG') cerrar(); });
+  document.addEventListener('keydown', tecla); document.body.appendChild(f); document.body.classList.add('rc-abierto');
+}
 function mvpFotoBotones(p, admin) { return mvpFotoHtml(p, admin, true); }
 function mvpFotoHtml(p, admin, soloBotones) {
   const f = imgSegura(p.mvp_foto), G = mvpGanadores(p.id);
-  let h = f && !soloBotones ? `<div class="mvp-foto"><img src="${esc(f)}" alt="Foto del MVP"></div>` : '';
+  let h = f && !soloBotones ? `<div class="mvp-foto"><img class="mvp-ver" src="${esc(f)}" alt="Foto del MVP (tocá para verla grande)" data-act="verFoto"><small>Tocá la foto para verla en grande</small></div>` : '';
   if (admin && G.length) h += `<div class="mvp-fsub"><label class="btn sm ghost">📷 ${f ? 'Cambiar foto' : 'Poner foto del MVP'}<input type="file" accept="image/*" data-mvpfoto="${p.id}" hidden></label>${f ? `<button class="btn sm ghost" data-act="mvpSinFoto" data-pid="${p.id}">Quitar foto</button>` : ''}</div>`;
   return h;
 }
@@ -2983,12 +2993,14 @@ async function imagenMvp(p = D.partido, final = false) {
   let yNom = 860;
   if (foto) {
     // Recuadro vertical 4:5 con borde dorado
-    const FW = 520, FH = 650, fx = (W - FW) / 2, fy = 420, b = 10;
+    // El recuadro toma la forma de la foto: se ve entera, sin recortar nada
+    const fw0 = foto.naturalWidth || 4, fh0 = foto.naturalHeight || 5, kk = Math.min(820 / fw0, 650 / fh0);
+    const FW = Math.round(fw0 * kk), FH = Math.round(fh0 * kk), fx = (W - FW) / 2, fy = 420 + (650 - FH) / 2, b = 10;
     const oro = g.createLinearGradient(fx, fy, fx + FW, fy + FH); oro.addColorStop(0, '#ffe37a'); oro.addColorStop(0.5, '#ffc300'); oro.addColorStop(1, '#ff9f0a');
     g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 44; g.shadowOffsetY = 14; rrect(g, fx - b, fy - b, FW + 2 * b, FH + 2 * b, 34); g.fillStyle = oro; g.fill(); g.restore();
     const fw = foto.naturalWidth, fh = foto.naturalHeight, k = Math.max(FW / fw, FH / fh), sw = FW / k, sh = FH / k;
     g.save(); rrect(g, fx, fy, FW, FH, 26); g.clip(); g.drawImage(foto, (fw - sw) / 2, (fh - sh) / 2, sw, sh, fx, fy, FW, FH); g.restore();
-    yNom = fy + FH + 130;
+    yNom = 420 + 650 + 130;
   } else {
     const cx = W / 2, cy = 570, r = 150;
     const oro = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); oro.addColorStop(0, '#ffe37a'); oro.addColorStop(0.5, '#ffc300'); oro.addColorStop(1, '#ff9f0a');
@@ -3025,11 +3037,11 @@ function mvpFila(p) {
   return `<small class="hmvp">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b> <i>· ${mvpCuantos(p.id)}</i></small>`;
 }
 // Al abrir un partido del historial: solo la foto (el nombre ya está en la fila)
-function mvpFotoHist(p) { const f = imgSegura(p.mvp_foto); return f && mvpGanadores(p.id).length && !mvpAbierto(p) ? `<img class="hmvp-foto" src="${esc(f)}" alt="Foto del MVP" loading="lazy">` : ''; }
+function mvpFotoHist(p) { const f = imgSegura(p.mvp_foto); return f && mvpGanadores(p.id).length && !mvpAbierto(p) ? `<img class="hmvp-foto mvp-ver" src="${esc(f)}" alt="Foto del MVP (tocá para verla grande)" loading="lazy" data-act="verFoto">` : ''; }
 function mvpHist(p) {
   const G = mvpGanadores(p.id), n = G.length ? G[0].n : 0, t = mvpVotos(p.id).length;
   const f = imgSegura(p.mvp_foto);
-  return G.length ? (f ? `<img class="hmvp-foto" src="${esc(f)}" alt="Foto del MVP" loading="lazy">` : '') + `<p class="mvp-hist">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b> <small>(${n} de ${t} ${t === 1 ? 'voto' : 'votos'}${G.length > 1 ? ' cada uno' : ''})</small></p>` : '';
+  return G.length ? (f ? `<img class="hmvp-foto mvp-ver" src="${esc(f)}" alt="Foto del MVP (tocá para verla grande)" loading="lazy" data-act="verFoto">` : '') + `<p class="mvp-hist">🏅 MVP: <b>${listaNom(G.map((x) => nombre(x.id)))}</b> <small>(${n} de ${t} ${t === 1 ? 'voto' : 'votos'}${G.length > 1 ? ' cada uno' : ''})</small></p>` : '';
 }
 function mvpPorJugador() {
   const c = {}; ((D && D.historial) || []).forEach((p) => { if (mvpAbierto(p)) return; mvpGanadores(p.id).forEach((g) => (c[g.id] = (c[g.id] || 0) + 1)); });
@@ -3660,6 +3672,7 @@ document.addEventListener('click', (e) => {
     case 'restaurarJug': hacer(() => API.admin.restaurarJugador(id), nombre(id) + ' volvió a la lista'); break;
     case 'respSug': S.respSug = id || null; render(); if (id) { const t = document.querySelector(`form.resp-sug[data-sug="${id}"] textarea`); if (t) t.focus(); } break;
     case 'respRapida': { const t = b.closest('form').querySelector('textarea'); t.value = b.dataset.t; t.focus(); break; }
+    case 'verFoto': verFoto(b.getAttribute('src')); break;
     case 'resumen': abrirResumen({ anio: +b.dataset.anio || anioResumen(), mes: +b.dataset.mes || null }); break;
     case 'irBuzon': irBuzon(); break;
     case 'encAbrir': S.encAbierta = true; render(); { const el = document.getElementById('encuestas'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
