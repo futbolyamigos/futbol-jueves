@@ -1399,6 +1399,98 @@ function vPublica() {
 
 const pie = (admin) => (admin ? '<footer><a href="#jugadores">Ver la página de los jugadores</a></footer>' : '<footer></footer>');
 
+/* ---------- Íconos 3D del resumen (dibujados, sin emojis) ---------- */
+const I3D = (() => {
+  const sombra = (cx = 60, cy = 110, rx = 36) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="6" fill="#000" opacity=".28" filter="url(#ib)"/>`;
+  const base = (id, defs, cuerpo) => `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true"><defs>
+    <filter id="ib" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>${defs}</defs>${cuerpo}</svg>`;
+  const oro = (id) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset=".7" stop-color="#f2a900"/><stop offset="1" stop-color="#b86e00"/></linearGradient>`;
+  return {
+    pelota: base('p', `<radialGradient id="pb" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eef1f6"/><stop offset="1" stop-color="#9aa3b5"/></radialGradient>
+      <radialGradient id="pn" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#4a4f5c"/><stop offset="1" stop-color="#0d0f14"/></radialGradient>
+      <radialGradient id="ps" cx=".38" cy=".32" r=".78"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1b2033" stop-opacity=".45"/></radialGradient>
+      <clipPath id="pc"><circle cx="60" cy="56" r="44"/></clipPath>`,
+      `${sombra(60, 108, 34)}<circle cx="60" cy="56" r="44" fill="url(#pb)"/>
+      <g clip-path="url(#pc)" fill="url(#pn)">
+        <path d="M60 38 L77 50 L70 70 L50 70 L43 50 Z"/>
+        <path d="M60 12 L72 18 L70 30 L60 34 L50 30 L48 18 Z"/><path d="M98 44 L104 58 L96 70 L84 64 L84 50 L92 44 Z"/>
+        <path d="M22 44 L28 44 L36 50 L36 64 L24 70 L16 58 Z"/><path d="M84 88 L80 100 L66 104 L64 92 L74 82 Z"/><path d="M36 88 L46 82 L56 92 L54 104 L40 100 Z"/>
+      </g>
+      <circle cx="60" cy="56" r="44" fill="url(#ps)"/>
+      <ellipse cx="38" cy="30" rx="11" ry="6" fill="#fff" opacity=".75" transform="rotate(-35 38 30)"/>`),
+    copa: base('c', `${oro('cg')}<linearGradient id="cb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4a2a"/><stop offset="1" stop-color="#3b2214"/></linearGradient>
+      <linearGradient id="cs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c98a00"/><stop offset=".5" stop-color="#ffe066"/><stop offset="1" stop-color="#a86400"/></linearGradient>`,
+      `${sombra(60, 110, 30)}
+      <path d="M30 22 C10 22 10 52 36 56" fill="none" stroke="url(#cg)" stroke-width="7" stroke-linecap="round"/>
+      <path d="M90 22 C110 22 110 52 84 56" fill="none" stroke="url(#cg)" stroke-width="7" stroke-linecap="round"/>
+      <path d="M28 14 H92 V30 C92 54 78 68 60 68 C42 68 28 54 28 30 Z" fill="url(#cg)"/>
+      <ellipse cx="60" cy="14" rx="32" ry="6" fill="#ffeaa0"/><ellipse cx="60" cy="14.5" rx="27" ry="3.8" fill="#d99600"/>
+      <path d="M53 66 H67 L65 82 H55 Z" fill="url(#cs)"/><ellipse cx="60" cy="84" rx="14" ry="4" fill="url(#cs)"/>
+      <path d="M38 88 H82 L86 104 H34 Z" fill="url(#cb)"/><rect x="34" y="102" width="52" height="5" rx="2" fill="#2a170d"/>
+      <rect x="48" y="92" width="24" height="7" rx="1.5" fill="url(#cg)"/>
+      <path d="M38 22 C38 44 46 56 56 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+      <path d="M60 30 l4 8 9 1 -7 6 2 9 -8 -5 -8 5 2 -9 -7 -6 9 -1 z" fill="#fff6c4" opacity=".9"/>`),
+    medalla: base('m', `${oro('mg')}<linearGradient id="mr1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f7dff"/><stop offset="1" stop-color="#1f3fbf"/></linearGradient>
+      <linearGradient id="mr2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a6e"/><stop offset="1" stop-color="#c0142c"/></linearGradient>
+      <radialGradient id="mi" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#e09a00"/></radialGradient>`,
+      `${sombra(60, 112, 26)}
+      <path d="M34 4 H54 L66 46 H48 Z" fill="url(#mr1)"/><path d="M86 4 H66 L54 46 H72 Z" fill="url(#mr2)"/>
+      <path d="M34 4 H54 L56 12 H37 Z" fill="#fff" opacity=".25"/>
+      <circle cx="60" cy="74" r="32" fill="url(#mg)"/><circle cx="60" cy="74" r="24" fill="url(#mi)" stroke="#b97800" stroke-width="2"/>
+      <path d="M60 58 l5 10 11 1.5 -8 7.5 2 11 -10 -5.5 -10 5.5 2 -11 -8 -7.5 11 -1.5 z" fill="#fff4c2" stroke="#c98a00" stroke-width="1.2"/>
+      <ellipse cx="48" cy="60" rx="10" ry="6" fill="#fff" opacity=".5" transform="rotate(-35 48 60)"/>`),
+    calendario: base('k', `<linearGradient id="kr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#d7263d"/></linearGradient>
+      <linearGradient id="kw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe4ee"/></linearGradient>`,
+      `${sombra(62, 110, 38)}
+      <rect x="22" y="26" width="82" height="80" rx="14" fill="#b9c1d1"/>
+      <rect x="18" y="20" width="82" height="82" rx="14" fill="url(#kw)"/>
+      <path d="M18 34 a14 14 0 0 1 14 -14 h54 a14 14 0 0 1 14 14 v12 h-82 z" fill="url(#kr)"/>
+      <rect x="34" y="10" width="8" height="20" rx="4" fill="#8a93a6"/><rect x="76" y="10" width="8" height="20" rx="4" fill="#8a93a6"/>
+      <g fill="#c7cede">${[0, 1, 2, 3].map((c) => [0, 1, 2].map((r) => `<rect x="${28 + c * 17}" y="${54 + r * 14}" width="11" height="9" rx="3"/>`).join('')).join('')}</g>
+      <rect x="62" y="68" width="11" height="9" rx="3" fill="#2fbf71"/>
+      <path d="M24 30 C30 24 50 22 70 24" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45" fill="none"/>`),
+    asado: base('a', `<radialGradient id="am" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#d0743a"/><stop offset=".6" stop-color="#9b3f17"/><stop offset="1" stop-color="#5c210a"/></radialGradient>
+      <linearGradient id="ah" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#d9cdb8"/></linearGradient>`,
+      `${sombra(60, 110, 34)}
+      <path d="M70 70 L92 92" stroke="url(#ah)" stroke-width="12" stroke-linecap="round"/>
+      <circle cx="96" cy="88" r="8" fill="url(#ah)"/><circle cx="88" cy="97" r="8" fill="url(#ah)"/>
+      <path d="M30 26 C52 8 86 22 84 52 C82 76 58 84 40 76 C20 68 12 42 30 26 Z" fill="url(#am)"/>
+      <g stroke="#3a1405" stroke-width="5" stroke-linecap="round" opacity=".55"><path d="M34 40 L62 30"/><path d="M32 54 L72 40"/><path d="M40 66 L76 54"/></g>
+      <path d="M34 30 C44 20 60 18 70 22" stroke="#ffd2a8" stroke-width="5" stroke-linecap="round" opacity=".6" fill="none"/>`),
+    pecheras: base('v', `<linearGradient id="va" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4ff6e"/><stop offset="1" stop-color="#a8c400"/></linearGradient>
+      <linearGradient id="vb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d0dc"/></linearGradient>`,
+      `${sombra(60, 110, 44)}
+      <g transform="translate(6 18) rotate(-8 30 40)"><path d="M14 10 L26 4 C28 10 36 10 38 4 L50 10 L58 26 L48 30 L48 76 H16 L16 30 L6 26 Z" fill="url(#vb)" stroke="#9aa3b5" stroke-width="1.5"/>
+        <path d="M18 34 V70" stroke="#fff" stroke-width="4" opacity=".7"/></g>
+      <g transform="translate(52 14) rotate(8 30 40)"><path d="M12 12 L24 4 C27 14 37 14 40 4 L52 12 C46 20 46 30 52 36 L52 80 H12 L12 36 C18 30 18 20 12 12 Z" fill="url(#va)" stroke="#7e9300" stroke-width="1.5"/>
+        <path d="M24 4 C27 14 37 14 40 4" fill="none" stroke="#5e6e00" stroke-width="3.5" stroke-linecap="round"/><rect x="14" y="40" width="36" height="6" fill="#ff8a00" opacity=".85"/>
+        <path d="M19 18 V70" stroke="#fff" stroke-width="4" opacity=".55"/></g>`),
+    estrella: base('e', `${oro('eg')}<linearGradient id="ed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e09a00"/><stop offset="1" stop-color="#8a5200"/></linearGradient>`,
+      `${sombra(60, 110, 32)}
+      <path d="M60 10 l14 30 32 4 -24 22 6 32 -28 -16 -28 16 6 -32 -24 -22 32 -4 z" fill="url(#ed)" transform="translate(0 4)"/>
+      <path d="M60 10 l14 30 32 4 -24 22 6 32 -28 -16 -28 16 6 -32 -24 -22 32 -4 z" fill="url(#eg)"/>
+      <path d="M60 22 l9 20 21 3 -16 14 4 21 -18 -10 z" fill="#fff" opacity=".28"/>
+      <ellipse cx="50" cy="36" rx="8" ry="5" fill="#fff" opacity=".7" transform="rotate(-30 50 36)"/>`),
+    regalo: base('g', `<linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5fa2"/><stop offset="1" stop-color="#b3125a"/></linearGradient>
+      <linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff86b9"/><stop offset="1" stop-color="#e0337c"/></linearGradient>
+      ${oro('gr')}`,
+      `${sombra(60, 110, 40)}
+      <rect x="22" y="50" width="76" height="56" rx="8" fill="url(#gb)"/><rect x="16" y="38" width="88" height="20" rx="7" fill="url(#gt)"/>
+      <rect x="53" y="38" width="14" height="68" fill="url(#gr)"/>
+      <path d="M60 38 C44 18 22 26 34 36 C40 40 52 40 60 38 Z" fill="url(#gr)"/><path d="M60 38 C76 18 98 26 86 36 C80 40 68 40 60 38 Z" fill="url(#gr)"/>
+      <path d="M26 56 V98" stroke="#fff" stroke-width="5" opacity=".35" stroke-linecap="round"/>`),
+    jugadores: base('j', `<radialGradient id="jh" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffd9b8"/><stop offset="1" stop-color="#c98a5e"/></radialGradient>
+      <linearGradient id="j1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ad1ff"/><stop offset="1" stop-color="#1673d6"/></linearGradient>
+      <linearGradient id="j2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7df0b0"/><stop offset="1" stop-color="#14a35c"/></linearGradient>`,
+      `${sombra(60, 110, 44)}
+      <circle cx="38" cy="38" r="14" fill="url(#jh)"/><path d="M14 100 C14 70 26 58 38 58 C50 58 62 70 62 100 Z" fill="url(#j2)"/>
+      <circle cx="80" cy="34" r="16" fill="url(#jh)"/><path d="M52 104 C52 70 66 56 80 56 C94 56 108 70 108 104 Z" fill="url(#j1)"/>
+      <ellipse cx="74" cy="28" rx="5" ry="3" fill="#fff" opacity=".6"/><ellipse cx="33" cy="33" rx="4" ry="2.5" fill="#fff" opacity=".6"/>`)
+  };
+})();
+// El ícono como imagen (para dibujarlo en la imagen para compartir)
+const i3dImg = (k) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(I3D[k]); });
+
 /* ---------- Resumen del año (tipo "Wrapped") ---------- */
 const MESES_RES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 // De qué año: en enero todavía se muestra el año anterior
@@ -1406,38 +1498,50 @@ const anioResumen = () => { const h = window.hoyAR(); return +h.slice(5, 7) === 
 function botonResumen(chico) {
   if (!D || !(D.totalJugados > 0)) return '';
   const a = anioResumen();
-  return `<button class="wr-boton${chico ? ' chico' : ''}" data-act="resumen"><span class="wr-b-ico" aria-hidden="true">🎁</span><span class="wr-b-tx"><b>El ${a} del grupo en números</b><small>Partidos, cracks, MVP y tus números del año</small></span><span aria-hidden="true">›</span></button>`;
+  return `<button class="wr-boton${chico ? ' chico' : ''}" data-act="resumen"><span class="wr-b-ico" aria-hidden="true">${I3D.regalo}</span><span class="wr-b-tx"><b>El ${a} del grupo en números</b><small>Partidos, cracks, MVP y tus números del año</small></span><span aria-hidden="true">›</span></button>`;
 }
 // En diciembre y enero, un acceso también en la pestaña Partido
 const resumenEnPartido = () => { const m = +window.hoyAR().slice(5, 7); return (m === 12 && +window.hoyAR().slice(8, 10) >= 10) || m === 1 ? botonResumen(true) : ''; };
+// Los empatados en el primer puesto, y el resto (hasta 5 en total) con su puesto
+const wrLideres = (L) => (L || []).filter((x) => x.n === L[0].n);
+const wrResto = (L) => { const a = wrLideres(L).length; return (L || []).slice(a, Math.max(a, 5)).map((x) => ({ ...x, pos: L.filter((o) => o.n > x.n).length + 1 })); };
+const wrNoms = (L) => { const A = wrLideres(L); return A.length === 1 ? `<p class="wr-nom">${esc(A[0].nombre)}</p>`
+  : `<p class="wr-noms n${Math.min(A.length, 6)}">${A.map((x) => `<span>${esc(x.nombre)}</span>`).join('')}</p>`; };
+const wrTitAsis = (R) => { const v = wrLideres(R.asistencia).length > 1, todos = R.asistencia[0].n === R.partidos;
+  return todos ? (v ? 'Los que nunca faltaron' : 'El que nunca faltó') : (v ? 'Los que más vinieron' : 'El que más vino'); };
+const wrProm = (R) => R.partidos ? Math.round(R.presencias / R.partidos) : 0;
 const WR_COLORES = [['#ff3cac', '#784ba0', '#2b86c5'], ['#f83600', '#f97d00'], ['#00c6fb', '#005bea'], ['#8e2de2', '#4a00e0'], ['#0f9b8e', '#1fb86a'],
   ['#ee0979', '#ff6a00'], ['#fc466b', '#3f5efb'], ['#ff512f', '#dd2476'], ['#0f0c29', '#302b63', '#24243e']];
 const wrGrad = (k, ang = 160) => `linear-gradient(${ang}deg,${WR_COLORES[k % WR_COLORES.length].join(',')})`;
 function wrSlides(R) {
-  const g = esc(D.config.nombre), S2 = [], top = (L, u) => (L || []).slice(1, 5).map((x, i) => `<li><span>${i + 2}</span>${esc(x.nombre)}<b>${x.n} ${x.n === 1 ? u[0] : u[1]}</b></li>`).join('');
-  S2.push(`<p class="wr-k">${g}</p><p class="wr-mega">${R.anio}</p><p class="wr-t">Así fue el año<br>en la cancha</p><p class="wr-s">Tocá para seguir ›</p>`);
-  S2.push(`<p class="wr-k">Este año</p><p class="wr-t">jugamos</p><p class="wr-mega">${R.partidos}</p><p class="wr-t">${R.partidos === 1 ? 'partido' : 'partidos'}</p>
-    <p class="wr-s">Pasaron <b>${R.jugadores}</b> jugadores y sumamos <b>${R.presencias}</b> presencias.</p>`);
-  if ((R.asistencia || []).length) S2.push(`<p class="wr-k">El que nunca faltó</p><p class="wr-nom">${esc(R.asistencia[0].nombre)}</p>
-    <p class="wr-s">Vino a <b>${R.asistencia[0].n}</b> de ${R.partidos} partidos${R.asistencia[0].n === R.partidos ? '. ¡A todos! 👏' : ''}</p><ol class="wr-top">${top(R.asistencia, ['partido', 'partidos'])}</ol>`);
-  if ((R.mvp || []).length) S2.push(`<p class="wr-k">El crack del año</p><p class="wr-ico">🏅</p><p class="wr-nom">${esc(R.mvp[0].nombre)}</p>
-    <p class="wr-s">Fue MVP <b>${R.mvp[0].n} ${R.mvp[0].n === 1 ? 'vez' : 'veces'}</b></p><ol class="wr-top">${top(R.mvp, ['vez', 'veces'])}</ol>`);
-  if ((R.ganadores || []).length) S2.push(`<p class="wr-k">El que más ganó</p><p class="wr-ico">🏆</p><p class="wr-nom">${esc(R.ganadores[0].nombre)}</p>
-    <p class="wr-s"><b>${R.ganadores[0].n}</b> ${R.ganadores[0].n === 1 ? 'victoria' : 'victorias'}</p><ol class="wr-top">${top(R.ganadores, ['victoria', 'victorias'])}</ol>`);
+  const g = esc(D.config.nombre), S2 = [], top = (L, u) => { const T = wrResto(L); return T.length ? `<ol class="wr-top">${T.map((x) => `<li><span>${x.pos}</span>${esc(x.nombre)}<b>${x.n} ${x.n === 1 ? u[0] : u[1]}</b></li>`).join('')}</ol>` : ''; };
+  const varios = (L) => wrLideres(L).length > 1;
+  S2.push(`<div class="wr-i3">${I3D.pelota}</div><p class="wr-k">${g}</p><p class="wr-mega">${R.anio}</p><p class="wr-t">Así fue el año<br>en la cancha</p><p class="wr-s">Tocá para seguir ›</p>`);
+  S2.push(`<div class="wr-i3">${I3D.jugadores}</div><p class="wr-k">Este año</p><p class="wr-t">jugamos</p><p class="wr-mega">${R.partidos}</p><p class="wr-t">${R.partidos === 1 ? 'partido' : 'partidos'}</p>
+    <p class="wr-s">Pasaron <b>${R.jugadores}</b> jugadores distintos y fuimos <b>${wrProm(R)}</b> por partido, en promedio.</p>`);
+  if ((R.asistencia || []).length) { const A = R.asistencia, v = varios(A), todos = A[0].n === R.partidos;
+    S2.push(`<div class="wr-i3">${I3D.calendario}</div><p class="wr-k">${wrTitAsis(R)}</p>${wrNoms(A)}
+    <p class="wr-s">${v ? 'Vinieron' : 'Vino'} a <b>${A[0].n}</b> de ${R.partidos} partidos${todos ? '. ¡A todos!' : ''}</p>${top(A, ['partido', 'partidos'])}`); }
+  if ((R.mvp || []).length) { const M = R.mvp, v = varios(M);
+    S2.push(`<div class="wr-i3">${I3D.medalla}</div><p class="wr-k">${v ? 'Los cracks del año' : 'El crack del año'}</p>${wrNoms(M)}
+    <p class="wr-s">${v ? 'Fueron' : 'Fue'} MVP <b>${M[0].n} ${M[0].n === 1 ? 'vez' : 'veces'}</b>${v ? ' cada uno' : ''}</p>${top(M, ['vez', 'veces'])}`); }
+  if ((R.ganadores || []).length) { const G = R.ganadores, v = varios(G);
+    S2.push(`<div class="wr-i3">${I3D.copa}</div><p class="wr-k">${v ? 'Los que más ganaron' : 'El que más ganó'}</p>${wrNoms(G)}
+    <p class="wr-s"><b>${G[0].n}</b> ${G[0].n === 1 ? 'victoria' : 'victorias'}${v ? ' cada uno' : ''}</p>${top(G, ['victoria', 'victorias'])}`); }
   if (R.pecheras + R.sinPechera + R.empates > 0) {
-    const gan = R.pecheras > R.sinPechera ? 'Ganaron las pecheras 🦺' : R.sinPechera > R.pecheras ? 'Ganaron los sin pechera ⚪' : 'Empate técnico 🤝';
-    S2.push(`<p class="wr-k">El clásico de todos los partidos</p><div class="wr-vs"><span><b>${R.pecheras}</b>🦺 Pecheras</span><i>vs</i><span><b>${R.sinPechera}</b>⚪ Sin pechera</span></div>
+    const gan = R.pecheras > R.sinPechera ? 'Ganaron las pecheras' : R.sinPechera > R.pecheras ? 'Ganaron los sin pechera' : 'Empate técnico';
+    S2.push(`<div class="wr-i3">${I3D.pecheras}</div><p class="wr-k">El clásico de todos los partidos</p><div class="wr-vs"><span><b>${R.pecheras}</b>Pecheras</span><i>vs</i><span><b>${R.sinPechera}</b>Sin pechera</span></div>
       <p class="wr-s">${R.empates ? `Y ${R.empates} ${R.empates === 1 ? 'empate' : 'empates'}. ` : ''}<b>${gan}</b></p>`);
   }
-  if (R.asados || R.mes) S2.push(`<p class="wr-k">Y después del partido…</p>${R.asados ? `<p class="wr-ico">🍖</p><p class="wr-mega">${R.asados}</p><p class="wr-t">${R.asados === 1 ? 'tercer tiempo' : 'tercer tiempos'}</p><p class="wr-s">Con <b>${R.comensales}</b> por mesa, en promedio.</p>` : ''}
-    ${R.mes ? `<p class="wr-s">📅 El mes más futbolero fue <b>${MESES_RES[R.mes - 1]}</b>, con ${R.mesPartidos} ${R.mesPartidos === 1 ? 'partido' : 'partidos'}.</p>` : ''}`);
+  if (R.asados || R.mes) S2.push(`<p class="wr-k">Y después del partido…</p>${R.asados ? `<div class="wr-i3">${I3D.asado}</div><p class="wr-mega">${R.asados}</p><p class="wr-t">${R.asados === 1 ? 'tercer tiempo' : 'tercer tiempos'}</p><p class="wr-s">Con <b>${R.comensales}</b> por mesa, en promedio.</p>` : ''}
+    ${R.mes ? `<p class="wr-s">El mes más futbolero fue <b>${MESES_RES[R.mes - 1]}</b>, con ${R.mesPartidos} ${R.mesPartidos === 1 ? 'partido' : 'partidos'}.</p>` : ''}`);
   const Y = R.yo;
-  if (Y && Y.jugados) S2.push(`<p class="wr-k">Tu ${R.anio}, ${esc(String(Y.nombre).split(/\s+/)[0])}</p><div class="wr-grid">
+  if (Y && Y.jugados) S2.push(`<div class="wr-i3">${I3D.estrella}</div><p class="wr-k">Tu ${R.anio}, ${esc(String(Y.nombre).split(/\s+/)[0])}</p><div class="wr-grid">
       <span><b>${Y.jugados}</b>${Y.jugados === 1 ? 'partido' : 'partidos'}</span><span><b>${Y.ganados}</b>${Y.ganados === 1 ? 'ganado' : 'ganados'}</span>
       <span><b>${Y.perdidos}</b>${Y.perdidos === 1 ? 'perdido' : 'perdidos'}</span><span><b>${Y.mvp}</b>${Y.mvp === 1 ? 'vez MVP' : 'veces MVP'}</span></div>
     <p class="wr-s">Fuiste el <b>#${Y.puesto}</b> en asistencia de ${R.jugadores}${Y.companero ? `, y con <b>${esc(Y.companero)}</b> compartiste equipo ${Y.companeroVeces} ${Y.companeroVeces === 1 ? 'vez' : 'veces'}` : ''}.</p>`);
-  S2.push(`<p class="wr-ico">⚽</p><p class="wr-t">¡Gracias por un año<br>de fútbol con amigos!</p><p class="wr-s">Nos vemos en la cancha en ${R.anio + 1}.</p>
-    <div class="wr-acc"><button class="wr-btn" data-wr="compartir">📸 Compartir el resumen</button><button class="wr-btn ghost" data-wr="otra">↺ Ver de nuevo</button></div>`);
+  S2.push(`<div class="wr-i3">${I3D.pelota}</div><p class="wr-t">¡Gracias por un año<br>de fútbol con amigos!</p><p class="wr-s">Nos vemos en la cancha en ${R.anio + 1}.</p>
+    <div class="wr-acc"><button class="wr-btn" data-wr="compartir">Compartir el resumen</button><button class="wr-btn ghost" data-wr="otra">Ver de nuevo</button></div>`);
   return S2;
 }
 async function abrirResumen() {
@@ -1468,46 +1572,79 @@ async function abrirResumen() {
 }
 function mensajeResumen(R) {
   let t = `🎁 *El ${R.anio} de ${D.config.nombre} en números*\n\n⚽ ${R.partidos} partidos · ${R.jugadores} jugadores\n`;
-  if ((R.asistencia || [])[0]) t += `📅 El que nunca faltó: *${R.asistencia[0].nombre}* (${R.asistencia[0].n})\n`;
-  if ((R.mvp || [])[0]) t += `🏅 Crack del año: *${R.mvp[0].nombre}* (${R.mvp[0].n} MVP)\n`;
-  if ((R.ganadores || [])[0]) t += `🏆 El que más ganó: *${R.ganadores[0].nombre}* (${R.ganadores[0].n})\n`;
+  const ns = (L) => { const A = wrLideres(L).map((x) => `*${x.nombre}*`); return A.length > 1 ? A.slice(0, -1).join(', ') + ' y ' + A[A.length - 1] : A[0]; };
+  const v = (L) => wrLideres(L).length > 1;
+  if ((R.asistencia || [])[0]) t += `📅 ${wrTitAsis(R)}: ${ns(R.asistencia)} (${R.asistencia[0].n} de ${R.partidos})\n`;
+  if ((R.mvp || [])[0]) t += `🏅 ${v(R.mvp) ? 'Cracks' : 'Crack'} del año: ${ns(R.mvp)} (${R.mvp[0].n} MVP${v(R.mvp) ? ' cada uno' : ''})\n`;
+  if ((R.ganadores || [])[0]) t += `🏆 ${v(R.ganadores) ? 'Los que más ganaron' : 'El que más ganó'}: ${ns(R.ganadores)} (${R.ganadores[0].n}${v(R.ganadores) ? ' cada uno' : ''})\n`;
   if (R.pecheras + R.sinPechera) t += `🦺 Pecheras ${R.pecheras} - ${R.sinPechera} Sin pechera\n`;
   if (R.asados) t += `🍖 ${R.asados} tercer tiempos\n`;
   return t + '\n' + urlPublica();
 }
 async function imagenResumen(R) {
   try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const IC = {}; await Promise.all(['pelota', 'jugadores', 'calendario', 'medalla', 'copa', 'pecheras', 'estrella', 'asado'].map(async (k) => { IC[k] = await i3dImg(k); }));
   const F = '-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif', W = 1080, H = 1920, X = 80;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  // El fondo va en la imagen final; el contenido se dibuja aparte y, si con empates no entra, se achica un poco para que entre entero
+  const fin = document.createElement('canvas'); fin.width = W; fin.height = H; const g0f = fin.getContext('2d');
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = 3200; let g = g0f;
   const gr = g.createLinearGradient(0, 0, W * 0.4, H); ['#ff3cac', '#784ba0', '#2b86c5'].forEach((c, i, a) => gr.addColorStop(i / (a.length - 1), c));
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
   // Manchas de luz
   [[880, 260, 420, 'rgba(255,214,10,0.35)'], [160, 1500, 520, 'rgba(56,239,125,0.28)'], [980, 1250, 360, 'rgba(255,106,0,0.30)']].forEach(([x, y, r0, c]) => {
     const rg = g.createRadialGradient(x, y, 0, x, y, r0); rg.addColorStop(0, c); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
+  g = cv.getContext('2d');
   g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
   g.font = '800 34px ' + F; g.globalAlpha = 0.85; g.fillText(cortar(g, D.config.nombre.toUpperCase(), W - 2 * X), X, 150); g.globalAlpha = 1;
   g.font = '900 240px ' + F; g.fillText(String(R.anio), X - 8, 380);
-  g.font = '800 54px ' + F; g.fillText('en números ⚽', X, 460);
-  const tile = (x, y, w, h, big, lab, sub) => {
+  g.font = '800 54px ' + F; g.fillText('en números', X, 460);
+  if (IC.pelota) g.drawImage(IC.pelota, W - X - 250, 150, 250, 250);
+  // Nombres empatados: en renglones, sin cortar un nombre por la mitad; devuelve los renglones y el tamaño
+  const armarNoms = (L, w) => {
+    const N = wrLideres(L).map((x) => x.nombre);
+    for (let fs = 92; ; fs -= 4) {
+      g.font = '900 ' + fs + 'px ' + F; const lin = []; let a = '';
+      N.forEach((n) => { const b = a ? a + ' · ' + n : n; if (!a || g.measureText(b).width <= w) a = b; else { lin.push(a); a = n; } }); lin.push(a);
+      if ((lin.length <= 1 || fs <= 64) && lin.every((l) => g.measureText(l).width <= w) && lin.length <= 3) return { lin, fs };
+      if (fs <= 40) return { lin: lin.slice(0, 4).map((l) => cortar(g, l, w)), fs };
+    }
+  };
+  const tileNoms = (x, y, w, L, lab, sub, ico) => {
+    const t = 150, { lin, fs } = armarNoms(L, w - 72 - t - 10), alto = Math.max(CH, 58 + lin.length * Math.round(fs * 1.06) + 84);
+    rrect(g, x, y, w, alto, 40); g.fillStyle = 'rgba(255,255,255,0.16)'; g.fill(); g.fillStyle = '#fff';
+    if (IC[ico]) g.drawImage(IC[ico], x + w - t - 20, y + (alto - t) / 2, t, t);
+    g.font = '800 26px ' + F; g.globalAlpha = 0.85; g.fillText(lab.toUpperCase(), x + 36, y + 58); g.globalAlpha = 1;
+    g.font = '900 ' + fs + 'px ' + F; lin.forEach((l, i) => g.fillText(l, x + 36, y + 58 + fs + 6 + i * Math.round(fs * 1.06)));
+    g.font = '600 30px ' + F; g.globalAlpha = 0.9; g.fillText(cortar(g, sub, w - 72 - t), x + 36, y + alto - 34); g.globalAlpha = 1;
+    return alto;
+  };
+  const tile = (x, y, w, h, big, lab, sub, ico) => {
     rrect(g, x, y, w, h, 40); g.fillStyle = 'rgba(255,255,255,0.16)'; g.fill(); g.fillStyle = '#fff';
+    const ancho = w, im = ico && IC[ico], t = w < 500 ? 118 : Math.min(h - 40, 170);
+    if (im) { g.drawImage(im, x + w - t - (w < 500 ? 14 : 20), w < 500 ? y + 18 : y + (h - t) / 2, t, t); w -= t + 10; }
     g.font = '800 26px ' + F; g.globalAlpha = 0.85; g.fillText(lab.toUpperCase(), x + 36, y + 58); g.globalAlpha = 1;
     let fs = Math.min(92, h - 140); g.font = '900 ' + fs + 'px ' + F; while (fs > 44 && g.measureText(big).width > w - 72) { fs -= 4; g.font = '900 ' + fs + 'px ' + F; }
     g.fillText(big, x + 36, y + 58 + fs + 6);
-    if (sub) { g.font = '600 30px ' + F; g.globalAlpha = 0.9; g.fillText(cortar(g, sub, w - 72), x + 36, y + h - 34); g.globalAlpha = 1; }
+    if (sub) { g.font = '600 30px ' + F; g.globalAlpha = 0.9; g.fillText(cortar(g, sub, ancho - 72), x + 36, y + h - 34); g.globalAlpha = 1; }
   };
   const w2 = (W - 2 * X - 24) / 2, ESP = 20, CH = 220, GR = 232; let y = 500;
-  tile(X, y, w2, GR, String(R.partidos), 'Partidos', `${R.presencias} presencias`); tile(X + w2 + 24, y, w2, GR, String(R.jugadores), 'Jugadores', 'pasaron por la cancha'); y += GR + ESP;
+  tile(X, y, w2, GR, String(R.partidos), 'Partidos', `${wrProm(R)} jugadores por partido`, 'pelota'); tile(X + w2 + 24, y, w2, GR, String(R.jugadores), 'Jugadores', 'pasaron por la cancha', 'jugadores'); y += GR + ESP;
   const a0 = (R.asistencia || [])[0], m0 = (R.mvp || [])[0], g0 = (R.ganadores || [])[0];
-  if (a0) { tile(X, y, W - 2 * X, CH, a0.nombre, '📅 El que nunca faltó', `${a0.n} de ${R.partidos} partidos`); y += CH + ESP; }
-  if (m0) { tile(X, y, W - 2 * X, CH, m0.nombre, '🏅 Crack del año', `${m0.n} ${m0.n === 1 ? 'vez' : 'veces'} MVP`); y += CH + ESP; }
-  if (g0) tile(X, y, w2, GR, g0.nombre, '🏆 Más ganó', `${g0.n} ${g0.n === 1 ? 'victoria' : 'victorias'}`);
-  tile(g0 ? X + w2 + 24 : X, y, g0 ? w2 : W - 2 * X, GR, `${R.pecheras} - ${R.sinPechera}`, '🦺 vs ⚪', R.empates ? `y ${R.empates} ${R.empates === 1 ? 'empate' : 'empates'}` : 'Pecheras vs Sin pechera'); y += GR + ESP;
+  const cu = (L) => (wrLideres(L).length > 1 ? ' cada uno' : ''), CW = W - 2 * X;
+  if (a0) y += tileNoms(X, y, CW, R.asistencia, wrTitAsis(R), `${a0.n} de ${R.partidos} partidos${cu(R.asistencia)}`, 'calendario') + ESP;
+  if (m0) y += tileNoms(X, y, CW, R.mvp, wrLideres(R.mvp).length > 1 ? 'Cracks del año' : 'Crack del año', `${m0.n} ${m0.n === 1 ? 'vez' : 'veces'} MVP${cu(R.mvp)}`, 'medalla') + ESP;
+  const pech = (x, w) => tile(x, y, w, GR, `${R.pecheras} - ${R.sinPechera}`, 'Pecheras vs Sin', R.empates ? `y ${R.empates} ${R.empates === 1 ? 'empate' : 'empates'}` : 'el clásico', 'pecheras');
+  if (g0 && wrLideres(R.ganadores).length > 1) { y += tileNoms(X, y, CW, R.ganadores, 'Los que más ganaron', `${g0.n} ${g0.n === 1 ? 'victoria' : 'victorias'}${cu(R.ganadores)}`, 'copa') + ESP; pech(X, CW); }
+  else { if (g0) tile(X, y, w2, GR, g0.nombre, 'Más ganó', `${g0.n} ${g0.n === 1 ? 'victoria' : 'victorias'}`, 'copa'); pech(g0 ? X + w2 + 24 : X, g0 ? w2 : CW); }
+  y += GR + ESP;
   const lugar = (h) => y + h < H - 170;
-  if (R.yo && R.yo.jugados && lugar(CH)) { tile(X, y, W - 2 * X, CH, `${R.yo.jugados} PJ · ${R.yo.ganados} G · ${R.yo.mvp} MVP`, `⭐ Mi ${R.anio} · ${R.yo.nombre}`, `#${R.yo.puesto} en asistencia`); y += CH + ESP; }
-  if (R.asados && lugar(CH)) { tile(X, y, W - 2 * X, CH, `${R.asados} ${R.asados === 1 ? 'asado' : 'asados'}`, '🍖 Tercer tiempo', `con ${R.comensales} por mesa en promedio`); y += CH + ESP; }
-  g.font = '700 30px ' + F; g.globalAlpha = 0.85; g.fillText('⚽ Fútbol con amigos', X, H - 110);
-  g.font = '600 32px ' + F; g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 2 * X), X, H - 64); g.globalAlpha = 1;
-  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('x'))), 'image/png'));
+  if (R.yo && R.yo.jugados && lugar(CH)) { tile(X, y, W - 2 * X, CH, `${R.yo.jugados} PJ · ${R.yo.ganados} G · ${R.yo.mvp} MVP`, `Mi ${R.anio} · ${R.yo.nombre}`, `#${R.yo.puesto} en asistencia`, 'estrella'); y += CH + ESP; }
+  if (R.asados && lugar(CH)) { tile(X, y, W - 2 * X, CH, `${R.asados} ${R.asados === 1 ? 'asado' : 'asados'}`, 'Tercer tiempo', `con ${R.comensales} por mesa en promedio`, 'asado'); y += CH + ESP; }
+  const alto = Math.max(H, y + 150);
+  g.font = '700 30px ' + F; g.globalAlpha = 0.85; g.fillText('Fútbol con amigos', X, alto - 110);
+  g.font = '600 32px ' + F; g.fillText(cortar(g, urlPublica().replace(/^https?:\/\//, '').replace(/\/$/, ''), W - 2 * X), X, alto - 64); g.globalAlpha = 1;
+  const k = H / alto; g0f.drawImage(cv, 0, 0, W, alto, (W - W * k) / 2, 0, W * k, H);
+  return new Promise((ok, mal) => fin.toBlob((b) => (b ? ok(b) : mal(new Error('x'))), 'image/png'));
 }
 
 /* ---------- Panel del organizador ---------- */

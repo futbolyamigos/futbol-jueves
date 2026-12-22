@@ -133,3 +133,45 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 - Si se anota con un nombre mal escrito, usá **Quitar**: lo saca sin contarlo como baja.
 - En el plan gratis, Supabase puede pausar el proyecto si pasa una semana sin que nadie entre. Se reactiva desde su panel con un botón.
 - Para cambiar cupo, precio u horario de un partido ya abierto: **Editar partido**. Para los próximos: **Ajustes**.
+
+## Actualización 31: cierre de la votación del MVP
+- La votación del MVP se cierra sola 24 horas después de que empieza el partido, o apenas votan todos los que jugaron.
+- El organizador ve quién votó, quién falta y a quién votó cada uno; puede cerrarla antes o reabrirla por 24 horas más.
+- Botones para mandar al grupo la imagen del MVP (o el resultado como texto).
+- Correr `actualizacion-31.sql` en Supabase (SQL Editor). Se puede correr más de una vez.
+
+## Actualización 32: el celular de los que anota el organizador
+- El jugador que anotó el organizador elige su nombre en la tarjeta del MVP y vota; su celular queda a su nombre.
+- El organizador puede mandarle a cada jugador un link personal (desde "Faltan votar" en el MVP o desde Ajustes → Cambio de celular). Al abrirlo, ese celular queda a su nombre.
+- El link del grupo siempre lleva el código (?g=...), aunque el organizador entre por la dirección sola.
+- Correr `actualizacion-32.sql` en Supabase (después de la 31). Se puede correr más de una vez.
+
+## Actualización 33: foto del MVP y MVP del partido anterior
+- El organizador le pone una foto al MVP; sale en la tarjeta y en la imagen para el grupo.
+- Al abrir el partido siguiente, queda la tarjeta "MVP del partido anterior" con los botones para mandarlo.
+- Correr `actualizacion-33.sql` en Supabase (después de la 31). Se puede correr más de una vez.
+
+## Actualización 34: varios amigos y respuestas a sugerencias
+- Desde un celular se pueden sumar hasta 5 amigos por partido.
+- El organizador responde cada sugerencia; el jugador ve la respuesta (y un aviso) cuando vuelve a entrar.
+- El perfil (equipos y fecha de nacimiento) se trae siempre de lo guardado, aunque el jugador entre desde otro navegador.
+- Íconos de notificación: `badge-96.png` (silueta blanca para la barra de Android) e íconos `monochrome` en el manifest.
+- Correr `actualizacion-34.sql` en Supabase (después de la 33). Se puede correr más de una vez.
+
+## Actualización 35: jugadores borrados y votos del MVP privados
+- En el historial, los jugadores borrados aparecen como "Jugador borrado". El organizador los toca y elige quién era: se le suman esos partidos, victorias y derrotas.
+- Los votos del MVP: a quién votó cada uno lo ve solo el organizador (y cada uno su propio voto). La tabla mvp_votos ya no se puede leer desde el link.
+- Correr `actualizacion-35.sql` en Supabase (después de la 34). Se puede correr más de una vez.
+
+## Actualización 36: privacidad, archivados, tercer tiempo y resumen del año
+- Desde el link se ve la edad y el día del cumpleaños; la fecha completa solo la ven el organizador y el propio jugador. La tabla perfiles ya no se lee directo.
+- "Borrar" un jugador ahora lo archiva (columna jugadores.archivado): sale de las listas, pero no se pierde nada. Se restaura desde Ajustes.
+- Tercer tiempo: desde el link solo nombres del grupo (exigir_del_grupo).
+- resumen_anio(anio, dispositivo): los números del año para el resumen tipo Wrapped.
+- Pestaña Partido más corta: encuestas y sugerencias plegadas, MVP cerrado compacto, clima de una hora, cumpleaños de la semana y calendario en Perfil.
+- Función avisar: las notificaciones de sugerencias llevan al buzón (?ir=buzon). Hay que volver a publicar supabase-funciones/avisar/index.ts.
+- Correr `actualizacion-36.sql` en Supabase (después de la 35). Se puede correr más de una vez.
+
+## Actualización 37: resumen del año con empates
+- Si varios empatan en el primer puesto (asistencia, MVP o victorias), el resumen los muestra a todos en grande, aunque sean más de 5.
+- Correr `actualizacion-37.sql` en Supabase (después de la 36). Se puede correr más de una vez.

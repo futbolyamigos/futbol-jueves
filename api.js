@@ -539,6 +539,7 @@
           if (p.resultado === k) gan[id] = (gan[id] || 0) + 1; else if (p.resultado === 'a' || p.resultado === 'b') per[id] = (per[id] || 0) + 1; else if (p.resultado === 'empate') emp[id] = (emp[id] || 0) + 1; })); });
         P.forEach((p) => { if (window.ahoraAR() < window.finMvp(p)) return; const c = cuenta((DB.mvp || []).filter((v) => v.partido_id === p.id).map((v) => v.elegido)), m = Math.max(0, ...Object.values(c));
           Object.entries(c).forEach(([k, n]) => { if (m && n === m) mvp[k] = (mvp[k] || 0) + 1; }); });
+        const top5 = (L) => L.filter((x, i) => i < 5 || x.n === L[0].n); // los empatados en el 1° vienen todos
         const meses = cuenta(P.map((p) => +p.fecha.slice(5, 7))), mesTop = Object.entries(meses).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
         const com = P.map((p) => DB.comida.filter((c) => c.partido_id === p.id).length).filter((n) => n > 0);
         const yoId = (DB.celulares[disp] || {}).jugador_id || (() => { try { const n = JSON.parse(localStorage.getItem('futbol-yo-v2') || '{}').nombre; const j = n && DB.jugadores.find((x) => x.nombre.toLowerCase() === n.toLowerCase()); return j ? j.id : null; } catch (e) { return null; } })();
@@ -550,7 +551,7 @@
             puesto: Object.values(asis).filter((n) => n > mio).length + 1, companero: c0 ? c0.nombre : null, companeroVeces: c0 ? c0.n : null };
         }
         return { anio, partidos: P.length, jugadores: Object.keys(asis).length, presencias: J.length,
-          asistencia: top(asis).slice(0, 5), mvp: top(mvp).slice(0, 5), ganadores: top(gan).slice(0, 5),
+          asistencia: top5(top(asis)), mvp: top5(top(mvp)), ganadores: top5(top(gan)),
           pecheras: P.filter((p) => p.resultado === 'a').length, sinPechera: P.filter((p) => p.resultado === 'b').length, empates: P.filter((p) => p.resultado === 'empate').length,
           mes: mesTop ? +mesTop[0] : null, mesPartidos: mesTop ? mesTop[1] : null, asados: com.length, comensales: com.length ? Math.round(com.reduce((a, b) => a + b, 0) / com.length) : 0, yo };
       }),
