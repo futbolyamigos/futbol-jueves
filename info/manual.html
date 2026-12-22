@@ -2,6 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>
+// Mudanza: si la página se abre desde la dirección vieja de GitHub, salta a futbolconamigos.com.ar con el mismo grupo
+if (location.hostname === 'futbolyamigos.github.io') location.replace('https://futbolconamigos.com.ar' + location.pathname.replace(/^\/futbol-jueves/, '') + location.search + location.hash);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Manual del organizador · Fútbol con amigos</title>
 <meta name="description" content="Paso a paso para organizar el partido de tu grupo con Fútbol con amigos.">
@@ -77,14 +81,14 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
   <h1>Cómo organizar el partido de tu grupo, paso a paso</h1>
   <p>Todo lo que podés hacer con la app, desde que creás tu grupo hasta que se juega el partido y se pasan las cuentas del tercer tiempo.</p>
   <div class="indice"><b>Contenido</b><ol>
-    <li><a href="#p1">Creá tu cuenta</a></li><li><a href="#p2">Armá tu grupo</a></li><li><a href="#p3">Probá gratis y activá tu grupo</a></li><li><a href="#p4">Configurá tu grupo</a></li><li><a href="#p5">Abrí el partido de la semana</a></li><li><a href="#p6">Avisos de feriados</a></li><li><a href="#p7">Pasá el link a tus jugadores</a></li><li><a href="#p8">Cómo se anotan los jugadores</a></li><li><a href="#p9">Perfil, escudos y cumpleaños</a></li><li><a href="#p10">Cupo y suplentes</a></li><li><a href="#p11">Posiciones de juego</a></li><li><a href="#p12">Los equipos</a></li><li><a href="#p13">¿Se juega? y el clima</a></li><li><a href="#p14">El cobro de la cancha</a></li><li><a href="#p15">Tercer tiempo y cuentas</a></li><li><a href="#p16">Encuestas</a></li><li><a href="#p17">Después del partido y estadísticas</a></li><li><a href="#p18">Nombres, celulares y sugerencias</a></li><li><a href="#p19">Modo Convocatoria de equipo</a></li><li><a href="#p20">MVP del partido</a></li><li><a href="#p21">Preguntas frecuentes</a></li>
+    <li><a href="#p1">Creá tu cuenta</a></li><li><a href="#p2">Armá tu grupo</a></li><li><a href="#p3">Probá gratis y activá tu grupo</a></li><li><a href="#p4">Configurá tu grupo</a></li><li><a href="#p5">Abrí el partido de la semana</a></li><li><a href="#p6">Avisos de feriados</a></li><li><a href="#p7">Pasá el link a tus jugadores</a></li><li><a href="#p8">Cómo se anotan los jugadores</a></li><li><a href="#p9">Perfil, escudos y cumpleaños</a></li><li><a href="#p10">Cupo y suplentes</a></li><li><a href="#p11">Posiciones de juego</a></li><li><a href="#p12">Los equipos</a></li><li><a href="#p13">¿Se juega? y el clima</a></li><li><a href="#p14">El cobro de la cancha</a></li><li><a href="#p15">Tercer tiempo y cuentas</a></li><li><a href="#p16">Encuestas</a></li><li><a href="#p17">Después del partido y estadísticas</a></li><li><a href="#p18">Nombres, celulares y sugerencias</a></li><li><a href="#p19">Modo Convocatoria de equipo</a></li><li><a href="#p20">MVP del partido</a></li><li><a href="#p21">Avisos en tu celular</a></li><li><a href="#p22">Preguntas frecuentes</a></li>
   </ol></div>
 </header>
 
 <section class="paso con-img" id="p1"><div>
   <h2><span class="n">1</span>Creá tu cuenta</h2>
   <ol>
-    <li>Entrá a <code>futbolyamigos.github.io/futbol-jueves/info</code> y tocá <span class="b">Crear mi grupo</span>.</li>
+    <li>Entrá a <code>futbolconamigos.com.ar/info</code> y tocá <span class="b">Crear mi grupo</span>.</li>
     <li>Poné tu mail y una contraseña (de 6 letras o números como mínimo) y tocá <span class="b">Crear cuenta</span>.</li>
     <li>Listo: entrás directo, sin tener que confirmar nada por mail.</li>
   </ol>
@@ -98,7 +102,7 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
     <li>Elegí el <b>link del grupo</b>: solo letras, números y guiones. Si lo dejás vacío, se arma solo con el nombre.</li>
     <li>Tocá <span class="b">Crear grupo</span>.</li>
   </ol>
-  <p>El link de tu grupo queda así: <code>futbolyamigos.github.io/futbol-jueves/?g=los-del-martes</code>. Es el que les vas a pasar a tus jugadores.</p>
+  <p>El link de tu grupo queda así: <code>futbolconamigos.com.ar/?g=los-del-martes</code>. Es el que les vas a pasar a tus jugadores.</p>
   <p class="ojo">⚠️ <b>Un mail = un grupo.</b> Con cada mail se puede tener un solo grupo. Para armar otro grupo hace falta otro mail.</p>
 </div><figure class="cap"><img src="manual/02-grupo.jpg" alt="Pantalla para armar el grupo"><figcaption>Nombre y link del grupo</figcaption></figure></section>
 
@@ -304,10 +308,13 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
   <ul>
     <li>En la lista ves <b>desde qué celular</b> se anotó cada uno, y si un mismo celular anotó a varios.</li>
     <li><b>Corregir nombres</b>: con el botón <span class="b">✏️ Nombre</span> debajo de cada jugador, si alguien se anotó con cualquier nombre, lo corregís. Si ponés un nombre que ya existe, se unen los dos y se suman sus partidos.</li>
-    <li><b>Borrar nombres</b>: para nombres inventados o repetidos.</li>
+    <li><b>🗄️ Archivar nombres</b>: para los que ya no vienen o los nombres inventados. Dejan de aparecer en las listas, pero sus partidos, estadísticas e historial quedan guardados. En <b>Archivados</b> los podés restaurar.</li>
+    <li>En el <b>tercer tiempo</b>, desde el link solo se pueden poner nombres del grupo. Si viene alguien nuevo, lo agregás vos o lo suma un jugador como amigo.</li>
+    <li>Las <b>sugerencias</b> se responden con <b>💬 Responder</b>. El jugador ve la respuesta cuando vuelve a entrar. El aviso de sugerencias nuevas te lleva directo al buzón.</li>
     <li><b>Cambio de celular</b>: si alguien cambió de celular o borró el navegador y no se puede bajar, lo liberás acá.</li>
     <li><b>Sugerencias</b>: al final de la página, los jugadores te pueden escribir ideas. Las ves solo vos, en Estadísticas, con el celular desde el que llegaron.</li>
-  </ul>
+      <li>En <span class="b">Ajustes → Cambio de celular</span>, el botón <b>📲 Link para su celular</b> arma un link personal para ese jugador. Cuando lo abre, su celular queda a su nombre. Sirve para los que anotaste vos y para los que cambiaron de celular. Mandáselo solo a esa persona.</li>
+</ul>
 </div></section>
 
 <section class="paso" id="p19"><div>
@@ -326,9 +333,16 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
 <section class="paso" id="p20"><div>
   <h2><span class="n">20</span>🏅 MVP del partido</h2>
   <ul>
-    <li>Apenas empieza el partido se abre la votación del <b>MVP</b>, el mejor del partido. Dura <b>48 horas</b>.</li>
+    <li>Apenas empieza el partido se abre la votación del <b>MVP</b>, el mejor del partido. Se cierra sola <b>24 horas después</b> de que empieza el partido, o antes si <b>ya votaron todos</b>.</li>
     <li>A los que jugaron les aparece un <b>aviso dorado</b> arriba de todo: <b>¡Votá al MVP del partido!</b> Al tocarlo los lleva a la votación. Se cierra con la ✕.</li>
     <li>Votan <b>solo los que jugaron</b>, desde el celular con el que se anotaron. Nadie se puede votar a sí mismo y cada uno puede cambiar su voto mientras esté abierta.</li>
+    <li>Vos, como organizador, ves <b>quién ya votó y quién falta</b>, y a quién votó cada uno (eso lo ves solo vos).</li>
+    <li>Podés <b>🔒 Cerrar votación ya</b> cuando quieras, o <b>🔓 Reabrirla</b> por 24 horas más si alguien se quedó sin votar.</li>
+    <li>Si a alguien lo anotaste vos y nunca entró desde su celular, al abrir el link toca <b>su nombre</b> y vota; su celular queda a su nombre.</li>
+    <li>Si no puede votar porque su nombre está en otro celular, tocá su nombre en <b>Faltan votar</b> y mandale su <b>📲 link personal</b>.</li>
+    <li>Con <b>📷 Poner foto del MVP</b> le ponés una foto al ganador: sale en la tarjeta y en la imagen para el grupo.</li>
+    <li>Cuando abrís el partido siguiente, el resultado queda en la tarjeta <b>MVP del partido anterior</b>, a la vista de todos y con los botones para mandarlo, hasta que empieza el próximo partido.</li>
+    <li>Con <b>📸 Imagen</b> mandás al grupo la imagen del MVP, y con <b>💬 Texto</b> el resultado escrito.</li>
     <li>Todos ven cómo va la votación. Al cerrar queda el <b>MVP</b> (si empatan, salen los dos), y se guarda en el <b>Historial</b>.</li>
     <li>En <span class="b">Estadísticas</span> la columna <b>🏅</b> muestra cuántas veces fue MVP cada uno.</li>
     <li>En modo <b>Convocatoria</b> votan los titulares y los suplentes.</li>
@@ -336,7 +350,27 @@ footer{text-align:center;padding:26px 20px 40px;color:var(--mut);font-size:14px}
 </div></section>
 
 <section class="paso" id="p21"><div>
-  <h2><span class="n">21</span>Preguntas frecuentes</h2>
+  <h2><span class="n">21</span>🔔 Avisos en tu celular</h2>
+  <ul>
+    <li>En <span class="b">Ajustes</span> → <b>🔔 Avisos al celular</b> tocá <span class="b">Activar avisos</span> y después <b>Permitir</b>.</li>
+    <li>Te llega una notificación cuando un jugador <b>avisa que te transfirió</b> o te <b>manda una sugerencia</b>. Al tocarla se abre tu panel.</li>
+    <li>Con <span class="b">🔔 Probar</span> ves si te llegan. Con <span class="b">Desactivar</span> dejan de llegar a ese celular.</li>
+    <li>Se activan en cada celular por separado.</li>
+    <li>En <b>iPhone</b> primero agregá la app a la pantalla de inicio (Compartir → Agregar a inicio), abrila desde ese ícono y activalos ahí.</li>
+  </ul>
+</div></section>
+
+<section class="paso" id="p22"><div>
+  <h2><span class="n">22</span>🎁 El año en números</h2>
+  <ul>
+    <li>En <b>Estadísticas</b> está el botón <b>El año del grupo en números</b>: un resumen en historias, con colores, como los de Spotify.</li>
+    <li>Muestra cuántos partidos se jugaron, el que nunca faltó, el crack del año (más veces MVP), el que más ganó, Pecheras vs Sin pechera, los tercer tiempos y, a cada jugador, sus propios números.</li>
+    <li>Al final, <b>📸 Compartir el resumen</b> arma una imagen para mandar al grupo o subir a historias.</li>
+    <li>En diciembre y enero también aparece un acceso en la pestaña Partido.</li>
+  </ul>
+</div></section>
+<section class="paso" id="p23"><div>
+  <h2><span class="n">23</span>Preguntas frecuentes</h2>
   <dl class="faq">
     <dt>¿Cuántos días dura la prueba gratis?</dt><dd>Los ves arriba de tu panel apenas creás el grupo, junto con la fecha en que termina.</dd>
     <dt>¿Mis jugadores tienen que pagar o instalar algo?</dt><dd>No. Entran con el link desde cualquier celular. Pagás solo vos, una vez.</dd>
