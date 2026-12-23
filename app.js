@@ -444,6 +444,7 @@ function verTarjeta(jid, tipoK) {
     <div class="tjx-info">${d || mia ? `<b style="color:${t.c}">${esc(t.n)}</b><span>${esc(t.r)}${d && d.cantidad > 1 && mia ? ` · tenés ${d.cantidad} tarjetas` : ''}</span>` : `<b>${esc(nombre(jid))}</b><span>Todavía no abrió su sobre</span>`}</div>
     <div class="tjx-bot">${mia ? `<label class="btn full">📸 ${fotoJug(jid) ? 'Cambiar mi foto' : 'Poner mi foto'}<input type="file" accept="image/*" data-tfoto="yo" hidden></label><button class="btn ghost full" data-tj="coleccion">🃏 Ver mi colección</button>` : ''}
       ${admin && !mia ? `<label class="btn full">📸 ${fotoJug(jid) ? 'Cambiarle la foto' : 'Ponerle foto'}<input type="file" accept="image/*" data-tfoto="${jid}" hidden></label>` : ''}
+      ${d || mia ? `<button class="btn ghost full" data-tj="compartir" data-j="${jid}" data-t="${t.k}">📤 Compartir la tarjeta</button>` : ''}
       <p class="tjx-tip">Mové la tarjeta con el dedo para ver el holograma</p></div>`);
   holoVivo(f.querySelector('#tjEsc'), f.querySelector('#tjCarta'), () => true);
 }
@@ -502,12 +503,122 @@ function abrirSobreUI() {
       $f('tjInfo').innerHTML = `<b style="color:${t.c}">¡Te tocó ${esc(t.n)}!</b><span>${esc(t.r)}</span>`; $f('tjInfo').hidden = false;
       $f('tjBot').innerHTML = (sinFoto ? `<p class="tjx-preg">📸 ¿Le ponés tu foto?</p><div class="dos"><label class="btn">Subir foto<input type="file" accept="image/*" data-tfoto="yo" hidden></label><button class="btn ghost" data-tj="listo">Más tarde</button></div>` : '')
         + (pend ? `<button class="btn${sinFoto ? ' ghost' : ''} full" data-tj="sobre">🎁 Abrir el siguiente (${pend})</button>` : '')
+        + `<button class="btn ghost full" data-tj="compartir" data-j="${miJid() || mt.jugador_id}" data-t="${t.k}">📤 Compartir mi tarjeta</button>`
         + (sinFoto ? '' : `<button class="btn${pend ? ' ghost' : ''} full" data-tj="listo">Listo</button>`);
       $f('tjBot').hidden = false;
     }, espera + 2100);
   };
   sobre.addEventListener('click', abrir);
   sobre.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+}
+// ---- Compartir la tarjeta: la misma tarjeta dibujada en una imagen de 1080×1350 ----
+const PAL_T = {
+  bronce: { m: ['#f6d2b0', '#c0814d', '#7c4421', '#e0a676', '#8a4c25'], f: ['#4a2a18', '#24140b'], t0: '#fff', t1: '#f3cfb1', acc: '#d9955f', tg: ['#fff3e6', '#e2a673'], tag: ['#e0a676', '#e0a676'], tt: '#3a1e0e', glow: '#e0a676' },
+  plata: { m: ['#ffffff', '#c8d0da', '#7f8b9c', '#eef2f7', '#8d99aa'], f: ['#3a414d', '#191c22'], t0: '#fff', t1: '#dfe6ef', acc: '#c8d0da', tg: ['#ffffff', '#b9c4d2'], tag: ['#dfe6ef', '#dfe6ef'], tt: '#20252d', glow: '#c8d0da' },
+  oro: { m: ['#fff1b8', '#f5c542', '#d99a1a', '#f7d778', '#b8860b'], f: ['#2b1c04', '#130c02'], t0: '#fff', t1: '#f5d27a', acc: '#f5c542', tg: ['#fffbe8', '#f5c542', '#c8930f'], tag: ['#fff1b8', '#f5c542'], tt: '#3b2600', glow: '#ffd54a' },
+  fuego: { m: ['#ffe9a0', '#ff9a2a', '#d6281f', '#ffb347', '#8f1410'], f: ['#3a0703', '#1c0302'], t0: '#fff', t1: '#ffe2b0', acc: '#ffb347', tg: ['#fff6d6', '#ffb347', '#ff7a1a'], tag: ['#ffe08a', '#ff7a1a'], tt: '#3a0703', glow: '#ff7a1a' },
+  noche: { m: ['#e6f0ff', '#8fb0f0', '#2c3f8f', '#b9cdf7', '#1b2a66'], f: ['#0c1638', '#070c22'], t0: '#fff', t1: '#cfe0ff', acc: '#8fb0f0', tg: ['#ffffff', '#a9c3ff'], tag: ['#cfe3ff', '#7d9cf0'], tt: '#0c1638', glow: '#7d9cf0' },
+  leyenda: { m: ['#ffd6f2', '#c8f7ff', '#fff4c2', '#d9ccff', '#c9ffe6'], f: ['#ffffff', '#f1ecff', '#e2f4ff'], t0: '#25124f', t1: '#4a3480', acc: '#a98cff', tg: ['#5b2bd1', '#25124f'], tag: ['#ff6ad5', '#6ad6ff'], tt: '#ffffff', glow: '#c774e8', claro: true }
+};
+const FORMA_T = [[50, 0], [62, 2.6], [78, 1.6], [92, 4.2], [100, 9], [100, 83], [94, 89], [50, 100], [6, 89], [0, 83], [0, 9], [8, 4.2], [22, 1.6], [38, 2.6]];
+const cargarImg = (src) => new Promise((ok) => { if (!src) return ok(null); const im = new Image();
+  try { if (/^https?:/i.test(src) && new URL(src, location.href).origin !== location.origin) im.crossOrigin = 'anonymous'; } catch (e) {} im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+// ¿Se puede dibujar sin "ensuciar" la imagen? (si no, no se podría compartir)
+const limpiaImg = (im) => { if (!im) return null; try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 1, 1); x.getImageData(0, 0, 1, 1); return im; } catch (e) { return null; } };
+const svgImg = (svg) => { let x = String(svg || '').trim(); if (!x.startsWith('<svg')) return Promise.resolve(null);
+  if (!/xmlns=/.test(x)) x = x.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  if (!/<svg[^>]*\swidth=/.test(x)) x = x.replace('<svg', '<svg width="400" height="400"');
+  return cargarImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x)); };
+async function imagenTarjeta(jid, tipoK) {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const t = TIPO_T[tipoK] || TIPO_T.bronce, P = PAL_T[t.k], d = datosCarta(jid), POS = POS_T[d.pos] || ['JUG', 'Jugador'];
+  const F = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif', W = 1080, H = 1350;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  // Fondo oscuro con el brillo del color de la tarjeta
+  let gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1d1640'); gr.addColorStop(0.6, '#0a0b17'); gr.addColorStop(1, '#05060c'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  gr = g.createRadialGradient(W / 2, 600, 40, W / 2, 600, 620); gr.addColorStop(0, P.glow + '88'); gr.addColorStop(1, P.glow + '00'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(W / 2, 600); g.globalAlpha = 0.16; g.fillStyle = P.glow;
+  for (let i = 0; i < 18; i++) { g.rotate(Math.PI / 9); g.beginPath(); g.moveTo(0, 0); g.lineTo(-26, -900); g.lineTo(26, -900); g.closePath(); g.fill(); }
+  g.restore();
+  // La tarjeta
+  const cw = 620, ch = Math.round(cw * 1.475), cx = (W - cw) / 2, cy = 150;
+  const camino = (ins) => { g.beginPath(); FORMA_T.forEach(([px, py], i) => { const x = cx + cw * (ins + (px / 100) * (1 - 2 * ins)), y = cy + ch * (ins + (py / 100) * (1 - 2 * ins)); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
+  const lin = (x0, y0, x1, y1, L) => { const q = g.createLinearGradient(x0, y0, x1, y1); L.forEach((c, i) => q.addColorStop(i / Math.max(1, L.length - 1), c)); return q; };
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 60; g.shadowOffsetY = 26;
+  camino(0); g.fillStyle = lin(cx, cy, cx + cw, cy + ch, P.m); g.fill(); g.restore();
+  const IN = 0.028, ix = cx + cw * IN, iy = cy + ch * IN, iw = cw * (1 - 2 * IN), ih = ch * (1 - 2 * IN);
+  g.save(); camino(IN); g.clip();
+  g.fillStyle = lin(ix, iy, ix + iw * 0.4, iy + ih, P.f); g.fillRect(ix, iy, iw, ih);
+  // Dibujo de fondo de cada tarjeta
+  if (t.k === 'bronce') { g.strokeStyle = 'rgba(224,166,118,0.09)'; g.lineWidth = 3; for (let x = -ih; x < iw; x += 16) { g.beginPath(); g.moveTo(ix + x, iy + ih); g.lineTo(ix + x + ih, iy); g.stroke(); } }
+  if (t.k === 'plata') { g.fillStyle = 'rgba(255,255,255,0.05)'; for (let x = 0; x < iw; x += 11) g.fillRect(ix + x, iy, 1.5, ih); }
+  if (t.k === 'oro') { g.fillStyle = 'rgba(245,197,66,0.2)'; for (let y = 8; y < ih; y += 22) for (let x = 8; x < iw; x += 22) { g.beginPath(); g.arc(ix + x, iy + y, 2, 0, 7); g.fill(); } }
+  if (t.k === 'fuego') { [[0.22, 0.9, 0.3], [0.52, 0.95, 0.36], [0.8, 0.88, 0.3], [0.5, 1.05, 0.7]].forEach(([fx, fy, r]) => { const q = g.createRadialGradient(ix + iw * fx, iy + ih * fy, 0, ix + iw * fx, iy + ih * fy, iw * r); q.addColorStop(0, 'rgba(255,160,40,0.75)'); q.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = q; g.fillRect(ix, iy, iw, ih); }); }
+  if (t.k === 'noche') {
+    [[0.08, 1], [0.92, -1]].forEach(([fx, s]) => { g.save(); g.globalAlpha = 0.22; g.fillStyle = '#cfe3ff'; g.beginPath(); g.moveTo(ix + iw * fx, iy); g.lineTo(ix + iw * (fx + s * 0.55), iy + ih * 0.75); g.lineTo(ix + iw * (fx + s * 0.75), iy + ih * 0.7); g.closePath(); g.fill(); g.restore(); });
+    g.fillStyle = '#fff'; [[0.3, 0.18], [0.62, 0.12], [0.82, 0.36], [0.16, 0.46], [0.45, 0.08], [0.72, 0.5]].forEach(([fx, fy]) => { g.beginPath(); g.arc(ix + iw * fx, iy + ih * fy, 2.2, 0, 7); g.fill(); });
+  }
+  if (t.k === 'leyenda') { const q = g.createLinearGradient(ix, iy, ix + iw, iy + ih); ['rgba(255,154,213,0.25)', 'rgba(154,232,255,0.25)', 'rgba(255,240,154,0.25)', 'rgba(196,154,255,0.25)'].forEach((c, i) => q.addColorStop(i / 3, c)); g.fillStyle = q; g.fillRect(ix, iy, iw, ih); }
+  // La foto (o la silueta), desvanecida hacia los bordes como en la app
+  const fw = iw * 0.699, fh = ih * 0.551, fx = ix + iw * (1 - 0.013) - fw, fy = iy + ih * 0.066;
+  const foto = limpiaImg(await cargarImg(imgSegura(d.j.foto || ''))) || await svgImg(SILUETA_T);
+  if (foto) {
+    const o = document.createElement('canvas'); o.width = Math.round(fw); o.height = Math.round(fh); const og = o.getContext('2d');
+    const nw = foto.naturalWidth || foto.width || 200, nh = foto.naturalHeight || foto.height || 200, k = Math.max(o.width / nw, o.height / nh), sw = o.width / k, sh = o.height / k;
+    og.drawImage(foto, (nw - sw) / 2, (nh - sh) * 0.22, sw, sh, 0, 0, o.width, o.height);
+    og.globalCompositeOperation = 'destination-in';
+    if (d.j.foto) {
+      og.save(); og.translate(o.width * 0.52, o.height * 0.44); og.scale(o.width * 0.52, o.height * 0.54);
+      const r = og.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, '#000'); r.addColorStop(0.58, '#000'); r.addColorStop(0.78, 'rgba(0,0,0,0.55)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+      og.fillStyle = r; og.fillRect(-2, -2, 4, 4); og.restore();
+    }
+    const b = og.createLinearGradient(0, 0, 0, o.height); b.addColorStop(0, '#000'); b.addColorStop(d.j.foto ? 0.62 : 0.7, '#000'); b.addColorStop(0.98, 'rgba(0,0,0,0)');
+    og.fillStyle = b; og.fillRect(0, 0, o.width, o.height);
+    g.drawImage(o, fx, fy);
+  }
+  g.restore();
+  // Textos
+  const u = cw / 100, sombra = (on) => { g.shadowColor = on && !P.claro ? 'rgba(0,0,0,0.6)' : 'transparent'; g.shadowBlur = on ? 8 : 0; g.shadowOffsetY = on ? 3 : 0; };
+  const colX = cx + cw * 0.205; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  sombra(true); g.font = `900 ${17 * u}px ${F}`; g.fillStyle = lin(0, cy + ch * 0.11, 0, cy + ch * 0.11 + 15 * u, P.tg); g.fillText(String(d.media), colX, cy + ch * 0.11 + 14.5 * u);
+  g.font = `900 ${6 * u}px ${F}`; g.fillStyle = P.t1; g.fillText(POS[0], colX, cy + ch * 0.11 + 21.5 * u);
+  sombra(false); g.fillStyle = lin(colX - 9 * u, 0, colX + 9 * u, 0, [P.acc + '00', P.acc, P.acc + '00']); g.fillRect(colX - 9 * u, cy + ch * 0.11 + 23.5 * u, 18 * u, 0.5 * u);
+  let yEsc = cy + ch * 0.11 + 25.5 * u;
+  if (d.club && d.club.c) {
+    const esc0 = ESCUDOS.has(d.club.c) ? await cargarImg('escudos/' + d.club.c + '.webp') : await svgImg(insignia(d.club.c, 64, d.club.o).replace(/^<span[^>]*>|<\/span>$/g, ''));
+    if (limpiaImg(esc0)) { const s = 18 * u; sombra(true); g.drawImage(esc0, colX - s / 2, yEsc, s, s); sombra(false); yEsc += s + 1.5 * u; }
+  }
+  const tag = (t.tag || t.n).toUpperCase(); g.font = `900 ${2.7 * u}px ${F}`;
+  const tw = g.measureText(tag).width + 4.4 * u, th = 4.6 * u; rrect(g, colX - tw / 2, yEsc, tw, th, th / 2); g.fillStyle = lin(colX - tw / 2, 0, colX + tw / 2, 0, P.tag); g.fill();
+  g.fillStyle = P.tt; g.fillText(tag, colX, yEsc + th * 0.7);
+  const nom = (d.j.nombre || '').toUpperCase(), fsN = Math.min(10, 135 / Math.max(1, nom.length)) * u, yN = cy + ch * 0.605 + fsN;
+  sombra(true); g.font = `900 ${fsN}px ${F}`; g.fillStyle = lin(0, yN - fsN, 0, yN, P.tg); g.fillText(nom, cx + cw / 2, yN); sombra(false);
+  g.fillStyle = lin(cx + cw * 0.12, 0, cx + cw * 0.88, 0, [P.acc + '00', P.acc, P.acc + '00']); g.fillRect(cx + cw * 0.12, yN + 1.6 * u, cw * 0.76, 0.5 * u);
+  const filas = [[d.pj, 'PJ', d.asi, 'ASI'], [d.pg, 'PG', d.edad ?? '–', 'EDAD'], [d.mvp, 'MVP', d.racha, 'RACHA']], fs = 4.7 * u, yS = cy + ch * 0.71;
+  filas.forEach(([a, la, b, lb], i) => {
+    const y = yS + fs * (1 + i * 1.26);
+    [[cx + cw * 0.11, a, la], [cx + cw * 0.545, b, lb]].forEach(([x0, v, l]) => {
+      g.textAlign = 'right'; g.font = `900 ${fs}px ${F}`; g.fillStyle = P.t0; g.fillText(String(v), x0 + 2.4 * fs * 0.62, y);
+      g.textAlign = 'left'; g.font = `700 ${fs}px ${F}`; g.fillStyle = P.t1; g.fillText(l, x0 + 2.4 * fs * 0.62 + 2 * u, y);
+    });
+  });
+  g.fillStyle = lin(0, yS, 0, yS + fs * 3.6, [P.acc + '00', P.acc, P.acc + '00']); g.fillRect(cx + cw / 2 - 0.2 * u, yS, 0.4 * u, fs * 3.6);
+  g.textAlign = 'center'; g.font = `800 ${3.6 * u}px ${F}`; g.fillStyle = P.t1;
+  g.fillText(cortar(g, (d.fecha ? '🎂 ' + d.fecha.slice(0, 5) + ' · ' : '') + POS[1].toUpperCase(), cw * 0.8), cx + cw / 2, cy + ch * 0.86 + 3.6 * u);
+  // Brillo holográfico
+  g.save(); camino(0); g.clip(); g.globalCompositeOperation = 'screen'; g.globalAlpha = t.k === 'leyenda' ? 0.22 : 0.1;
+  const h = g.createLinearGradient(cx, cy, cx + cw, cy + ch); [[0.36, 'rgba(0,0,0,0)'], [0.42, '#ff7ad9'], [0.46, '#ffe27a'], [0.5, '#7affd0'], [0.54, '#7ac4ff'], [0.58, '#cf8bff'], [0.64, 'rgba(0,0,0,0)']].forEach(([s, c]) => h.addColorStop(s, c));
+  g.fillStyle = h; g.fillRect(cx, cy, cw, ch); g.restore();
+  // Arriba y abajo
+  g.textAlign = 'center'; g.fillStyle = '#d9d2ff'; g.font = `800 34px ${F}`; g.fillText(cortar(g, D.config.nombre, W - 160), W / 2, 92);
+  g.fillStyle = t.c; g.font = `900 58px ${F}`; g.fillText(t.n, W / 2, cy + ch + 96);
+  g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = `700 30px ${F}`; g.fillText(`${t.r} · Tarjetas de Fútbol con amigos`, W / 2, cy + ch + 144);
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo armar la imagen'))), 'image/png'));
+}
+function compartirTarjeta(jid, tipoK) {
+  const t = TIPO_T[tipoK] || TIPO_T.bronce, mia = jid === miJid();
+  const texto = mia ? `🃏 ¡Me tocó la tarjeta ${t.n} en ${D.config.nombre}! ${urlPublica()}` : `🃏 La tarjeta ${t.n} de ${nombre(jid)} en ${D.config.nombre} ${urlPublica()}`;
+  compartirImagen(() => imagenTarjeta(jid, t.k), texto, `tarjeta-${String(nombre(jid)).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`);
 }
 // Aviso arriba de Partido cuando hay sobres sin abrir
 function avisoSobre() {
@@ -568,6 +679,7 @@ document.addEventListener('click', (e) => {
   if (a === 'cerrar' || a === 'listo') { cerrarT(); if (a === 'listo') recargar(); return; }
   if (a === 'sobre') { abrirSobreUI(); return; }
   if (a === 'coleccion') { verColeccion(); return; }
+  if (a === 'compartir') { compartirTarjeta(+b.dataset.j, b.dataset.t); return; }
   if (a === 'ver') verTarjeta(+(b.dataset.j || miJid()), b.dataset.t);
 });
 
