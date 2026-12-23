@@ -146,6 +146,16 @@ const PERFIL = 'futbol-perfil';
 const getPerfil = () => { try { return JSON.parse(localStorage.getItem(PERFIL)) || {}; } catch (e) { return {}; } };
 const setPerfil = (x) => { try { localStorage.setItem(PERFIL, JSON.stringify(Object.assign(getPerfil(), x))); } catch (e) {} };
 const nombrePerfil = () => (getPerfil().nombre || getYo().nombre || '').trim();
+// Para anotarse hace falta el perfil: al menos un equipo y la fecha de nacimiento
+const perfilCompleto = () => { const pf = getPerfil(); return misClubes(pf).length > 0 && /^\d{4}-\d\d-\d\d$/.test(pf.nac || ''); };
+// Si falta el perfil, lo abre y guarda la anotación para seguir apenas lo complete
+function pedirPerfil(pend) {
+  if (perfilCompleto()) return false;
+  if (pend && pend.nombre && !getPerfil().nombre) setPerfil({ nombre: pend.nombre });
+  S.perfPide = pend || null; S.perfAbierto = true; S.apAbierta = false; S.perfErr = '';
+  render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  return true;
+}
 function edadDe(f) {
   if (!/^\d{4}-\d\d-\d\d$/.test(f || '')) return null;
   const h = window.hoyAR(); let e = +h.slice(0, 4) - +f.slice(0, 4);
@@ -253,12 +263,15 @@ function equiposPerfil(pf) {
 function panelPerfil() {
   if (!S.perfAbierto) return '';
   const pf = getPerfil(), e = edadDe(pf.nac);
+  const pide = S.perfPide || S.perfBienvenida, falta = [misClubes(pf).length ? '' : 'tu equipo', /^\d{4}-\d\d-\d\d$/.test(pf.nac || '') ? '' : 'tu fecha de nacimiento'].filter(Boolean);
   return `<div class="wrap top"><div class="ap-panel perfil"><p>Mi perfil</p>
+    ${pide ? `<div class="pf-pide"><b>${S.perfPide ? '✋ Antes de anotarte' : '👋 ¡Bienvenido!'}</b><span>Completá tu perfil: elegí tu equipo y tu fecha de nacimiento. Es obligatorio para anotarse.</span></div>` : ''}
     <label class="pf-l">Nombre<input id="perfNom" maxlength="20" value="${esc(nombrePerfil())}" placeholder="Ej: Nacho" autocomplete="nickname"></label>
     ${equiposPerfil(pf)}
     <label class="pf-l">Fecha de nacimiento<input id="perfNac" type="date" value="${esc(pf.nac || '')}" max="${window.hoyAR()}"></label>
     ${e !== null ? `<p class="pf-edad"><b>${e} años</b> · Año ${esc(pf.nac.slice(0, 4))}</p>` : ''}
     <p class="hint" style="margin:6px 0 0">${S.perfErr ? '⚠️ ' + esc(S.perfErr) : getYo().nombre ? 'Tu edad y tus equipos los ven los del grupo.' : 'Cuando te anotes a un partido, el grupo va a ver tu edad y tus equipos.'} Si tu equipo todavía no tiene escudo cargado, aparece con sus colores.</p>
+    ${pide ? `<button class="btn full pf-listo" data-act="perfListo">${S.perfPide ? (S.perfPide.r === 'voy' ? '✅ Listo, anotarme' : '✅ Listo') : '✅ Listo'}</button>${falta.length ? `<p class="hint pf-falta">Falta ${falta.join(' y ')}.</p>` : ''}` : ''}
     ${miTarjetaPerfil()}
     ${controlesApariencia()}
     <p class="pf-org"><a href="#admin">Soy el organizador ›</a></p></div></div>`;
@@ -386,10 +399,11 @@ function datosCarta(jid) {
   const pj = mt ? +mt.pj : +st.jugados || 0, pg = +st.ganados || 0, mvp = mvpPorJugador()[jid] || 0;
   const asi = +st.posibles ? Math.min(100, Math.round((100 * +st.jugados) / +st.posibles)) : 0;
   const pos = (mt && mt.pos) || (tp && tp.pos) || (ps && ps.pos && ps.pos[0]) || null;
-  const media = Math.max(40, Math.min(99, Math.round(52 + asi * 0.2 + (pj ? pg / pj : 0) * 15 + mvp * 3 + Math.min(pj, 50) * 0.25)));
+  const partes = { asi: asi * 0.2, gan: (pj ? pg / pj : 0) * 15, mvp: mvp * 3, pj: Math.min(pj, 50) * 0.25 };
+  const media = Math.max(40, Math.min(99, Math.round(52 + partes.asi + partes.gan + partes.mvp + partes.pj)));
   const nac = pr && /^\d{4}-\d\d-\d\d$/.test(pr.nacimiento || '') ? pr.nacimiento : null, md = mdPr(pr);
   const fecha = nac ? `${nac.slice(8, 10)}/${nac.slice(5, 7)}/${nac.slice(0, 4)}` : md ? `${md.slice(3, 5)}/${md.slice(0, 2)}` : '';
-  return { j, pj, pg, mvp, asi, edad: edadPr(pr), fecha, club: pr && (pr.clubes || [])[0], racha: rachaDe(jid), media, pos };
+  return { j, pj, pg, mvp, asi, edad: edadPr(pr), fecha, club: pr && (pr.clubes || [])[0], racha: rachaDe(jid), media, pos, partes };
 }
 function tarjetaHTML(jid, tipoK) {
   const t = TIPO_T[tipoK] || TIPO_T.bronce, d = datosCarta(jid), foto = imgSegura(d.j.foto || ''), P = POS_T[d.pos] || ['JUG', 'Jugador'];
@@ -404,6 +418,19 @@ function tarjetaHTML(jid, tipoK) {
         <ul><li><b>${d.asi}</b><span>ASI</span></li><li><b>${d.edad ?? '–'}</b><span>EDAD</span></li><li><b>${d.racha}</b><span>RACHA</span></li></ul></div>
       <div class="tj-pie">${d.fecha ? '🎂 ' + esc(d.fecha) + ' · ' : ''}${esc(P[1].toUpperCase())}</div>
       <div class="tj-holo"></div><div class="tj-brilla"></div></div></div>`;
+}
+// Cómo se calcula la media, con los números de cada uno
+function mediaExplicada(jid, abierta) {
+  const d = datosCarta(jid), P = d.partes, n1 = (x) => String(Math.round(x * 10) / 10).replace('.', ','), mia = jid === miJid();
+  const fila = (q, det, v) => `<li><span>${q}<small>${det}</small></span><b>+${n1(v)}</b></li>`;
+  return `<details class="tj-med"${abierta ? ' open' : ''}><summary>${mia ? `¿Por qué tengo ${d.media}?` : `¿Por qué ${d.media}?`} <span>Cómo se calcula la media</span></summary>
+    <ul><li><span>Base<small>Todos arrancan con 52</small></span><b>52</b></li>
+      ${fila('Asistencia', `Vino al ${d.asi}% de los partidos desde que se sumó (hasta 20)`, P.asi)}
+      ${fila('Victorias', `Ganó ${d.pg} de ${d.pj} partidos (hasta 15)`, P.gan)}
+      ${fila('MVP', `${d.mvp} ${d.mvp === 1 ? 'vez' : 'veces'} MVP × 3 puntos`, P.mvp)}
+      ${fila('Partidos jugados', `${d.pj} × 0,25 (hasta 50 partidos)`, P.pj)}
+      <li class="tot"><span>Media</span><b>${d.media}</b></li></ul>
+    <p>Se redondea y queda entre 40 y 99. Cuanto más venís, ganás y sos MVP, más sube.</p></details>`;
 }
 // Holograma: la tarjeta sigue al dedo o se mueve sola
 function holoVivo(zona, carta, vivo) {
@@ -445,6 +472,7 @@ function verTarjeta(jid, tipoK) {
     <div class="tjx-bot">${mia ? `<label class="btn full">📸 ${fotoJug(jid) ? 'Cambiar mi foto' : 'Poner mi foto'}<input type="file" accept="image/*" data-tfoto="yo" hidden></label><button class="btn ghost full" data-tj="coleccion">🃏 Ver mi colección</button>` : ''}
       ${admin && !mia ? `<label class="btn full">📸 ${fotoJug(jid) ? 'Cambiarle la foto' : 'Ponerle foto'}<input type="file" accept="image/*" data-tfoto="${jid}" hidden></label>` : ''}
       ${d || mia ? `<button class="btn ghost full" data-tj="compartir" data-j="${jid}" data-t="${t.k}">📤 Compartir la tarjeta</button>` : ''}
+      ${mediaExplicada(jid)}
       <p class="tjx-tip">Mové la tarjeta con el dedo para ver el holograma</p></div>`);
   holoVivo(f.querySelector('#tjEsc'), f.querySelector('#tjCarta'), () => true);
 }
@@ -461,6 +489,7 @@ function verColeccion() {
     <div class="tjc-hitos">${TIPOS_T.map((t) => `<span><b>${t.u}</b>${esc(t.tag || t.n)}</span>`).join('')}</div>
     <p class="tjc-sig">${sig ? `La próxima, <b>${esc(sig.n)}</b>, se abre a los ${sig.u} partidos.` : '¡Ya abriste todas! Te puede tocar hasta la Leyenda.'} Te llega un sobre cada 5 partidos${mt.pendientes ? '' : ` (el próximo, a los ${mt.proximo})`}.</p>
     ${mt.pendientes ? `<button class="btn full" data-tj="sobre">🎁 Abrir ${mt.pendientes === 1 ? 'tu sobre' : `tus ${mt.pendientes} sobres`}</button>` : ''}
+    ${mediaExplicada(jid)}
     <div class="tjc-g">${TIPOS_T.map((t) => {
       const bloq = pj < t.u, tiene = tengo[t.k] || 0;
       return `<div class="tjc-i${bloq ? ' bloq' : tiene ? '' : ' falta'}"${tiene ? ` role="button" tabindex="0" data-tj="ver" data-t="${t.k}"` : ''}><div class="tjc-m">${tarjetaHTML(jid, t.k)}${bloq ? `<span class="tjc-lock">🔒<br>A los ${t.u} partidos</span>` : !tiene ? '<span class="tjc-lock">Todavía no<br>te tocó</span>' : ''}${tiene > 1 ? `<span class="tjc-x">×${tiene}</span>` : ''}</div>
@@ -504,6 +533,7 @@ function abrirSobreUI() {
       $f('tjBot').innerHTML = (sinFoto ? `<p class="tjx-preg">📸 ¿Le ponés tu foto?</p><div class="dos"><label class="btn">Subir foto<input type="file" accept="image/*" data-tfoto="yo" hidden></label><button class="btn ghost" data-tj="listo">Más tarde</button></div>` : '')
         + (pend ? `<button class="btn${sinFoto ? ' ghost' : ''} full" data-tj="sobre">🎁 Abrir el siguiente (${pend})</button>` : '')
         + `<button class="btn ghost full" data-tj="compartir" data-j="${miJid() || mt.jugador_id}" data-t="${t.k}">📤 Compartir mi tarjeta</button>`
+        + mediaExplicada(miJid() || mt.jugador_id)
         + (sinFoto ? '' : `<button class="btn${pend ? ' ghost' : ''} full" data-tj="listo">Listo</button>`);
       $f('tjBot').hidden = false;
     }, espera + 2100);
@@ -3882,7 +3912,17 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'cumpleOcultar': S.cumpleOculto = true; render(); break;
-    case 'perfil': S.perfAbierto = !S.perfAbierto; S.apAbierta = false; if (S.perfAbierto) arrancarPerfil(true); render(); break;
+    case 'perfil': S.perfAbierto = !S.perfAbierto; S.apAbierta = false; if (S.perfAbierto) arrancarPerfil(true); else { S.perfPide = null; S.perfBienvenida = false; } render(); break;
+    case 'perfListo': {
+      if (!perfilCompleto()) { S.perfErr = 'Elegí tu equipo y tu fecha de nacimiento para poder anotarte.'; render(); break; }
+      const pend = S.perfPide; S.perfPide = null; S.perfBienvenida = false; S.perfAbierto = false; S.perfErr = '';
+      try { localStorage.setItem('futbol-perfil-visto', '1'); } catch (e) {}
+      if (!pend) { render(); toast('Perfil listo 👍'); break; }
+      let res;
+      hacer(async () => { res = await responderYo(pend.nombre, pend.r); if (pend.tt && res && (res.estado === 'anotado' || res.estado === 'suplente')) await sumarmeComida(pend.nombre); S.formVoy = null; const nm = document.getElementById('nom'); if (nm) delete nm.dataset.dirty; },
+        () => (textoEstado[res && res.estado] || 'Listo') + (pend.tt && res && (res.estado === 'anotado' || res.estado === 'suplente') ? ' · 🍖🍺 Y te quedás al tercer tiempo' : ''));
+      break;
+    }
     case 'colorSel': {   // color personal: solo en este celular ('' = el del grupo)
       try { b.dataset.c ? localStorage.setItem(COLOR, b.dataset.c) : localStorage.removeItem(COLOR); } catch (e) {}
       aplicarTema(D && D.config ? D.config.tema : TEMA.id); render();
@@ -3939,6 +3979,7 @@ document.addEventListener('click', (e) => {
     case 'copiar': try { navigator.clipboard.writeText(b.dataset.txt).then(() => toast('Copiado'), () => toast(b.dataset.txt)); } catch (err) { toast(b.dataset.txt); } break;
     case 'responder': {
       let r; const tt = b.dataset.r === 'voy' && !!(document.getElementById('ttVoy') || {}).checked;
+      if (b.dataset.r === 'voy' && pedirPerfil({ nombre: yo.nombre, r: 'voy', tt })) break;
       hacer(async () => { r = await responderYo(yo.nombre, b.dataset.r); if (tt && r && (r.estado === 'anotado' || r.estado === 'suplente')) await sumarmeComida(yo.nombre); const c = document.getElementById('ttVoy'); if (c) delete c.dataset.dirty; },
         () => (textoEstado[r && r.estado] || 'Listo') + (tt && r && (r.estado === 'anotado' || r.estado === 'suplente') ? ' · 🍖🍺 Y te quedás al tercer tiempo' : ''));
       break;
@@ -4212,6 +4253,7 @@ document.addEventListener('submit', (e) => {
     const n = v('nombre'), r = (e.submitter && e.submitter.value) || S.ultimaRespuesta || 'voy';
     if (!n) { toast('Escribí tu nombre'); return; }
     const tt = r === 'voy' && !!(f.elements.tercer && f.elements.tercer.checked);
+    if (r === 'voy' && pedirPerfil({ nombre: n, r, tt, form: true })) return;
     let res; hacer(async () => { res = await responderYo(n, r); if (tt && res && (res.estado === 'anotado' || res.estado === 'suplente')) await sumarmeComida(n); limpiar(); S.formVoy = null; },
       () => (textoEstado[res && res.estado] || 'Listo') + (tt && res && (res.estado === 'anotado' || res.estado === 'suplente') ? ' · 🍖🍺 Y te quedás al tercer tiempo' : ''));
   } else if (f.id === 'fGasto') {
@@ -4390,6 +4432,13 @@ async function grupoDeEsteCelular(cliente) {
     else if (GRUPO && D && D.sinGrupo && localStorage.getItem('futbol-ultimo-grupo') === GRUPO) localStorage.removeItem('futbol-ultimo-grupo');
   } catch (e) { /* sin almacenamiento */ }
   arrancarPerfil(); S.yaArranco = true;
+  // Primera vez en este celular: se abre el perfil para que elija su equipo y su fecha de nacimiento
+  setTimeout(() => {
+    let visto = false; try { visto = localStorage.getItem('futbol-perfil-visto') === '1'; } catch (e) {}
+    if (!esAdminVista() && D && !D.sinGrupo && !getYo().nombre && !perfilCompleto() && !visto && !S.perfAbierto && !document.querySelector('.tjx,.rc-fondo,.wr-fondo')) {
+      S.perfAbierto = true; S.perfBienvenida = true; render();
+    }
+  }, 900);
   cargarFeriados();
 })();
 }
