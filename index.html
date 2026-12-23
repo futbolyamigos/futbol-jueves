@@ -54,7 +54,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026122221">
+<link rel="manifest" href="manifest.webmanifest?v=2026122224">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -526,7 +526,7 @@ td.gan{color:var(--tint);font-weight:600}
 .ap-panel{margin:4px 0 14px;padding:12px 14px;border-radius:20px;background:var(--sheen),var(--glass);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px var(--rim),var(--sh)}
 .ap-panel p{margin:0 0 10px;font-weight:800;font-size:15px}.ap-panel small{font-weight:600;color:var(--mut)}
 .modos{display:flex;gap:6px;padding:5px;border-radius:999px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--sep)}
-.modos.mod3{margin:0 0 12px}.modos.mod3 button{display:grid;gap:1px;line-height:1.15;padding:9px 0;font-size:15px}.modos.mod3 button small{font-size:12px;font-weight:600;opacity:.8}
+.modos.mod3{margin:0 0 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:22px}.modos.mod3 button{display:grid;gap:1px;line-height:1.15;padding:9px 0;font-size:15px}.modos.mod3 button small{font-size:12px;font-weight:600;opacity:.8}
 .modos button{flex:1;padding:11px 0;border:0;border-radius:999px;background:none;font-weight:700;font-size:15px;color:var(--mut);cursor:pointer}
 .pf-ap{margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)}
 .ap-panel .pf-tit{margin:0 0 10px;font-weight:800;font-size:15px;color:var(--ink)}
@@ -1010,6 +1010,26 @@ button.borrado{border:0;background:none;padding:0;font:inherit;font-style:italic
 .tjc-i>b{font-size:15px}.tjc-i>small{font-size:12px;color:#a9a4c9}
 .tjc .tj-holo{opacity:calc(var(--ho) * .45)}
 .tjx .btn.ghost{color:#fff}
+/* ---------- Convocatoria: equipo, tipo de partido y anotarse solos ---------- */
+.nav h1{display:flex;align-items:center;gap:10px}.nav-esc{width:40px;height:40px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 4px rgb(0 0 0/.3))}
+.wtipo{margin:6px 0 0;display:inline-block;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:800;background:rgb(255 195 0/.2);color:inherit}
+.rv-l{margin:0 0 8px}
+.rv-torneo,.rv-fn,.rv-otra{display:none}
+#fRival:has(input[name=tipo][value=torneo]:checked) .rv-torneo{display:grid;gap:10px;margin:12px 0 4px;padding:12px;border-radius:16px;background:var(--fill)}
+.rv-torneo:has(select option[value=fecha]:checked) .rv-fn,.rv-torneo:has(select option[value=otra]:checked) .rv-otra{display:grid}
+#fRival>label{margin-top:12px}
+.rv-ver{margin:10px 0 0}
+.rv-cupo{margin-top:14px}.rv-cupo .lbl{margin:0 0 8px}.rv-cupo label{margin-top:10px}
+.eq-top{display:flex;gap:14px;align-items:flex-end}
+.eq-esc{flex:none;width:88px;height:88px;border-radius:22px;display:grid;place-items:center;cursor:pointer;background:var(--fill);box-shadow:inset 0 0 0 1.5px var(--sep);overflow:hidden}
+.eq-esc img{width:100%;height:100%;object-fit:contain;padding:6px}.eq-esc span{display:grid;justify-items:center;font-size:30px}.eq-esc small{font-size:11px;font-weight:700;color:var(--mut)}
+.eq-f{flex:1;min-width:0;display:grid;gap:8px}
+.eq-acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.eq-esc input,.eq-acc input{display:none}
+.wq{width:100%;margin-top:4px}.wcv-o{margin:10px 0 6px;font-size:13px;opacity:.85;text-align:center}
+.wcv-b{margin-top:6px;font-size:13px}
+.solo{font-size:13px}
+.pl-f{display:grid;gap:8px}
 .pf-pide{display:grid;gap:3px;margin:4px 0 12px;padding:12px 14px;border-radius:16px;background:rgb(255 195 0/.14);box-shadow:inset 0 0 0 1.5px rgb(255 195 0/.5)}
 .pf-pide b{font-size:16px}.pf-pide span{font-size:14px;line-height:1.4}
 .pf-listo{margin-top:14px}.pf-falta{margin:6px 0 0;text-align:center}
@@ -1102,8 +1122,8 @@ small.opc{color:var(--mut);font-weight:500}
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026122221"></script>
-<script src="api.js?v=2026122221"></script>
-<script src="app.js?v=2026122221"></script>
+<script src="config.js?v=2026122224"></script>
+<script src="api.js?v=2026122224"></script>
+<script src="app.js?v=2026122224"></script>
 </body>
 </html>

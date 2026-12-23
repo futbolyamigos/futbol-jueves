@@ -207,7 +207,7 @@
       async pagar() { return (await funcion('pagar-grupo', { accion: 'crear', volver: location.origin + location.pathname })).url; },
       async verificarPago(pago) { return !!(await funcion('pagar-grupo', { accion: 'verificar', pago: pago || '' })).activo; },
       duenoGrupos: async () => (await q(sb.rpc('dueno_grupos'))) || [],
-      duenoGrupo: (id, activo, pagado) => q(sb.rpc('dueno_grupo', { p_id: id, p_activo: activo, p_pagado: pagado })),
+      duenoGrupo: (id, activo, pagado, nota) => q(sb.rpc('dueno_grupo', { p_id: id, p_activo: activo, p_pagado: pagado, p_nota: nota === undefined ? null : nota })),
       // Prueba gratis (actualización 19)
       diasPrueba: () => sb.rpc('dias_prueba').then((r) => (r.error ? null : r.data), () => null),
       duenoDiasPrueba: (n) => q(sb.rpc('dueno_dias_prueba', { p_dias: n })),
@@ -236,6 +236,12 @@
         return this.sesion();
       },
       salir: () => sb.auth.signOut(),
+      async subirEscudo(blob) {
+        const path = 'escudo-' + Date.now() + '.png';
+        const { error } = await sb.storage.from('fotos').upload(path, blob, { contentType: 'image/png' });
+        if (error) throw new Error('No se pudo subir el escudo');
+        return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
+      },
       async subirFoto(blob, prefijo) {
         const path = (prefijo || 'lugar') + '-' + Date.now() + '.jpg';
         const { error } = await sb.storage.from('fotos').upload(path, blob, { contentType: 'image/jpeg' });
@@ -390,8 +396,14 @@
       if (!p || p.estado !== 'abierto') throw new Error('No hay un partido abierto');
       let i = insDe(pid, j);
       if (i && (i.estado === 'anotado' || i.estado === 'suplente')) return i.estado;
-      if (i) Object.assign(i, { estado: 'suplente', creado: sello(), pago: false, invitado_por: invitado || i.invitado_por || null });
-      else { i = { partido_id: pid, jugador_id: j, estado: 'suplente', pago: false, creado: sello(), invitado_por: invitado || null }; DB.ins.push(i); }
+      // Convocatoria: si el organizador la cerró, solo convoca él; si está abierta, el que se anota entra de titular si hay lugar
+      let est = 'suplente';
+      if (DB.config.modo === 'convocatoria' && !logueado) {
+        if (DB.config.conv_abierta === false) throw new Error('En este equipo convoca el organizador. Pedile que te sume a la convocatoria.');
+        if (DB.ins.filter((x) => x.partido_id === pid && x.estado === 'anotado').length < p.cupo) est = 'anotado';
+      }
+      if (i) Object.assign(i, { estado: est, creado: sello(), pago: false, invitado_por: invitado || i.invitado_por || null });
+      else { i = { partido_id: pid, jugador_id: j, estado: est, pago: false, creado: sello(), invitado_por: invitado || null }; DB.ins.push(i); }
       reacomodar(pid);
       return i.estado;
     }
@@ -808,10 +820,12 @@
       misMensajesDueno: () => ok(MSJ.filter((m) => m.mio).map((m) => ({ ...m }))),
       duenoMensajes: () => ok(MSJ.map((m) => ({ ...m }))),
       duenoMensajeLeido: (id, leido) => { const m = MSJ.find((x) => x.id === id); if (m) m.leido = leido !== false; return ok(); },
-      duenoGrupo: (id, activo, pagado) => {
+      duenoGrupo: (id, activo, pagado, nota) => {
         const g = DUENO.find((x) => x.id === id); if (!g) return Promise.reject(new Error('No encontré ese grupo'));
         if (activo !== null) g.activo = activo;
         if (pagado !== null) g.pagado_en = pagado ? (g.pagado_en || new Date().toISOString()) : null;
+        if (nota !== undefined && nota !== null) g.nota = nota;
+        if (activo === false && g.en_prueba) g.en_prueba = false;
         return ok(null);
       },
       registrarse: () => ok({ confirmar: true }),
@@ -826,6 +840,7 @@
       },
       salir() { logueado = false; try { localStorage.removeItem(KEY + '-s'); } catch (e) {} return ok(); },
       reiniciar() { semilla(); completar(); save(); return ok(); },
+      subirEscudo: (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('No se pudo leer la imagen')); r.readAsDataURL(blob); }),
       subirFoto: (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('No se pudo leer la foto')); r.readAsDataURL(blob); }),
       admin: {
         nuevo: (fecha, hora) => adm(() => { const c = DB.config; const p = { id: ++DB.seq, fecha, hora: hora || c.hora, lugar: c.lugar, direccion: c.direccion, maps_url: c.maps_url, foto_url: c.foto_url, comida_nota: '', cupo: c.cupo, precio: c.precio, estado: 'abierto', equipos: null }; DB.partidos.push(p); return p.id; }),
