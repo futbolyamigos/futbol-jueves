@@ -129,6 +129,13 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
   .video{grid-template-columns:auto minmax(0,360px);align-items:center;justify-content:center;gap:48px}
   .video p{text-align:left;font-size:17px}
 }
+.nuevo{display:grid;gap:26px;justify-items:center;text-align:center}
+.nuevo .cartas{width:min(460px,92vw);height:auto;filter:drop-shadow(0 24px 34px rgb(0 40 43/.28))}
+.nuevo .txt{max-width:520px}
+.nuevo .txt p{color:var(--mut);margin:10px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.chips span{padding:8px 13px;border-radius:999px;font-weight:700;font-size:14px;background:rgb(3 191 181/.12);box-shadow:inset 0 0 0 1px rgb(3 191 181/.3)}
+@media(min-width:820px){.nuevo{grid-template-columns:1fr 1fr;align-items:center;text-align:left}.nuevo .txt{justify-self:start}.chips{justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -161,6 +168,25 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
     </div>
   </section>
 
+  <section id="nuevo">
+    <div class="wrap">
+      <div class="tit ap"><p class="kick">Lo nuevo</p><h2>Cada jugador tiene su tarjeta</h2></div>
+      <div class="nuevo">
+        <img class="cartas ap" src="tarjetas.webp" alt="Tres tarjetas de jugador: Oro, Fuego y Noche de estadio" width="1000" height="820" loading="lazy">
+        <div class="txt ap">
+          <h3>Jugás el partido, abrís un sobre</h3>
+          <p>Uno en el primer partido y otro cada 5. La tarjeta toca al azar, y mientras más partidos juega cada uno, más rara puede salir: Bronce, Plata, Oro, Fuego, Noche de estadio y Leyenda.</p>
+          <p>Cada uno le pone su foto, ve por qué tiene esa media y la comparte en el grupo.</p>
+          <div class="chips"><span>🃏 Sobres y rarezas</span><span>💬 Charla del partido</span><span>🎉 Resumen del año</span><span>🎽 Convocatoria con escudo</span></div>
+        </div>
+      </div>
+      <div class="video" style="margin-top:40px">
+        <div class="cel ap"><video src="novedades.mp4" poster="poster-novedades.jpg" controls playsinline preload="none" width="720" height="1280"></video></div>
+        <p class="ap">Todo lo nuevo en 37 segundos: los sobres, las tarjetas, la charla, el MVP y el resumen del año.</p>
+      </div>
+    </div>
+  </section>
+
   <section>
     <div class="wrap">
       <div class="tit ap"><h2>Mirá cómo funciona</h2></div>
@@ -178,27 +204,34 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
         <div class="func card ap"><div class="e">📋</div><h3>Lista y cupo</h3><p>Ves quién va y cuántos faltan.</p></div>
         <div class="func card ap"><div class="e">👕</div><h3>Equipos solos</h3><p>Se sortean al completar el cupo.</p></div>
         <div class="func card ap"><div class="e">🥅</div><h3>Formación</h3><p>Ubicás a cada uno en la cancha y la mandás como imagen.</p></div>
-        <div class="func card ap"><div class="e">🏅</div><h3>MVP del partido</h3><p>Los que jugaron votan al mejor de cada partido.</p></div>
+        <div class="func card ap"><div class="e">🏅</div><h3>MVP del partido</h3><p>Los que jugaron votan al mejor y sale la imagen con su foto.</p></div>
+        <div class="func card ap"><div class="e">🃏</div><h3>Tarjetas y sobres</h3><p>Cada jugador abre sobres y junta su tarjeta, de Bronce a Leyenda.</p></div>
+        <div class="func card ap"><div class="e">💬</div><h3>Charla del partido</h3><p>Para agitar antes y comentar después. Avisa al celular.</p></div>
+        <div class="func card ap"><div class="e">🎉</div><h3>Resumen del año</h3><p>El que nunca faltó, los que más ganaron y los números de cada uno.</p></div>
         <div class="func card ap"><div class="e">🍖</div><h3>Tercer tiempo</h3><p>Quién se queda y cuánto pone cada uno.</p></div>
-        <div class="func card ap"><div class="e">🌦️</div><h3>Clima</h3><p>El pronóstico a la hora del partido.</p></div>
+        <div class="func card ap"><div class="e">🌦️</div><h3>Clima y feriados</h3><p>El pronóstico a la hora del partido y aviso si cae feriado.</p></div>
         <div class="func card ap"><div class="e">💸</div><h3>La cancha</h3><p>Cuánto paga cada uno y quién ya pagó.</p></div>
         <div class="func card ap"><div class="e">📊</div><h3>Encuestas</h3><p>Qué día jugamos, qué comemos.</p></div>
         <div class="func card ap"><div class="e">🏆</div><h3>Estadísticas</h3><p>Partidos jugados y ganados.</p></div>
         <div class="func card ap"><div class="e">📆</div><h3>Cualquier día</h3><p>Martes, jueves o domingo: cuando juegue tu grupo.</p></div>
-        <div class="func card ap"><div class="e">⚽</div><h3>Fútbol 5, 7 u 11</h3><p>Elegís la modalidad y el cupo se acomoda.</p></div>
+        <div class="func card ap"><div class="e">⚽</div><h3>De fútbol 5 a 11</h3><p>Elegís la modalidad y el cupo se acomoda.</p></div>
         <div class="func card ap"><div class="e">🎨</div><h3>Tus colores</h3><p>Modo oscuro o claro y el color que quieras.</p></div>
-        <div class="func card ap"><div class="e">🛡️</div><h3>Perfil y escudos</h3><p>Hasta 3 equipos y la edad de cada uno.</p></div>
+        <div class="func card ap"><div class="e">🛡️</div><h3>Perfil y escudos</h3><p>Hasta 3 equipos y la edad de cada uno. Se completa antes de anotarse.</p></div>
         <div class="func card ap"><div class="e">🎂</div><h3>Cumpleaños</h3><p>Avisa al grupo cuando alguien cumple.</p></div>
-        <div class="func card ap"><div class="e">📅</div><h3>Feriados</h3><p>Te avisa con tiempo si el partido cae feriado.</p></div>
         <div class="func card ap"><div class="e">🕑</div><h3>Historial</h3><p>Fecha, clima y quién ganó cada partido.</p></div>
         <div class="func card ap"><div class="e">🔔</div><h3>Avisos al celular</h3><p>Te avisa cuando alguien transfiere o te sugiere algo.</p></div>
-        <div class="func card ap"><div class="e">🎽</div><h3>Convocatoria</h3><p>Para torneos: convocás titulares y suplentes de tu plantel.</p></div>
+        <div class="func card ap"><div class="e">🎽</div><h3>Convocatoria</h3><p>Para tu equipo: escudo, rival, torneo o amistoso, titulares y suplentes.</p></div>
       </div>
       <div class="pantallas">
         <figure class="ap"><div class="cel chico"><img src="pantalla-lista.jpg" alt="Lista corta de anotados con su edad y escudos" width="390" height="844"></div><figcaption>La lista</figcaption></figure>
         <figure class="ap"><div class="cel chico"><img src="pantalla-equipos.jpg" alt="Formación de los dos equipos en la cancha, con pecheras y sin pechera" width="390" height="844"></div><figcaption>La formación</figcaption></figure>
         <figure class="ap"><div class="cel chico"><img src="pantalla-mvp.jpg" alt="Votación del MVP del partido" width="390" height="844"></div><figcaption>El MVP</figcaption></figure>
         <figure class="ap"><div class="cel chico"><img src="pantalla-tercer.jpg" alt="Tercer tiempo: quiénes se quedan y quién le pasa plata a quién" width="390" height="844"></div><figcaption>El tercer tiempo</figcaption></figure>
+        <figure class="ap"><div class="cel chico"><img src="pantalla-sobre.jpg" alt="Sobre abierto: le tocó una tarjeta Fuego" width="390" height="844" loading="lazy"></div><figcaption>El sobre</figcaption></figure>
+        <figure class="ap"><div class="cel chico"><img src="pantalla-coleccion.jpg" alt="Colección de tarjetas del jugador y cuándo se abre el próximo sobre" width="390" height="844" loading="lazy"></div><figcaption>Tu colección</figcaption></figure>
+        <figure class="ap"><div class="cel chico"><img src="pantalla-charla.jpg" alt="Charla del partido con comentarios de los jugadores" width="390" height="844" loading="lazy"></div><figcaption>La charla</figcaption></figure>
+        <figure class="ap"><div class="cel chico"><img src="pantalla-resumen.jpg" alt="Resumen del año en la cancha" width="390" height="844" loading="lazy"></div><figcaption>El resumen del año</figcaption></figure>
+        <figure class="ap"><div class="cel chico"><img src="pantalla-convocatoria.jpg" alt="Convocatoria de un equipo con su escudo, torneo e instancia" width="390" height="844" loading="lazy"></div><figcaption>La convocatoria</figcaption></figure>
         <figure class="ap"><div class="cel chico"><img src="pantalla-perfil.jpg" alt="Perfil del jugador con sus equipos, su edad y la apariencia" width="390" height="844"></div><figcaption>Tu perfil</figcaption></figure>
         <figure class="ap"><div class="cel chico"><img src="pantalla-avisos.jpg" alt="Avisos al celular del organizador" width="390" height="844"></div><figcaption>Avisos al celular</figcaption></figure>
       </div>
@@ -214,6 +247,7 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
           <li class="solo-prueba" hidden>Probalo gratis <span class="dp">7 días</span> antes de pagar</li>
           <li>Sin cuotas ni vencimiento</li>
           <li>Todos los jugadores que quieras</li>
+          <li>Tarjetas, sobres y resumen del año incluidos</li>
           <li>Tu alias, tu precio de cancha y tu lugar</li>
           <li>Funciona en cualquier celular, con el link</li>
         </ul>
@@ -265,6 +299,8 @@ footer{text-align:center;padding:24px 20px max(30px,env(safe-area-inset-bottom))
         <details class="card ap"><summary>¿Mis jugadores tienen que pagar o instalar algo?</summary><p>No. Entran con el link que les mandás y se anotan. Pagás solo vos, una vez.</p></details>
         <details class="card ap"><summary>¿Cómo pago?</summary><p>Con Mercado Pago: tarjeta, dinero en cuenta o efectivo. Cuando se aprueba, tu grupo se activa solo.</p></details>
         <details class="card ap"><summary>¿Puedo cambiar el precio de la cancha, el lugar o el horario?</summary><p>Sí, cuando quieras, desde tu panel de organizador.</p></details>
+        <details class="card ap"><summary>¿Las tarjetas y los sobres se pagan aparte?</summary><p>No. Vienen incluidos en el pago único y son para todos los jugadores del grupo.</p></details>
+        <details class="card ap"><summary>¿Sirve para un equipo que juega un torneo?</summary><p>Sí. Con el modo Convocatoria ponés el nombre y el escudo de tu equipo, el rival, si es amistoso o de torneo y la fecha o la instancia. Tus jugadores se anotan o los anotás vos.</p></details>
         <details class="card ap"><summary>¿Otro grupo ve mis datos?</summary><p>No. Cada grupo tiene sus jugadores, partidos y estadísticas por separado.</p></details>
       </div>
     </div>
