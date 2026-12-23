@@ -259,6 +259,7 @@ function panelPerfil() {
     <label class="pf-l">Fecha de nacimiento<input id="perfNac" type="date" value="${esc(pf.nac || '')}" max="${window.hoyAR()}"></label>
     ${e !== null ? `<p class="pf-edad"><b>${e} años</b> · Año ${esc(pf.nac.slice(0, 4))}</p>` : ''}
     <p class="hint" style="margin:6px 0 0">${S.perfErr ? '⚠️ ' + esc(S.perfErr) : getYo().nombre ? 'Tu edad y tus equipos los ven los del grupo.' : 'Cuando te anotes a un partido, el grupo va a ver tu edad y tus equipos.'} Si tu equipo todavía no tiene escudo cargado, aparece con sus colores.</p>
+    ${miTarjetaPerfil()}
     ${controlesApariencia()}
     <p class="pf-org"><a href="#admin">Soy el organizador ›</a></p></div></div>`;
 }
@@ -268,6 +269,308 @@ function cumpleanosLista() {
   return `<details class="card cu-det" id="cumplesDet"${S.cuAbierto ? ' open' : ''}><summary><span class="cu-ico" aria-hidden="true">🎂</span><span><b>Cumpleaños del grupo</b><small>Tocá para ver la lista</small></span><i aria-hidden="true">›</i></summary>${c.replace('<section class="card cu-ver" id="cumples">', '<div id="cumples">').replace(/<\/section>$/, '</div>')}</details>`;
 }
 document.addEventListener('toggle', (e) => { if (e.target && e.target.id === 'cumplesDet') S.cuAbierto = e.target.open; }, true);
+// ================= Charla del partido =================
+// Antes del partido: "agitá el partido". Después: "comentá el partido". Comentan los del grupo.
+const haceCuanto = (iso) => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 1) return 'recién'; if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24); return d === 1 ? 'ayer' : `hace ${d} días`;
+};
+const fotoJug = (jid) => { const j = jid && (D.jugadores || []).find((x) => x.id === jid); return j ? imgSegura(j.foto || '') : ''; };
+const urlCharla = () => { const u = urlPublica(); return u + (u.includes('?') ? '&' : '?') + 'ir=charla'; };
+const charlaAntes = (p) => !window.terminado(p) && !p.resultado;
+const charlaVencida = (p) => window.ahoraAR() > window.inicioPartido(p) + (2 + 7 * 24) * 3600000;
+const mensajeCharla = (p) => charlaAntes(p)
+  ? `🔥 *${D.config.nombre}*: ¡agitá el partido desde antes! Comentá acá quién lleva la pelota, quién llega tarde y las cargadas 👉 ${urlCharla()}`
+  : `💬 *${D.config.nombre}*: comentá sobre el partido. ¿Cómo estuvo? 👉 ${urlCharla()}`;
+function comentarioHtml(c, admin, borrar) {
+  const f = fotoJug(c.jugador_id);
+  return `<li class="ch-c${c.mio ? ' mio' : ''}"><span class="ch-av" aria-hidden="true">${f ? `<img src="${esc(f)}" alt="">` : iniciales(c.nombre)}</span>
+    <div class="ch-cu"><p class="ch-h"><b>${esc(c.nombre)}</b>${c.organizador && c.nombre !== 'Organizador' ? '<span class="ch-org">Organizador</span>' : ''}<small>${esc(haceCuanto(c.creado))}</small></p><p class="ch-t">${esc(c.texto)}</p></div>
+    ${borrar && (c.mio || admin) ? `<button class="ch-x" data-act="borrarCom" data-id="${c.id}" aria-label="Borrar comentario">✕</button>` : ''}</li>`;
+}
+function charlaCard(admin) {
+  const p = D.partido; if (!p || p.estado === 'cancelado') return '';
+  const antes = charlaAntes(p), L = D.charla || [], cerrada = !!p.charla_cerrada, vencida = !antes && charlaVencida(p);
+  if (vencida && !L.length && !admin) return '';
+  const ver = S.charlaTodo ? L : L.slice(-3), yoN = getYo().nombre;
+  let h = `<section class="card charla" id="charla"><div class="ttop"><h2>${antes ? '🔥 Agitá el partido' : '💬 Comentá el partido'}</h2>${L.length ? `<span class="ch-n">${L.length}</span>` : ''}</div>
+    <p class="hint ch-sub">${antes ? 'Agitá el partido desde antes comentando: quién lleva la pelota, quién llega tarde, las cargadas…' : '¿Cómo estuvo? Comentá sobre el partido: jugadas, goles y cargadas.'}</p>`;
+  if (L.length > ver.length) h += `<button class="ch-mas" data-act="charlaTodo">Ver los ${L.length} comentarios</button>`;
+  h += L.length ? `<ul class="ch-l">${ver.map((c) => comentarioHtml(c, admin, true)).join('')}</ul>`
+    : `<p class="ch-vacio">${antes ? 'Todavía nadie comentó. ¡Arrancá vos!' : 'Nadie comentó todavía. ¿Cómo estuvo?'}</p>`;
+  if (S.charlaTodo && L.length > 3) h += `<button class="ch-mas" data-act="charlaTodo">Ver menos</button>`;
+  if (cerrada && !admin) h += '<p class="ch-cerr">🔒 El organizador cerró la charla</p>';
+  else if (vencida && !admin) h += '<p class="ch-cerr">La charla de este partido ya cerró</p>';
+  else h += `<form class="ch-f" id="fCharla">${!admin && !yoN ? `<input id="chNom" data-keep maxlength="30" autocomplete="off" list="jlcC" placeholder="Tu nombre" aria-label="Tu nombre"><datalist id="jlcC">${activos().map((j) => `<option value="${esc(j.nombre)}">`).join('')}</datalist>` : ''}
+      <div class="ch-in"><input id="chTxt" data-keep maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="Tu comentario" placeholder="${antes ? 'Escribí algo para agitar…' : 'Escribí tu comentario…'}"><button class="btn sm">Mandar</button></div></form>`;
+  h += `<div class="ch-pie"><a class="btn sm ghost" href="${esc(wa(mensajeCharla(p)))}" target="_blank" rel="noopener">📲 Compartir la charla</a>${admin ? `<button class="btn sm ghost" data-act="charlaCerrar" data-c="${cerrada ? 0 : 1}">${cerrada ? '🔓 Reabrir la charla' : '🔒 Cerrar la charla'}</button>` : avisoCharlaBtn()}</div></section>`;
+  return h;
+}
+// En el historial: la charla de cada partido se trae al abrirla
+function charlaHist(p) {
+  const n = +((D.charlaCuenta || {})[p.id] || 0); if (!n) return '';
+  const L = (S.charlaH || {})[p.id];
+  if (!L) return `<button class="ch-mas" data-act="verCharla" data-p="${p.id}">💬 Ver la charla (${n})</button>`;
+  return `<div class="ch-hist"><p class="lbl">💬 Charla del partido</p><ul class="ch-l">${L.map((c) => comentarioHtml(c, false, false)).join('')}</ul></div>`;
+}
+// Avisos de la charla para los jugadores (cada celular por separado)
+function avisoCharlaBtn() {
+  if (!S.avJ) { S.avJ = 'cargando'; setTimeout(revisarAvJ, 0); return ''; }
+  if (S.avJ === 'on') return '<button class="btn sm ghost" data-act="avJ" data-s="0">🔕 No avisarme</button>';
+  if (S.avJ === 'off') return '<button class="btn sm ghost" data-act="avJ" data-s="1">🔔 Avisarme cuando comenten</button>';
+  return '';
+}
+async function revisarAvJ() {
+  const s = soporteAvisos();
+  if (s !== 'ok') S.avJ = s;
+  else { try { const sub = await miSuscripcion(); S.avJ = sub && (await API.jugAvisos.estado(sub.endpoint)) ? 'on' : 'off'; } catch (e) { S.avJ = 'off'; } }
+  if (document.getElementById('charla') && !editando()) render();
+}
+async function activarAvJ() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Bloqueaste los avisos. Habilitalos en los ajustes del navegador para esta página.' : 'Tocá «Permitir» para recibir los avisos.');
+  if (API.demo) return API.jugAvisos.activar(epDemo());
+  const key = await API.avisos.clave(), reg = await regSW();
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+  const j = sub.toJSON();
+  return API.jugAvisos.activar(j.endpoint, j.keys.p256dh, j.keys.auth);
+}
+async function mandarComentario(f) {
+  const txt = f.querySelector('#chTxt'), nom = f.querySelector('#chNom'), texto = txt.value.trim();
+  if (!texto) { txt.focus(); return; }
+  const nombreC = esAdminVista() ? '' : getYo().nombre || (nom ? nom.value.trim() : '');
+  if (!esAdminVista() && !nombreC) { toast('Poné tu nombre para comentar'); if (nom) nom.focus(); return; }
+  if (ocupado) return; ocupado = true;
+  const btn = f.querySelector('button'); if (btn) btn.disabled = true;
+  try {
+    await API.comentar(D.partido.id, nombreC, texto);
+    txt.value = ''; delete txt.dataset.dirty;
+    S.charlaTodo = false; await recargar(); toast('Comentario enviado 💬');
+  } catch (e) { toast(e.message || 'No se pudo mandar el comentario'); }
+  finally { ocupado = false; if (btn) btn.disabled = false; }
+}
+function irCharla() {
+  S.tab = 'partido'; render();
+  setTimeout(() => { const c = document.getElementById('charla'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+}
+
+// ================= Tarjetas del grupo =================
+const TIPOS_T = [
+  { k: 'bronce', n: 'Bronce', r: 'Común', u: 0, p: 33, c: '#e0a676' },
+  { k: 'plata', n: 'Plata', r: 'Común', u: 5, p: 27, c: '#e6ecf5' },
+  { k: 'oro', n: 'Oro', r: 'Rara', u: 10, p: 22, c: '#ffd54a' },
+  { k: 'fuego', n: 'Fuego', r: 'Muy rara', u: 20, p: 9, c: '#ff9a2a' },
+  { k: 'noche', n: 'Noche de estadio', tag: 'Noche', r: 'Muy rara', u: 30, p: 6, c: '#9fbcff' },
+  { k: 'leyenda', n: 'Leyenda', r: 'Única', u: 50, p: 3, c: '#e3b8ff' }];
+const TIPO_T = Object.fromEntries(TIPOS_T.map((t) => [t.k, t]));
+const POS_T = { arquero: ['ARQ', 'Arquero'], defensor: ['DEF', 'Defensor'], medio: ['MED', 'Mediocampista'], delantero: ['DEL', 'Delantero'] };
+const SILUETA_T = `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="tjSk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9c39e"/><stop offset="1" stop-color="#b98458"/></linearGradient><linearGradient id="tjCm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a7bd5"/><stop offset="1" stop-color="#173b78"/></linearGradient></defs><path d="M28 200 C30 160 52 142 78 136 L122 136 C148 142 170 160 172 200 Z" fill="url(#tjCm)"/><path d="M82 136 L100 160 L118 136" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><rect x="88" y="112" width="24" height="28" rx="8" fill="url(#tjSk)"/><ellipse cx="100" cy="86" rx="30" ry="36" fill="url(#tjSk)"/><path d="M70 82 C68 52 86 44 100 44 C120 44 134 54 131 82 C126 66 112 62 100 62 C88 62 76 66 70 82 Z" fill="#2b1a10"/><ellipse cx="88" cy="70" rx="9" ry="5" fill="#fff" opacity=".25"/></svg>`;
+const miJid = () => (D.miTarjeta && D.miTarjeta.jugador_id) || null;
+const libresT = (pj) => TIPOS_T.filter((t) => pj >= t.u);
+// Racha: partidos seguidos que jugó, contando del último para atrás (según los equipos armados)
+function rachaDe(jid) {
+  let n = 0;
+  for (const p of [...(D.historial || [])].filter((x) => x.estado !== 'cancelado' && (x.resultado || window.terminado(x))).sort((a, b) => (a.fecha < b.fecha ? 1 : -1))) {
+    const e = p.equipos; if (!e || !(e.a || []).length) break;
+    if ([...(e.a || []), ...(e.b || [])].includes(jid)) n++; else break;
+  }
+  return n;
+}
+function datosCarta(jid) {
+  const j = (D.jugadores || []).find((x) => x.id === jid) || { nombre: '' }, st = (D.stats || []).find((s) => s.id === jid) || {};
+  const pr = (D.perfiles || []).find((x) => x.jugador_id === jid), mt = D.miTarjeta && D.miTarjeta.jugador_id === jid ? D.miTarjeta : null;
+  const tp = (D.tarjetas || []).find((t) => t.jugador_id === jid), ps = (D.posiciones || []).find((x) => x.jugador_id === jid);
+  const pj = mt ? +mt.pj : +st.jugados || 0, pg = +st.ganados || 0, mvp = mvpPorJugador()[jid] || 0;
+  const asi = +st.posibles ? Math.min(100, Math.round((100 * +st.jugados) / +st.posibles)) : 0;
+  const pos = (mt && mt.pos) || (tp && tp.pos) || (ps && ps.pos && ps.pos[0]) || null;
+  const media = Math.max(40, Math.min(99, Math.round(52 + asi * 0.2 + (pj ? pg / pj : 0) * 15 + mvp * 3 + Math.min(pj, 50) * 0.25)));
+  const nac = pr && /^\d{4}-\d\d-\d\d$/.test(pr.nacimiento || '') ? pr.nacimiento : null, md = mdPr(pr);
+  const fecha = nac ? `${nac.slice(8, 10)}/${nac.slice(5, 7)}/${nac.slice(0, 4)}` : md ? `${md.slice(3, 5)}/${md.slice(0, 2)}` : '';
+  return { j, pj, pg, mvp, asi, edad: edadPr(pr), fecha, club: pr && (pr.clubes || [])[0], racha: rachaDe(jid), media, pos };
+}
+function tarjetaHTML(jid, tipoK) {
+  const t = TIPO_T[tipoK] || TIPO_T.bronce, d = datosCarta(jid), foto = imgSegura(d.j.foto || ''), P = POS_T[d.pos] || ['JUG', 'Jugador'];
+  const nom = d.j.nombre || '', fs = Math.min(10, 135 / Math.max(1, nom.length));
+  const club = d.club && d.club.c ? `<span class="tj-esc">${insignia(d.club.c, 64, d.club.o)}</span>` : '';
+  return `<div class="tj"><div class="tj-dorso"><div class="tj-bola">${I3D.pelota}</div></div>
+    <div class="tj-cara t-${t.k}"><div class="tj-in"></div><div class="tj-dib"></div>
+      <div class="tj-foto">${foto ? `<img src="${esc(foto)}" alt="">` : SILUETA_T}</div>
+      <div class="tj-izq"><div class="tj-media">${d.media}</div><div class="tj-pos">${P[0]}</div><div class="tj-linea"></div>${club}<span class="tj-rare">${esc((t.tag || t.n).toUpperCase())}</span></div>
+      <div class="tj-nom" style="font-size:${fs.toFixed(2)}cqw">${esc(nom)}</div>
+      <div class="tj-st"><ul><li><b>${d.pj}</b><span>PJ</span></li><li><b>${d.pg}</b><span>PG</span></li><li><b>${d.mvp}</b><span>MVP</span></li></ul><i class="tj-sep"></i>
+        <ul><li><b>${d.asi}</b><span>ASI</span></li><li><b>${d.edad ?? '–'}</b><span>EDAD</span></li><li><b>${d.racha}</b><span>RACHA</span></li></ul></div>
+      <div class="tj-pie">${d.fecha ? '🎂 ' + esc(d.fecha) + ' · ' : ''}${esc(P[1].toUpperCase())}</div>
+      <div class="tj-holo"></div><div class="tj-brilla"></div></div></div>`;
+}
+// Holograma: la tarjeta sigue al dedo o se mueve sola
+function holoVivo(zona, carta, vivo) {
+  let toca = false; const t0 = performance.now();
+  const mover = (px, py) => { const s = carta.style;
+    s.setProperty('--ry', ((px - 0.5) * 30).toFixed(2) + 'deg'); s.setProperty('--rx', ((0.5 - py) * 26).toFixed(2) + 'deg');
+    s.setProperty('--hx', (px * 100).toFixed(1) + '%'); s.setProperty('--hy', (py * 100).toFixed(1) + '%');
+    s.setProperty('--gx', (px * 100).toFixed(1) + '%'); s.setProperty('--gy', (py * 100).toFixed(1) + '%'); };
+  const desde = (e) => { const r = zona.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return [Math.min(1, Math.max(0, (p.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (p.clientY - r.top) / r.height))]; };
+  zona.addEventListener('pointermove', (e) => { if (vivo()) { toca = true; mover(...desde(e)); } });
+  zona.addEventListener('pointerleave', () => { toca = false; });
+  zona.addEventListener('touchmove', (e) => { if (vivo()) { toca = true; mover(...desde(e)); e.preventDefault(); } }, { passive: false });
+  zona.addEventListener('touchend', () => { toca = false; });
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (function loop(t) {
+    if (!zona.isConnected) return;
+    if (vivo() && !toca && !quieto) { const k = (t - t0) / 1000; mover(0.5 + Math.sin(k * 0.9) * 0.32, 0.45 + Math.cos(k * 0.7) * 0.22); }
+    requestAnimationFrame(loop);
+  })(t0);
+}
+function capaT(html, cls) {
+  document.querySelectorAll('.tjx').forEach((x) => x.remove());
+  const f = document.createElement('div'); f.className = 'tjx ' + (cls || ''); f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true');
+  f.innerHTML = `<button class="tjx-x" data-tj="cerrar" aria-label="Cerrar">✕</button>${html}`;
+  document.body.appendChild(f); document.body.classList.add('rc-abierto');
+  const tecla = (e) => { if (e.key === 'Escape') cerrarT(); };
+  document.addEventListener('keydown', tecla); f._tecla = tecla;
+  return f;
+}
+function cerrarT() {
+  document.querySelectorAll('.tjx').forEach((x) => { if (x._tecla) document.removeEventListener('keydown', x._tecla); x.remove(); });
+  document.body.classList.remove('rc-abierto');
+}
+// Ver una tarjeta en grande
+function verTarjeta(jid, tipoK) {
+  const t = TIPO_T[tipoK] || TIPO_T.bronce, mia = jid === miJid(), admin = esAdminVista(), d = (D.tarjetas || []).find((x) => x.jugador_id === jid);
+  const f = capaT(`<div class="tjx-esc" id="tjEsc"><div class="tjx-pos quieta"><div class="tjx-carta" id="tjCarta">${tarjetaHTML(jid, t.k)}</div></div><div class="tjx-sombra"></div></div>
+    <div class="tjx-info">${d || mia ? `<b style="color:${t.c}">${esc(t.n)}</b><span>${esc(t.r)}${d && d.cantidad > 1 && mia ? ` · tenés ${d.cantidad} tarjetas` : ''}</span>` : `<b>${esc(nombre(jid))}</b><span>Todavía no abrió su sobre</span>`}</div>
+    <div class="tjx-bot">${mia ? `<label class="btn full">📸 ${fotoJug(jid) ? 'Cambiar mi foto' : 'Poner mi foto'}<input type="file" accept="image/*" data-tfoto="yo" hidden></label><button class="btn ghost full" data-tj="coleccion">🃏 Ver mi colección</button>` : ''}
+      ${admin && !mia ? `<label class="btn full">📸 ${fotoJug(jid) ? 'Cambiarle la foto' : 'Ponerle foto'}<input type="file" accept="image/*" data-tfoto="${jid}" hidden></label>` : ''}
+      <p class="tjx-tip">Mové la tarjeta con el dedo para ver el holograma</p></div>`);
+  holoVivo(f.querySelector('#tjEsc'), f.querySelector('#tjCarta'), () => true);
+}
+// Mi colección: las 6 tarjetas, las que tengo, las que me pueden tocar y las bloqueadas
+function verColeccion() {
+  const mt = D.miTarjeta; if (!mt) return;
+  const pj = +mt.pj, jid = mt.jugador_id, tengo = {}; (mt.tarjetas || []).forEach((x) => (tengo[x.tipo] = (tengo[x.tipo] || 0) + 1));
+  const L = libresT(pj), tot = L.reduce((a, x) => a + x.p, 0), n = TIPOS_T.length, pos = (i) => (i + 0.5) / n;
+  let fr = 1; for (let i = 0; i < n - 1; i++) if (pj < TIPOS_T[i + 1].u) { fr = pos(i) + ((pj - TIPOS_T[i].u) / (TIPOS_T[i + 1].u - TIPOS_T[i].u)) * (pos(i + 1) - pos(i)); break; }
+  const sig = TIPOS_T.find((t) => pj < t.u);
+  capaT(`<div class="tjc"><h2>Mi colección</h2>
+    <p class="tjc-sub"><b>${pj}</b> ${pj === 1 ? 'partido jugado' : 'partidos jugados'} · ${(mt.tarjetas || []).length} ${(mt.tarjetas || []).length === 1 ? 'tarjeta' : 'tarjetas'}</p>
+    <div class="tjc-barra"><i style="width:${(fr * 100).toFixed(1)}%"></i>${TIPOS_T.map((t, i) => `<span class="${pj >= t.u ? 'ok' : ''}" style="left:${pos(i) * 100}%"></span>`).join('')}</div>
+    <div class="tjc-hitos">${TIPOS_T.map((t) => `<span><b>${t.u}</b>${esc(t.tag || t.n)}</span>`).join('')}</div>
+    <p class="tjc-sig">${sig ? `La próxima, <b>${esc(sig.n)}</b>, se abre a los ${sig.u} partidos.` : '¡Ya abriste todas! Te puede tocar hasta la Leyenda.'} Te llega un sobre cada 5 partidos${mt.pendientes ? '' : ` (el próximo, a los ${mt.proximo})`}.</p>
+    ${mt.pendientes ? `<button class="btn full" data-tj="sobre">🎁 Abrir ${mt.pendientes === 1 ? 'tu sobre' : `tus ${mt.pendientes} sobres`}</button>` : ''}
+    <div class="tjc-g">${TIPOS_T.map((t) => {
+      const bloq = pj < t.u, tiene = tengo[t.k] || 0;
+      return `<div class="tjc-i${bloq ? ' bloq' : tiene ? '' : ' falta'}"${tiene ? ` role="button" tabindex="0" data-tj="ver" data-t="${t.k}"` : ''}><div class="tjc-m">${tarjetaHTML(jid, t.k)}${bloq ? `<span class="tjc-lock">🔒<br>A los ${t.u} partidos</span>` : !tiene ? '<span class="tjc-lock">Todavía no<br>te tocó</span>' : ''}${tiene > 1 ? `<span class="tjc-x">×${tiene}</span>` : ''}</div>
+        <b>${esc(t.n)}</b><small>${bloq ? `Te faltan ${t.u - pj} partidos` : `${esc(t.r)} · ${Math.round((t.p / tot) * 100)}%`}</small></div>`;
+    }).join('')}</div></div>`, 'tjx-col');
+}
+// Abrir el sobre: tiembla, se corta, sale la luz del color de la tarjeta y la tarjeta sale girando
+function abrirSobreUI() {
+  const mt = D.miTarjeta; if (!mt || !mt.pendientes) return;
+  const f = capaT(`<p class="tjx-tit" id="tjTit">¡Te llegó un sobre! ¿Qué tarjeta te tocará?</p>
+    <div class="tjx-esc" id="tjEsc"><div class="tjs-luz" id="tjLuz"></div>
+      <div class="tjs-sobre" id="tjSobre" role="button" tabindex="0" aria-label="Abrir el sobre">
+        <div class="tjs-cuerpo"><div class="tjs-rayas"></div><div class="tjs-brillo"></div><div class="tjs-marca"><div class="tjs-bola">${I3D.pelota}</div><b>SOBRE DEL GRUPO</b><small>${esc(D.config.nombre)}</small><span>1 TARJETA</span></div></div>
+        <div class="tjs-tapa"><div class="tjs-rayas"></div><div class="tjs-brillo"></div></div></div>
+      <div class="tjx-pos" id="tjPos"><div class="tjx-carta" id="tjCarta"></div></div><div class="tjx-sombra" id="tjSom"></div><div class="tjs-chispas" id="tjCh"></div></div>
+    <p class="tjx-toca" id="tjToca">Tocá el sobre para abrirlo</p>
+    <div class="tjx-info" id="tjInfo" hidden></div><div class="tjx-bot" id="tjBot" hidden></div><div class="tjs-flash" id="tjFlash"></div>`, 'tjx-sob');
+  const $f = (id) => f.querySelector('#' + id), sobre = $f('tjSobre'); let yendo = false;
+  holoVivo($f('tjEsc'), $f('tjCarta'), () => $f('tjPos').classList.contains('quieta'));
+  const abrir = async () => {
+    if (yendo) return; yendo = true; $f('tjToca').hidden = true;
+    sobre.classList.add('tiembla');
+    let r; try { r = await API.abrirSobre(); } catch (e) { sobre.classList.remove('tiembla'); $f('tjToca').hidden = false; $f('tjToca').textContent = e.message || 'No se pudo abrir el sobre'; yendo = false; return; }
+    const t = TIPO_T[r.tipo] || TIPO_T.bronce, rara = t.r === 'Muy rara' || t.r === 'Única';
+    D.miTarjeta = r.tarjeta || D.miTarjeta;
+    $f('tjCarta').innerHTML = tarjetaHTML(miJid() || mt.jugador_id, t.k);
+    $f('tjLuz').style.setProperty('--lz', t.c); $f('tjFlash').style.setProperty('--fl', rara ? t.c : '#fff'); $f('tjCh').style.setProperty('--ch', t.c);
+    if (rara) sobre.classList.add('fuerte');
+    const espera = rara ? 960 : 560;
+    setTimeout(() => { sobre.classList.remove('tiembla', 'fuerte'); sobre.classList.add('corta'); $f('tjLuz').classList.add('ya'); }, espera);
+    setTimeout(() => sobre.classList.add('cae'), espera + 140);
+    setTimeout(() => {
+      $f('tjFlash').classList.add('ya'); $f('tjPos').classList.add('sale'); $f('tjSom').classList.add('ya');
+      const ch = $f('tjCh'); for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 150, el = document.createElement('i');
+        el.style.setProperty('--dx', Math.cos(a) * d + 'px'); el.style.setProperty('--dy', Math.sin(a) * d + 'px'); el.style.animationDelay = Math.random() * 0.15 + 's'; ch.appendChild(el); }
+    }, espera + 340);
+    setTimeout(() => {
+      $f('tjPos').classList.add('quieta'); $f('tjTit').textContent = 'Tu tarjeta del grupo';
+      const pend = (D.miTarjeta && D.miTarjeta.pendientes) || 0, sinFoto = !fotoJug(miJid());
+      $f('tjInfo').innerHTML = `<b style="color:${t.c}">¡Te tocó ${esc(t.n)}!</b><span>${esc(t.r)}</span>`; $f('tjInfo').hidden = false;
+      $f('tjBot').innerHTML = (sinFoto ? `<p class="tjx-preg">📸 ¿Le ponés tu foto?</p><div class="dos"><label class="btn">Subir foto<input type="file" accept="image/*" data-tfoto="yo" hidden></label><button class="btn ghost" data-tj="listo">Más tarde</button></div>` : '')
+        + (pend ? `<button class="btn${sinFoto ? ' ghost' : ''} full" data-tj="sobre">🎁 Abrir el siguiente (${pend})</button>` : '')
+        + (sinFoto ? '' : `<button class="btn${pend ? ' ghost' : ''} full" data-tj="listo">Listo</button>`);
+      $f('tjBot').hidden = false;
+    }, espera + 2100);
+  };
+  sobre.addEventListener('click', abrir);
+  sobre.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+}
+// Aviso arriba de Partido cuando hay sobres sin abrir
+function avisoSobre() {
+  const mt = D.miTarjeta; if (!mt || !mt.pendientes) return '';
+  const primera = !(mt.tarjetas || []).length;
+  return `<button class="tj-aviso" data-tj="sobre"><span class="tj-aviso-i" aria-hidden="true">🎁</span><span><b>${primera ? '¡Te llegó tu primer sobre!' : mt.pendientes === 1 ? '¡Tenés un sobre para abrir!' : `¡Tenés ${mt.pendientes} sobres para abrir!`}</b><small>Abrilo y mirá qué tarjeta te toca</small></span><i aria-hidden="true">›</i></button>`;
+}
+// En Perfil: mi tarjeta
+function miTarjetaPerfil() {
+  const mt = D && D.miTarjeta, tit = '<p class="lbl" style="margin:16px 0 8px">🃏 Mi tarjeta</p>';
+  if (!mt) return getYo().nombre ? `${tit}<p class="hint" style="margin:0">Anotate a un partido desde este celular y te llega tu primer sobre 🎁</p>` : '';
+  const best = (D.tarjetas || []).find((t) => t.jugador_id === mt.jugador_id), n = (mt.tarjetas || []).length;
+  if (!n) return `${tit}${mt.pendientes ? `<button class="btn full" data-tj="sobre">🎁 Abrir mi primer sobre</button>` : '<p class="hint" style="margin:0">Jugá tu primer partido y te llega tu primer sobre 🎁</p>'}`;
+  const tipo = best ? best.tipo : mt.tarjetas[mt.tarjetas.length - 1].tipo;
+  return `${tit}<div class="tj-perf"><button class="tj-mini" data-tj="ver" data-j="${mt.jugador_id}" data-t="${tipo}" aria-label="Ver mi tarjeta en grande"><div class="tj-box">${tarjetaHTML(mt.jugador_id, tipo)}</div></button>
+    <div class="tj-perf-d"><b>${esc((TIPO_T[tipo] || TIPO_T.bronce).n)}</b><small>${n} ${n === 1 ? 'tarjeta' : 'tarjetas'} · ${mt.pj} ${+mt.pj === 1 ? 'partido' : 'partidos'}</small>
+      ${mt.pendientes ? `<button class="btn sm" data-tj="sobre">🎁 Abrir sobre (${mt.pendientes})</button>` : `<small>Próximo sobre a los ${mt.proximo} partidos</small>`}
+      <button class="btn sm ghost" data-tj="coleccion">Ver mi colección</button>
+      <label class="btn sm ghost">📸 ${fotoJug(mt.jugador_id) ? 'Cambiar foto' : 'Poner foto'}<input type="file" accept="image/*" data-tfoto="yo" hidden></label></div></div>`;
+}
+// En Estadísticas: las tarjetas de todos (el organizador ve también a los que todavía no tienen, para ponerles foto)
+function tarjetasGrupo(admin) {
+  const T = D.tarjetas || [], L = admin ? activos().map((j) => ({ jugador_id: j.id, tipo: (T.find((t) => t.jugador_id === j.id) || {}).tipo || null }))
+    : T.filter((t) => activos().some((j) => j.id === t.jugador_id));
+  if (!L.length) return '';
+  L.sort((a, b) => (TIPOS_T.findIndex((t) => t.k === b.tipo) - TIPOS_T.findIndex((t) => t.k === a.tipo)) || nombre(a.jugador_id).localeCompare(nombre(b.jugador_id), 'es'));
+  const abierta = !!S.tjGrupo;
+  return `<details class="card tj-grupo" id="tjGrupo"${abierta ? ' open' : ''}><summary><span aria-hidden="true">🃏</span><span><b>Tarjetas del grupo</b><small>${T.length} ${T.length === 1 ? 'jugador ya abrió su sobre' : 'jugadores ya abrieron su sobre'}${admin ? ' · tocá una para ponerle foto' : ''}</small></span><i aria-hidden="true">›</i></summary>
+    ${abierta ? `<div class="tj-grilla">${L.map((x) => `<button class="tj-gi" data-tj="ver" data-j="${x.jugador_id}" data-t="${x.tipo || 'bronce'}"><div class="tj-box${x.tipo ? '' : ' sin'}">${tarjetaHTML(x.jugador_id, x.tipo || 'bronce')}</div><b>${esc(nombre(x.jugador_id))}</b><small>${x.tipo ? esc(TIPO_T[x.tipo].n) : 'Sin sobre todavía'}</small></button>`).join('')}</div>` : ''}</details>`;
+}
+document.addEventListener('toggle', (e) => { if (e.target && e.target.id === 'tjGrupo' && !!S.tjGrupo !== e.target.open) { S.tjGrupo = e.target.open; if (S.tjGrupo) render(); } }, true);
+// Foto de la tarjeta: se acomoda con el mismo editor del MVP y se sube chica
+async function fotoTarjeta(blob) {
+  const im = await createImageBitmap(blob), cv = document.createElement('canvas'); cv.width = 540; cv.height = 675;
+  cv.getContext('2d').drawImage(im, 0, 0, 540, 675); if (im.close) im.close();
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo preparar la foto'))), 'image/jpeg', 0.85));
+}
+document.addEventListener('change', async (e) => {
+  const inp = e.target; if (!inp.dataset || !inp.dataset.tfoto || !inp.files || !inp.files[0]) return;
+  const quien = inp.dataset.tfoto, file = inp.files[0]; inp.value = '';
+  let img; try { img = await abrirImagen(file); } catch (err) { toast(err.message || 'Ese archivo no parece una foto'); return; }
+  cerrarT();
+  editorFoto(img, async (blob) => {
+    toast('Subiendo la foto…');
+    try {
+      const url = await API.subirFotoTarjeta(await fotoTarjeta(blob), (D.grupo && D.grupo.slug) || 'grupo');
+      if (quien === 'yo') await API.ponerFoto(url); else await API.admin.fotoJugador(+quien, url);
+      await recargar();
+      toast('Foto de la tarjeta guardada 📸');
+      const jid = quien === 'yo' ? miJid() : +quien, t = (D.tarjetas || []).find((x) => x.jugador_id === jid);
+      if (jid) verTarjeta(jid, t ? t.tipo : 'bronce');
+    } catch (err) { toast(err.message || 'No se pudo subir la foto'); }
+  });
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tj]'); if (!b) return;
+  const a = b.dataset.tj;
+  if (a === 'cerrar' || a === 'listo') { cerrarT(); if (a === 'listo') recargar(); return; }
+  if (a === 'sobre') { abrirSobreUI(); return; }
+  if (a === 'coleccion') { verColeccion(); return; }
+  if (a === 'ver') verTarjeta(+(b.dataset.j || miJid()), b.dataset.t);
+});
+
 // ---------- Feriados (nacionales, Ley 27.399 + decretos) ----------
 // Respaldo fijo; cuando responde api.argentinadatos.com se suman los decretos nuevos (puentes, traslados) sin tocar la app.
 const FERIADOS_BASE = {
@@ -788,7 +1091,7 @@ function historialSeccion() {
   const H = historial(); if (!H.length) return '';
   const ver = S.histTodos ? H : H.slice(0, 6);
   return `<section class="card" id="historial"><h2>📅 Historial de partidos</h2>
-    <div class="hlista">${ver.map((p) => { const r = resultadoHist(p); return `<details class="hrow"><summary><span class="hf"><b>${esc(fechaPildora(p))}</b>${mvpFila(p)}</span><span class="hchip ${r.cl}">${r.t.replace('Ganó ', '')}</span></summary>${mvpFotoHist(p)}${equiposHist(p)}</details>`; }).join('')}</div>
+    <div class="hlista">${ver.map((p) => { const r = resultadoHist(p); const nc = +((D.charlaCuenta || {})[p.id] || 0); return `<details class="hrow" id="hrow-${p.id}"><summary><span class="hf"><b>${esc(fechaPildora(p))}</b>${mvpFila(p)}${nc ? `<span class="hch">💬 ${nc}</span>` : ''}</span><span class="hchip ${r.cl}">${r.t.replace('Ganó ', '')}</span></summary>${mvpFotoHist(p)}${equiposHist(p)}${charlaHist(p)}</details>`; }).join('')}</div>
     ${H.length > ver.length ? `<button class="btn ghost full" style="margin-top:10px" data-act="histVer">Ver los ${H.length} partidos</button>` : ''}</section>`;
 }
 
@@ -1376,16 +1679,16 @@ function vPublica() {
   let cuerpo;
   if (t === 'partido') {
     cuerpo = (limpio()
-      ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${cumplesSemana()}${mvpAnteriorCard()}${lugar(false)}${encuestasJ()}${cumpleanosLista()}${sugerir()}`
-      : esConv() ? cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + convocadosLista() + formacion(false) + pagar(false) + climaPublico() + encuestasJ() + cumpleanosLista() + sugerir()
-      : cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + pagar(false) + climaPublico() + amigos() + encuestasJ() + cumpleanosLista() + sugerir());
+      ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${cumplesSemana()}${mvpAnteriorCard()}${charlaCard(false)}${lugar(false)}${encuestasJ()}${cumpleanosLista()}${sugerir()}`
+      : esConv() ? cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + convocadosLista() + charlaCard(false) + formacion(false) + pagar(false) + climaPublico() + encuestasJ() + cumpleanosLista() + sugerir()
+      : cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + charlaCard(false) + pagar(false) + climaPublico() + amigos() + encuestasJ() + cumpleanosLista() + sugerir());
   } else if (t === 'equipos') {
     cuerpo = limpio() ? vacio(sinPartido) : esConv() ? (formacion(false) || vacio('El organizador todavía no armó la formación. Cuando esté, la vas a ver acá.'))
       : (formacion(false) || equipos(false) || vacio(sinPartido));
   } else if (t === 'tercer') {
     cuerpo = (!limpio() && tercerTiempo(false)) || (D.partido && comidaAbierta() && tercerTiempo(false)) || vacio(sinPartido);
   } else if (t === 'stats') {
-    cuerpo = (botonResumen() + estadisticas()) || vacio('Todavía no hay estadísticas.');
+    cuerpo = (botonResumen() + estadisticas() + tarjetasGrupo(false)) || vacio('Todavía no hay estadísticas.');
   } else {
     const todos = S.histTodos; S.histTodos = true;
     cuerpo = historialSeccion() || vacio('Todavía no hay partidos anteriores.');
@@ -1394,7 +1697,7 @@ function vPublica() {
   // El aviso de encuesta va arriba de todo, justo debajo del nombre del grupo
   const nav = navGrupo(), arriba = t === 'partido' ? cabecera(true) : nav;
   const sinNav = arriba.startsWith(nav) ? arriba.slice(nav.length) : arriba;
-  return (arriba.startsWith(nav) ? nav : '') + (avisoRespuesta() + avisoMvp() + avisoEncuesta()).split('</div></div><div class="wrap avisos">').join('</div>') + (t === 'partido' && avisoResumen() ? `<div class="wrap wr-arriba">${avisoResumen()}</div>` : '') + sinNav + `<div class="wrap">${cuerpo}</div>` + pie(false)
+  return (arriba.startsWith(nav) ? nav : '') + (avisoRespuesta() + avisoMvp() + avisoEncuesta()).split('</div></div><div class="wrap avisos">').join('</div>') + (t === 'partido' && (avisoResumen() || avisoSobre()) ? `<div class="wrap wr-arriba">${avisoSobre()}${avisoResumen()}</div>` : '') + sinNav + `<div class="wrap">${cuerpo}</div>` + pie(false)
     + `<nav class="tabbar t5" aria-label="Secciones">${TABS_J.map(([k, l]) => `<button data-act="tabJ" data-t="${k}" aria-pressed="${t === k}">${ICONOS[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
@@ -1755,8 +2058,8 @@ function vAdmin() {
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) { tabs.push(['dueno', 'Dueño']); if (S.duenoMsj === undefined) setTimeout(cargarDuenoMsj, 0); }
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
-  const cuerpo = { partido: () => avisoResumen() + avisoPagos() + avisoFeriados() + avisoSugerencias() + cumplesSemana() + tPartido() + encuestasJ(true) + cumpleanosLista() + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => ((D.sugerencias || []).some((x) => !x.leida) ? sugerenciasAdmin() + botonResumen() + estadisticas() + historialSeccion() + statsAdmin()
-      : botonResumen() + estadisticas() + historialSeccion() + statsAdmin() + sugerenciasAdmin()), ajustes: tAjustes, dueno: tDueno }[S.tab]();
+  const cuerpo = { partido: () => avisoSobre() + avisoResumen() + avisoPagos() + avisoFeriados() + avisoSugerencias() + cumplesSemana() + tPartido() + charlaCard(true) + encuestasJ(true) + cumpleanosLista() + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => ((D.sugerencias || []).some((x) => !x.leida) ? sugerenciasAdmin() + botonResumen() + estadisticas() + tarjetasGrupo(true) + historialSeccion() + statsAdmin()
+      : botonResumen() + estadisticas() + tarjetasGrupo(true) + historialSeccion() + statsAdmin() + sugerenciasAdmin()), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   const nav = navGrupo(), cab = cabecera();
   return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>`;
 }
@@ -3676,6 +3979,11 @@ document.addEventListener('click', (e) => {
     case 'verFoto': verFoto(b.getAttribute('src')); break;
     case 'resumen': abrirResumen({ anio: +b.dataset.anio || anioResumen(), mes: +b.dataset.mes || null }); break;
     case 'irBuzon': irBuzon(); break;
+    case 'charlaTodo': S.charlaTodo = !S.charlaTodo; render(); break;
+    case 'borrarCom': hacer(() => API.borrarComentario(+b.dataset.id), 'Comentario borrado'); break;
+    case 'charlaCerrar': { const c = b.dataset.c === '1'; hacer(() => API.admin.charla(D.partido.id, c), c ? 'Charla cerrada 🔒' : 'Charla abierta de nuevo'); break; }
+    case 'avJ': { const si = b.dataset.s === '1'; hacer(async () => { if (si) await activarAvJ(); else { const sub = await miSuscripcion(); if (sub) await API.jugAvisos.desactivar(sub.endpoint); } S.avJ = si ? 'on' : 'off'; }, si ? 'Listo, te avisamos cuando comenten 🔔' : 'Ya no te avisamos de la charla'); break; }
+    case 'verCharla': { const pid = +b.dataset.p; API.charla(pid).then((L) => { S.charlaH = { ...(S.charlaH || {}), [pid]: L || [] }; render(); }, (e) => toast(e.message || 'No se pudo traer la charla')); break; }
     case 'encAbrir': S.encAbierta = true; render(); { const el = document.getElementById('encuestas'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
     case 'verRespuestas': { marcarSugVistas(); S.sugAbierta = true; S.tabJ = 'partido'; render(); const el = document.getElementById('sugerencias'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'sugLeida': hacer(() => API.admin.sugLeida(+b.dataset.id, b.dataset.l === '1'), b.dataset.l === '1' ? 'Marcada como leída' : 'Marcada como no leída'); break;
@@ -3729,6 +4037,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target, v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+  if (f.id === 'fCharla') { mandarComentario(f); return; }
   if (f.id === 'fPerfAdm') {
     const jid = +f.dataset.id, nac = v('nac'), clubes = [];
     for (let i = 0; i < 3; i++) { const c = v('c' + i); if (clubDe(c) || c === 'otro') clubes.push({ c, o: c === 'otro' ? v('o' + i).slice(0, 40) : '' }); }
@@ -3961,7 +4270,8 @@ async function grupoDeEsteCelular(cliente) {
   } catch (e) {}
   await recargar();
   if (S.bienvenida) { toast(S.bienvenida); S.bienvenida = null; }
-  try { const q = new URLSearchParams(location.search); if (q.get('ir') === 'buzon') { q.delete('ir'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); if (esAdminVista()) irBuzon(); } } catch (e) {}
+  try { const q = new URLSearchParams(location.search); if (q.get('ir') === 'charla') { q.delete('ir'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); setTimeout(irCharla, 0); }
+  if (q.get('ir') === 'buzon') { q.delete('ir'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); if (esAdminVista()) irBuzon(); } } catch (e) {}
   // Recordar el grupo de este celular, para cuando abra la dirección sola (o la app instalada)
   try {
     if (GRUPO && D && !D.sinGrupo) localStorage.setItem('futbol-ultimo-grupo', GRUPO);

@@ -60,7 +60,8 @@
               reciente: !d.esActual && !!partido && window.reciente(partido), jugadores: d.jugadores || [], stats: d.stats || [],
               inscripciones: d.inscripciones || [], comida: d.comida || [], registros: d.registros || [], celulares: d.celulares || [], gastos: d.gastos || [],
               totalJugados: jugados.length, encuestas: d.encuestas || [], votos: d.votos || [], mis: d.mis || { votos: {}, creadas: [] },
-              sugerencias: d.sugerencias || [], misSugerencias: d.misSugerencias || [], posiciones: d.posiciones || []
+              sugerencias: d.sugerencias || [], misSugerencias: d.misSugerencias || [], posiciones: d.posiciones || [],
+              charla: d.charla || [], charlaCuenta: d.charlaCuenta || {}, tarjetas: d.tarjetas || [], miTarjeta: d.miTarjeta || null
             };
           }
           if (!/cargar_todo|function|schema cache/i.test(r.error.message || '')) throw new Error(r.error.message);
@@ -166,6 +167,24 @@
       cerrarEncuesta: (e, c, disp) => q(sb.rpc('cerrar_encuesta', { p_encuesta: e, p_cerrada: c, p_dispositivo: disp || '' })),
       borrarEncuesta: (e, disp) => q(sb.rpc('borrar_encuesta', { p_encuesta: e, p_dispositivo: disp || '' })),
       sugerir: async (texto, nombre, disp, equipo) => { const r = await q(sb.rpc('enviar_sugerencia', { p_texto: texto, p_nombre: nombre || '', p_dispositivo: disp, p_equipo: equipo || '' })); avisar(); return r; },
+      // Charla del partido (actualización 39)
+      comentar: async (pid, nombre, texto) => { const r = await q(sb.rpc('comentar', { p_partido: pid, p_nombre: nombre || '', p_texto: texto, p_dispositivo: window.miDispositivo() })); avisar(); return r; },
+      borrarComentario: (id) => q(sb.rpc('borrar_comentario', { p_id: id, p_dispositivo: window.miDispositivo() })),
+      charla: (pid) => q(sb.rpc('charla_publica', { p_partido: pid, p_dispositivo: window.miDispositivo() })),
+      jugAvisos: {
+        activar: (e, p, a) => q(sb.rpc('jugador_avisos', { p_dispositivo: window.miDispositivo(), p_endpoint: e, p_p256dh: p, p_auth: a, p_si: true })),
+        desactivar: (e) => q(sb.rpc('jugador_avisos', { p_dispositivo: window.miDispositivo(), p_endpoint: e, p_p256dh: '', p_auth: '', p_si: false })),
+        estado: (e) => sb.rpc('jugador_avisos_estado', { p_endpoint: e }).then((r) => !r.error && !!r.data, () => false),
+      },
+      // Tarjetas del grupo (actualización 39)
+      abrirSobre: () => q(sb.rpc('abrir_sobre', { p_dispositivo: window.miDispositivo() })),
+      ponerFoto: (url) => q(sb.rpc('poner_foto', { p_dispositivo: window.miDispositivo(), p_url: url || '' })),
+      async subirFotoTarjeta(blob, slug) {
+        const path = String(slug || 'grupo').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.jpg';
+        const { error } = await sb.storage.from('tarjetas').upload(path, blob, { contentType: 'image/jpeg' });
+        if (error) throw new Error(/size|large|grande/i.test(error.message || '') ? 'La foto es muy pesada' : 'No se pudo subir la foto');
+        return sb.storage.from('tarjetas').getPublicUrl(path).data.publicUrl;
+      },
       quienSoy: (disp) => sb.rpc('quien_soy', { p_dispositivo: disp }).then((r) => r.data || null, () => null),
       registrar: (nombre, accion, disp, equipo) => sb.rpc('registrar', { p_nombre: nombre, p_accion: accion, p_dispositivo: disp, p_equipo: equipo }).then(() => {}, () => {}),
       async sesion() {
@@ -238,6 +257,8 @@
         estado: (p, e) => q(sb.rpc('estado_juego', { p_partido: p, p_estado: e })),
         mvpCerrar: (p, c) => q(sb.rpc('mvp_cerrar', { p_partido: p, p_cerrar: c })),
         mvpFoto: (p, url) => q(sb.rpc('mvp_foto', { p_partido: p, p_url: url || '' })),
+        charla: (p, cerrada) => q(sb.rpc('admin_charla', { p_partido: p, p_cerrada: cerrada })),
+        fotoJugador: (j, url) => q(sb.rpc('admin_foto_jugador', { p_jugador: j, p_url: url || '' })),
         linkJugador: (j) => q(sb.rpc('admin_link_jugador', { p_jugador: j })),
         tercerSigue: (p, s) => q(sb.rpc('tercer_tiempo_sigue', { p_partido: p, p_sigue: s })),
         sugLeida: (id, l) => q(sb.from('sugerencias').update({ leida: l }).eq('id', id)),
@@ -462,9 +483,42 @@
     const run = (fn) => { try { const v = fn(); save(); return ok(v); } catch (e) { return Promise.reject(e); } };
     const adm = (fn) => run(() => { if (!logueado) throw new Error('Solo el organizador puede hacer esto'); return fn(); });
 
+    // ---- Charla y tarjetas (demo) ----
+    const TIPOS_T = [['bronce', 0, 33], ['plata', 5, 27], ['oro', 10, 22], ['fuego', 20, 9], ['noche', 30, 6], ['leyenda', 50, 3]];
+    const ORDEN_T = Object.fromEntries(TIPOS_T.map((t, i) => [t[0], i]));
+    function quienSync(disp) {
+      const c = DB.celulares[disp];
+      if (c && c.jugador_id) return DB.jugadores.find((j) => j.id === c.jugador_id) || null;
+      const r = [...DB.registros].reverse().find((x) => x.dispositivo === disp && x.accion === 'voy');
+      return r ? DB.jugadores.find((j) => j.id === r.jugador_id) || null : null;
+    }
+    const pjDe = (jid) => DB.ins.filter((i) => i.jugador_id === jid && i.estado === 'anotado' && (() => { const p = part(i.partido_id); return p && p.estado !== 'cancelado' && (window.terminado(p) || p.resultado); })()).length;
+    const hitosDe = (pj) => (pj < 1 ? [] : [1, ...Array.from({ length: Math.floor(pj / 5) }, (_, i) => (i + 1) * 5)]);
+    const sortearT = (hito, rnd = Math.random()) => { const L = TIPOS_T.filter((t) => t[1] <= hito), tot = L.reduce((a, t) => a + t[2], 0); let x = rnd * tot; for (const t of L) { if ((x -= t[2]) < 0) return t[0]; } return L[0][0]; };
+    function semillaCharla() {
+      if (DB.tarjetas && DB.comentarios) return;
+      DB.tarjetas = DB.tarjetas || []; DB.comentarios = DB.comentarios || []; DB.avisosJ = DB.avisosJ || [];
+      // tarjetas ya abiertas por varios jugadores del ejemplo (el sorteo fijo, para que se vea igual siempre)
+      DB.jugadores.forEach((j, n) => { if (n % 3 === 2) return; hitosDe(pjDe(j.id)).forEach((h, k) => DB.tarjetas.push({ jugador_id: j.id, hito: h, tipo: sortearT(h, ((j.id * 37 + k * 53) % 100) / 100), creado: sello() })); });
+      const a = actual(), L = a ? DB.ins.filter((i) => i.partido_id === a.id && i.estado === 'anotado').map((i) => DB.jugadores.find((j) => j.id === i.jugador_id)).filter(Boolean) : [];
+      [['¿Quién lleva la pelota? La mía está pinchada 😅'], ['Yo la llevo 👍'], ['Hoy no me gana nadie, vengo afilado 🔥']].forEach(([t], k) => {
+        if (L[k]) DB.comentarios.push({ id: ++DB.seq, partido_id: a.id, jugador_id: L[k].id, nombre: L[k].nombre, texto: t, dispositivo: 'demo-otro-' + k, organizador: false, creado: new Date(Date.now() - (95 - k * 40) * 60000).toISOString() });
+      });
+      save();
+    }
+    const charlaDe = (pid, disp) => (DB.comentarios || []).filter((c) => c.partido_id === pid).map((c) => ({ id: c.id, jugador_id: c.jugador_id, nombre: c.nombre, texto: c.texto, organizador: c.organizador, creado: c.creado, mio: !!disp && disp.length >= 8 && c.dispositivo === disp }));
+    function miTarjetaDe(disp) {
+      const j = quienSync(disp); if (!j) return null;
+      const pj = pjDe(j.id), T = (DB.tarjetas || []).filter((t) => t.jugador_id === j.id).sort((a, b) => a.hito - b.hito);
+      return { jugador_id: j.id, pj, pos: ((DB.pos || {})[j.id] || [])[0] || null, pendientes: hitosDe(pj).filter((h) => !T.some((t) => t.hito === h)).length, proximo: pj < 1 ? 1 : (Math.floor(pj / 5) + 1) * 5, tarjetas: T.map(({ tipo, hito, creado }) => ({ tipo, hito, creado })) };
+    }
+    const tarjetasPub = () => { const M = {}; (DB.tarjetas || []).forEach((t) => { const b = M[t.jugador_id]; if (!b || ORDEN_T[t.tipo] > ORDEN_T[b.tipo] || (ORDEN_T[t.tipo] === ORDEN_T[b.tipo] && t.hito > b.hito)) M[t.jugador_id] = t; });
+      return Object.values(M).map((t) => ({ jugador_id: t.jugador_id, tipo: t.tipo, cantidad: DB.tarjetas.filter((u) => u.jugador_id === t.jugador_id).length, pos: ((DB.pos || {})[t.jugador_id] || [])[0] || null })); };
+
     return {
       demo: true,
       cargar() {
+        semillaCharla();
         let partido = actual();
         const esActual = !!partido;
         if (!partido) partido = [...DB.partidos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id)[0] || null;
@@ -495,6 +549,9 @@
                 return { jugador_id: +k, nacimiento: logueado || dueno ? n : null, edad, cumple: n ? n.slice(5) : null, clubes: v.clubes || [], actualizado: v.actualizado || '2026-01-01T00:00:00Z' };
               }),
               posiciones: logueado ? Object.entries(DB.pos || {}).map(([k, v]) => ({ jugador_id: +k, pos: v })) : [],
+              charla: partido ? charlaDe(partido.id, disp) : [],
+              charlaCuenta: (() => { const c = {}; (DB.comentarios || []).forEach((x) => (c[x.partido_id] = (c[x.partido_id] || 0) + 1)); return c; })(),
+              tarjetas: tarjetasPub(), miTarjeta: miTarjetaDe(disp),
               misSugerencias: (() => {
                 const dj = (DB.celulares[disp] || {}).jugador_id, mios = Object.keys(DB.celulares).filter((k) => dj && DB.celulares[k].jugador_id === dj);
                 return [...DB.sugerencias].filter((x) => disp && (x.dispositivo === disp || mios.includes(x.dispositivo))).sort((x, y) => y.id - x.id).slice(0, 20)
@@ -677,6 +734,52 @@
         }
         return { clave: yo.clave, jugador: yo.id };
       }),
+      // Charla del partido
+      comentar: (pid, nombre, texto) => run(() => {
+        semillaCharla(); const p = part(pid), disp = window.miDispositivo();
+        if (!p || p.estado === 'cancelado') throw new Error('Ese partido no está disponible');
+        if (p.charla_cerrada && !logueado) throw new Error('El organizador cerró la charla de este partido');
+        if (!logueado && window.ahoraAR() > window.inicioPartido(p) + (2 + 7 * 24) * 3600000) throw new Error('La charla de este partido ya cerró');
+        const t = String(texto || '').replace(/[ \t]+/g, ' ').trim(), n = String(nombre || '').trim().replace(/\s+/g, ' ');
+        if (!t) throw new Error('Escribí algo para comentar');
+        if (t.length > 200) throw new Error('El comentario puede tener hasta 200 letras');
+        if (logueado) { DB.comentarios.push({ id: ++DB.seq, partido_id: pid, jugador_id: null, nombre: n || 'Organizador', texto: t, dispositivo: disp, organizador: true, creado: new Date().toISOString() }); return; }
+        if (!n) throw new Error('Poné tu nombre para comentar');
+        delGrupo(n);
+        const q = quienSync(disp);
+        if (q && q.nombre.toLowerCase() !== n.toLowerCase()) throw new Error('Este celular es de ' + q.nombre + '. Comentá con tu nombre.');
+        const ult = DB.comentarios.filter((c) => c.dispositivo === disp).slice(-1)[0];
+        if (ult && Date.now() - new Date(ult.creado).getTime() < 6000) throw new Error('Esperá unos segundos antes de comentar de nuevo');
+        const j = DB.jugadores.find((x) => x.nombre.toLowerCase() === n.toLowerCase());
+        DB.comentarios.push({ id: ++DB.seq, partido_id: pid, jugador_id: j ? j.id : null, nombre: j ? j.nombre : n, texto: t, dispositivo: disp, organizador: false, creado: new Date().toISOString() });
+      }),
+      borrarComentario: (id) => run(() => {
+        const disp = window.miDispositivo(), c = (DB.comentarios || []).find((x) => x.id === id);
+        if (!c || !(logueado || c.dispositivo === disp)) throw new Error('No podés borrar ese comentario');
+        DB.comentarios = DB.comentarios.filter((x) => x.id !== id);
+      }),
+      charla: (pid) => run(() => charlaDe(pid, window.miDispositivo())),
+      jugAvisos: {
+        activar: (e) => run(() => { DB.avisosJ = (DB.avisosJ || []).filter((x) => x !== e).concat(e); }),
+        desactivar: (e) => run(() => { DB.avisosJ = (DB.avisosJ || []).filter((x) => x !== e); }),
+        estado: (e) => run(() => (DB.avisosJ || []).includes(e)),
+      },
+      // Tarjetas del grupo
+      abrirSobre: () => run(() => {
+        semillaCharla(); const disp = window.miDispositivo(), j = quienSync(disp);
+        if (!j) throw new Error('Anotate a un partido desde este celular para recibir tu tarjeta');
+        const T = DB.tarjetas.filter((t) => t.jugador_id === j.id), h = hitosDe(pjDe(j.id)).find((x) => !T.some((t) => t.hito === x));
+        if (!h) throw new Error('Todavía no tenés sobres para abrir. Te llega uno cada 5 partidos.');
+        const tipo = sortearT(h);
+        DB.tarjetas.push({ jugador_id: j.id, hito: h, tipo, creado: new Date().toISOString() });
+        return { tipo, hito: h, tarjeta: miTarjetaDe(disp) };
+      }),
+      ponerFoto: (url) => run(() => {
+        const j = quienSync(window.miDispositivo());
+        if (!j) throw new Error('Anotate a un partido desde este celular para poner tu foto');
+        j.foto = url || '';
+      }),
+      subirFotoTarjeta: (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('No se pudo leer la foto')); r.readAsDataURL(blob); }),
       quienSoy: (disp) => run(() => {
         const c = DB.celulares[disp];
         if (c && c.jugador_id) return (DB.jugadores.find((j) => j.id === c.jugador_id) || {}).nombre || null;
@@ -741,6 +844,8 @@
         borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
         linkJugador: (j) => adm(() => DB.claves[j] || (DB.claves[j] = nuevaClave())),
         mvpFoto: (pid, url) => adm(() => { part(pid).mvp_foto = url || ''; }),
+        charla: (pid, c) => adm(() => { part(pid).charla_cerrada = !!c; }),
+        fotoJugador: (jid, url) => adm(() => { const j = DB.jugadores.find((x) => x.id === jid); if (!j) throw new Error('No se encontró el jugador'); j.foto = url || ''; }),
         mvpCerrar: (pid, c) => adm(() => { const p = part(pid); p.mvp_hasta = window.tsAR(window.ahoraAR() + (c ? 0 : 24 * 3600000)); }),
         estado: (pid, e) => adm(() => { const p = part(pid); p.comida_sigue = null; if (e === 'suspendido') p.estado = 'cancelado'; else { p.estado = 'abierto'; p.juego = e; } }),
         sugLeida: (id, l) => adm(() => { const s = DB.sugerencias.find((x) => x.id === id); if (s) s.leida = l; }),

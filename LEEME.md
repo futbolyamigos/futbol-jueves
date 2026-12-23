@@ -181,3 +181,10 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 - resumen_rango(desde, hasta, dispositivo): los números para cualquier período; resumen_anio() la usa.
 - En la app, el resumen del año está disponible del 20 al 31 de diciembre: arriba de Partido para todos y en Estadísticas.
 - Correr `actualizacion-38.sql` en Supabase (después de la 37). Se puede correr más de una vez.
+
+## Actualización 39: charla del partido y tarjetas del grupo
+- Charla del partido: antes ("Agitá el partido") y después ("Comentá el partido"). Comentan los del grupo; el organizador borra y cierra. Queda en el historial.
+- Avisos de la charla: al organizador (con sus avisos activados) y a los jugadores que tocan "Avisarme cuando comenten". Hay que volver a desplegar la función `avisar`.
+- Tarjetas: un sobre en el primer partido y después cada 5. El sorteo lo hace la base (abrir_sobre). Las tarjetas raras se desbloquean con los partidos jugados.
+- Fotos de las tarjetas: carpeta pública `tarjetas` (solo JPG de hasta 400 KB). El jugador pone la suya; el organizador puede poner la de cualquiera.
+- Correr `actualizacion-39.sql` en Supabase (después de la 38). Se puede correr más de una vez.

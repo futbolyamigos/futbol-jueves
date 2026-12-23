@@ -4122,6 +4122,385 @@ revoke execute on function resumen_anio(int, text) from public;
 grant execute on function resumen_anio(int, text) to anon, authenticated;
 select arreglar_duenos();
 
+-- ============================================================
+-- Actualización 39: charla del partido y tarjetas del grupo
+-- - Charla del partido: antes ("agitá el partido") y después ("comentá el partido").
+--   Comentan los del grupo; el organizador puede borrar y cerrar la charla.
+--   Avisos al celular: al organizador y a los jugadores que los activen.
+-- - Tarjetas: cada jugador recibe un sobre en su primer partido y después cada 5 partidos.
+--   El sobre sortea una tarjeta entre las que tiene desbloqueadas según sus partidos jugados.
+--   Cada jugador puede poner su foto (y el organizador se la puede poner).
+-- Requiere la actualización 38. Se puede correr más de una vez.
+-- ============================================================
+
+-- ---------- Charla del partido ----------
+create table if not exists comentarios (
+  id          bigint generated always as identity primary key,
+  grupo_id    bigint not null references grupos(id) on delete cascade default grupo_actual(),
+  partido_id  bigint not null references partidos(id) on delete cascade,
+  jugador_id  bigint references jugadores(id) on delete set null,
+  nombre      text not null check (char_length(nombre) between 1 and 40),
+  texto       text not null check (char_length(texto) between 1 and 200),
+  dispositivo text not null default '',
+  organizador boolean not null default false,
+  notificado  boolean not null default false,
+  creado      timestamptz not null default now()
+);
+create index if not exists comentarios_partido on comentarios (partido_id, creado);
+create index if not exists comentarios_sin_aviso on comentarios (notificado) where not notificado;
+alter table comentarios enable row level security;
+revoke all on comentarios from anon, authenticated;
+drop policy if exists "app: solo su grupo" on comentarios;
+create policy "app: solo su grupo" on comentarios for all to app_owner
+  using (grupo_id = (select grupo_actual())) with check (grupo_id = (select grupo_actual()));
+
+alter table partidos add column if not exists charla_cerrada boolean not null default false;
+
+-- Los comentarios de un partido (sin datos del celular: solo si es tuyo)
+create or replace function charla_publica(p_partido bigint, p_dispositivo text) returns json
+language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(x order by x.creado, x.id), '[]') from (
+    select id, jugador_id, nombre, texto, organizador, creado,
+           (char_length(coalesce(p_dispositivo, '')) >= 8 and dispositivo = p_dispositivo) as mio
+      from comentarios where partido_id = p_partido order by creado desc, id desc limit 200) x
+$$;
+revoke execute on function charla_publica(bigint, text) from public;
+grant execute on function charla_publica(bigint, text) to anon, authenticated;
+
+create or replace function comentar(p_partido bigint, p_nombre text, p_texto text, p_dispositivo text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v_p partidos; v_admin boolean := false; v_nombre text := regexp_replace(trim(coalesce(p_nombre, '')), '\s+', ' ', 'g');
+  v_texto text := regexp_replace(trim(coalesce(p_texto, '')), '[ \t]+', ' ', 'g'); v_j bigint; v_q text;
+begin
+  begin v_admin := es_admin(); exception when others then v_admin := false; end;
+  select * into v_p from partidos where id = p_partido;
+  if not found or v_p.estado = 'cancelado' then raise exception 'Ese partido no está disponible'; end if;
+  if v_p.charla_cerrada and not v_admin then raise exception 'El organizador cerró la charla de este partido'; end if;
+  if ahora() > fin_partido(v_p.fecha, v_p.hora) + interval '7 days' and not v_admin then raise exception 'La charla de este partido ya cerró'; end if;
+  if char_length(v_texto) < 1 then raise exception 'Escribí algo para comentar'; end if;
+  if char_length(v_texto) > 200 then raise exception 'El comentario puede tener hasta 200 letras'; end if;
+  if v_admin then
+    if v_nombre = '' then v_nombre := 'Organizador'; end if;
+    insert into comentarios (partido_id, nombre, texto, dispositivo, organizador)
+      values (p_partido, left(v_nombre, 40), v_texto, coalesce(p_dispositivo, ''), true);
+    return;
+  end if;
+  if char_length(coalesce(p_dispositivo, '')) < 8 then raise exception 'No se pudo identificar este celular. Recargá la página.'; end if;
+  if v_nombre = '' then raise exception 'Poné tu nombre para comentar'; end if;
+  perform exigir_del_grupo(v_nombre);
+  v_q := quien_soy(p_dispositivo);
+  if v_q is not null and lower(v_q) <> lower(v_nombre) then raise exception 'Este celular es de %. Comentá con tu nombre.', v_q; end if;
+  if exists (select 1 from comentarios where dispositivo = p_dispositivo and creado > now() - interval '6 seconds') then
+    raise exception 'Esperá unos segundos antes de comentar de nuevo';
+  end if;
+  if (select count(*) from comentarios where partido_id = p_partido and dispositivo = p_dispositivo) >= 40 then
+    raise exception 'Llegaste al máximo de comentarios para este partido';
+  end if;
+  select id into v_j from jugadores where lower(nombre) = lower(v_nombre) limit 1;
+  insert into comentarios (partido_id, jugador_id, nombre, texto, dispositivo)
+    values (p_partido, v_j, coalesce((select nombre from jugadores where id = v_j), v_nombre), v_texto, p_dispositivo);
+end $$;
+revoke execute on function comentar(bigint, text, text, text) from public;
+grant execute on function comentar(bigint, text, text, text) to anon, authenticated;
+
+-- Borrar: el propio (desde el mismo celular) o cualquiera si sos el organizador
+create or replace function borrar_comentario(p_id bigint, p_dispositivo text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_admin boolean := false;
+begin
+  begin v_admin := es_admin(); exception when others then v_admin := false; end;
+  delete from comentarios where id = p_id
+     and (v_admin or (char_length(coalesce(p_dispositivo, '')) >= 8 and dispositivo = p_dispositivo));
+  if not found then raise exception 'No podés borrar ese comentario'; end if;
+end $$;
+revoke execute on function borrar_comentario(bigint, text) from public;
+grant execute on function borrar_comentario(bigint, text) to anon, authenticated;
+
+create or replace function admin_charla(p_partido bigint, p_cerrada boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform exigir_admin();
+  update partidos set charla_cerrada = coalesce(p_cerrada, false) where id = p_partido;
+end $$;
+revoke execute on function admin_charla(bigint, boolean) from public, anon;
+grant execute on function admin_charla(bigint, boolean) to authenticated;
+
+-- ---------- Avisos al celular para los jugadores (charla) ----------
+create table if not exists avisos_jugador (
+  id          bigint generated always as identity primary key,
+  grupo_id    bigint not null references grupos(id) on delete cascade default grupo_actual(),
+  dispositivo text not null check (char_length(dispositivo) between 8 and 100),
+  endpoint    text not null check (char_length(endpoint) between 10 and 1000 and endpoint like 'https://%'),
+  p256dh      text not null check (char_length(p256dh) between 10 and 200),
+  auth        text not null check (char_length(auth) between 8 and 100),
+  creado      timestamptz not null default now(),
+  unique (grupo_id, endpoint)
+);
+create index if not exists avisos_jugador_grupo on avisos_jugador (grupo_id);
+alter table avisos_jugador enable row level security;
+revoke all on avisos_jugador from anon, authenticated;
+drop policy if exists "app: solo su grupo" on avisos_jugador;
+create policy "app: solo su grupo" on avisos_jugador for all to app_owner
+  using (grupo_id = (select grupo_actual())) with check (grupo_id = (select grupo_actual()));
+
+create or replace function jugador_avisos(p_dispositivo text, p_endpoint text, p_p256dh text, p_auth text, p_si boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not coalesce(p_si, false) then
+    delete from avisos_jugador where endpoint = p_endpoint;
+    return;
+  end if;
+  if char_length(coalesce(p_dispositivo, '')) < 8 then raise exception 'No se pudo identificar este celular. Recargá la página.'; end if;
+  if (select count(*) from avisos_jugador) >= 500 and not exists (select 1 from avisos_jugador where endpoint = p_endpoint) then
+    raise exception 'Este grupo llegó al máximo de celulares con avisos';
+  end if;
+  insert into avisos_jugador (dispositivo, endpoint, p256dh, auth) values (p_dispositivo, p_endpoint, p_p256dh, p_auth)
+    on conflict (grupo_id, endpoint) do update set dispositivo = excluded.dispositivo, p256dh = excluded.p256dh, auth = excluded.auth;
+end $$;
+revoke execute on function jugador_avisos(text, text, text, text, boolean) from public;
+grant execute on function jugador_avisos(text, text, text, text, boolean) to anon, authenticated;
+
+create or replace function jugador_avisos_estado(p_endpoint text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from avisos_jugador where endpoint = p_endpoint)
+$$;
+revoke execute on function jugador_avisos_estado(text) from public;
+grant execute on function jugador_avisos_estado(text) to anon, authenticated;
+
+-- ---------- Tarjetas del grupo ----------
+alter table jugadores add column if not exists foto text not null default '';
+
+create table if not exists tarjetas (
+  id         bigint generated always as identity primary key,
+  grupo_id   bigint not null references grupos(id) on delete cascade default grupo_actual(),
+  jugador_id bigint not null references jugadores(id) on delete cascade,
+  hito       int not null check (hito >= 1),
+  tipo       text not null check (tipo in ('bronce', 'plata', 'oro', 'fuego', 'noche', 'leyenda')),
+  creado     timestamptz not null default now(),
+  unique (jugador_id, hito)
+);
+alter table tarjetas enable row level security;
+revoke all on tarjetas from anon, authenticated;
+drop policy if exists "app: solo su grupo" on tarjetas;
+create policy "app: solo su grupo" on tarjetas for all to app_owner
+  using (grupo_id = (select grupo_actual())) with check (grupo_id = (select grupo_actual()));
+
+-- Qué tan rara es cada tarjeta, desde cuántos partidos se puede sacar y su peso en el sorteo
+create or replace function tarjeta_tipos() returns table (tipo text, orden int, desde int, peso int)
+language sql immutable as $$
+  values ('bronce', 1, 0, 33), ('plata', 2, 5, 27), ('oro', 3, 10, 22), ('fuego', 4, 20, 9), ('noche', 5, 30, 6), ('leyenda', 6, 50, 3)
+$$;
+
+-- Partidos jugados: anotado en un partido no cancelado que ya terminó o ya tiene el resultado cargado
+create or replace function partidos_jugados(p_jugador bigint) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from inscripciones i join partidos p on p.id = i.partido_id
+   where i.jugador_id = p_jugador and i.estado = 'anotado' and p.estado <> 'cancelado'
+     and (fin_partido(p.fecha, p.hora) <= ahora() or p.resultado is not null)
+$$;
+
+-- Los sobres que le tocan a quien tiene tantos partidos: en el 1° y después cada 5 (5, 10, 15…)
+create or replace function tarjeta_hitos(p_pj int) returns int[]
+language sql immutable as $$
+  select case when coalesce(p_pj, 0) < 1 then '{}'::int[]
+              else array[1] || coalesce(array(select g * 5 from generate_series(1, p_pj / 5) g), '{}') end
+$$;
+
+create or replace function mi_tarjeta(p_dispositivo text) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare v_nom text; v_j bigint; v_pj int; v_h int[];
+begin
+  v_nom := quien_soy(p_dispositivo);
+  if v_nom is null then return null; end if;
+  select id into v_j from jugadores where lower(nombre) = lower(v_nom) limit 1;
+  if v_j is null then return null; end if;
+  v_pj := partidos_jugados(v_j); v_h := tarjeta_hitos(v_pj);
+  return json_build_object(
+    'jugador_id', v_j, 'pj', v_pj, 'pos', (select p.pos[1] from posiciones p where p.jugador_id = v_j),
+    'pendientes', (select count(*) from unnest(v_h) h where not exists (select 1 from tarjetas t where t.jugador_id = v_j and t.hito = h)),
+    'proximo', case when v_pj < 1 then 1 else (v_pj / 5 + 1) * 5 end,
+    'tarjetas', coalesce((select json_agg(json_build_object('tipo', t.tipo, 'hito', t.hito, 'creado', t.creado) order by t.hito) from tarjetas t where t.jugador_id = v_j), '[]'));
+end $$;
+revoke execute on function mi_tarjeta(text) from public;
+grant execute on function mi_tarjeta(text) to anon, authenticated;
+
+-- Abrir el próximo sobre: el sorteo se hace acá (no en el celular), así nadie lo puede repetir
+create or replace function abrir_sobre(p_dispositivo text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_nom text; v_j bigint; v_pj int; v_hito int; v_tipo text; v_tot int; v_x float; v_acc int := 0; r record;
+begin
+  v_nom := quien_soy(p_dispositivo);
+  if v_nom is null then raise exception 'Anotate a un partido desde este celular para recibir tu tarjeta'; end if;
+  select id into v_j from jugadores where lower(nombre) = lower(v_nom) limit 1;
+  perform pg_advisory_xact_lock(hashtext('sobre'), v_j::int);
+  v_pj := partidos_jugados(v_j);
+  select h into v_hito from unnest(tarjeta_hitos(v_pj)) h
+   where not exists (select 1 from tarjetas t where t.jugador_id = v_j and t.hito = h) order by h limit 1;
+  if v_hito is null then raise exception 'Todavía no tenés sobres para abrir. Te llega uno cada 5 partidos.'; end if;
+  -- el sorteo es entre las tarjetas desbloqueadas a esa cantidad de partidos
+  select sum(peso) into v_tot from tarjeta_tipos() where desde <= v_hito;
+  v_x := random() * v_tot;
+  for r in select tipo, peso from tarjeta_tipos() where desde <= v_hito order by orden loop
+    v_acc := v_acc + r.peso; v_tipo := r.tipo;
+    exit when v_x < v_acc;
+  end loop;
+  insert into tarjetas (jugador_id, hito, tipo) values (v_j, v_hito, v_tipo);
+  return json_build_object('tipo', v_tipo, 'hito', v_hito, 'tarjeta', mi_tarjeta(p_dispositivo));
+end $$;
+revoke execute on function abrir_sobre(text) from public;
+grant execute on function abrir_sobre(text) to anon, authenticated;
+
+-- La mejor tarjeta de cada jugador (la más rara; si empatan, la más nueva) y cuántas tiene
+create or replace function tarjetas_publicas() returns json
+language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(x), '[]') from (
+    select distinct on (t.jugador_id) t.jugador_id, t.tipo,
+           (select count(*) from tarjetas u where u.jugador_id = t.jugador_id) as cantidad,
+           (select p.pos[1] from posiciones p where p.jugador_id = t.jugador_id) as pos
+      from tarjetas t join tarjeta_tipos() k on k.tipo = t.tipo
+     order by t.jugador_id, k.orden desc, t.hito desc) x
+$$;
+revoke execute on function tarjetas_publicas() from public;
+grant execute on function tarjetas_publicas() to anon, authenticated;
+
+-- Foto de la tarjeta: solo fotos subidas a la carpeta de tarjetas
+create or replace function foto_valida(p_url text) returns boolean
+language sql immutable as $$
+  select coalesce(p_url, '') = '' or (char_length(p_url) <= 500 and p_url ~ '^https://[^/]+/storage/v1/object/public/tarjetas/[A-Za-z0-9_./-]+\.jpg$')
+$$;
+
+create or replace function poner_foto(p_dispositivo text, p_url text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_nom text;
+begin
+  v_nom := quien_soy(p_dispositivo);
+  if v_nom is null then raise exception 'Anotate a un partido desde este celular para poner tu foto'; end if;
+  if not foto_valida(p_url) then raise exception 'Esa foto no se puede usar'; end if;
+  update jugadores set foto = coalesce(p_url, '') where lower(nombre) = lower(v_nom);
+end $$;
+revoke execute on function poner_foto(text, text) from public;
+grant execute on function poner_foto(text, text) to anon, authenticated;
+
+create or replace function admin_foto_jugador(p_jugador bigint, p_url text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform exigir_admin();
+  if not foto_valida(p_url) then raise exception 'Esa foto no se puede usar'; end if;
+  update jugadores set foto = coalesce(p_url, '') where id = p_jugador;
+  if not found then raise exception 'No se encontró el jugador'; end if;
+end $$;
+revoke execute on function admin_foto_jugador(bigint, text) from public, anon;
+grant execute on function admin_foto_jugador(bigint, text) to authenticated;
+
+-- Carpeta pública para las fotos de las tarjetas: solo JPG chicos
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('tarjetas', 'tarjetas', true, 400000, array['image/jpeg'])
+on conflict (id) do update set public = true, file_size_limit = 400000, allowed_mime_types = array['image/jpeg'];
+drop policy if exists "suben fotos de tarjeta" on storage.objects;
+create policy "suben fotos de tarjeta" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'tarjetas' and name ~ '^[a-z0-9-]{1,40}/[a-z0-9-]{8,60}\.jpg$');
+
+-- ---------- cargar_todo: con la charla y las tarjetas ----------
+create or replace function cargar_todo(p_hoy date, p_dispositivo text) returns json
+language plpgsql stable set search_path = public as $$
+declare
+  r json; v_grupo json; v_actual bigint; v_partido partidos; v_pid bigint; v_es_actual boolean := false;
+  v_cel json := '[]'; v_ins json := '[]'; v_com json := '[]'; v_reg json := '[]'; v_gas json := '[]';
+  v_sug json := '[]'; v_pos json := '[]'; v_per json := '[]'; v_mvp json := '[]'; v_mis json; v_msug json := '[]';
+  v_enc json; v_vot json := '[]'; v_ids bigint[]; v_hist json; v_conf json;
+  v_charla json := '[]'; v_ccuenta json := '{}'; v_tar json := '[]'; v_mitar json;
+begin
+  begin v_grupo := mi_grupo(); exception when others then v_grupo := null; end;
+  if v_grupo is not null and (v_grupo ->> 'slug') is null then
+    return json_build_object('sinGrupo', true, 'grupo', v_grupo);
+  end if;
+
+  select to_json(c) into v_conf from config c where c.id = 1 limit 1;
+  if v_conf is null then raise exception 'No se encontró la configuración del grupo'; end if;
+
+  v_actual := partido_actual();
+  if v_actual is not null then
+    select * into v_partido from partidos where id = v_actual;
+    v_es_actual := found;
+  end if;
+  if not v_es_actual then
+    select * into v_partido from partidos order by fecha desc, id desc limit 1;
+  end if;
+  v_pid := v_partido.id;
+
+  select coalesce(json_agg(h order by h.fecha desc, h.id desc), '[]') into v_hist from (
+    select id, fecha, hora, estado, equipos, resultado, lugar, maps_url, mvp_hasta, mvp_foto, charla_cerrada from partidos
+     where fecha <= p_hoy order by fecha desc, id desc limit 40) h;
+
+  begin select coalesce(json_agg(x), '[]') into v_cel from (select dispositivo, etiqueta, jugador_id from celulares) x;
+  exception when others then v_cel := '[]'; end;
+
+  if v_pid is not null then
+    select coalesce(json_agg(x order by x.creado, x.jugador_id), '[]') into v_ins from (
+      select jugador_id, estado, pago, creado, invitado_por, aviso_pago from inscripciones where partido_id = v_pid) x;
+    select coalesce(json_agg(x order by x.creado), '[]') into v_com from (
+      select jugador_id, invitado_por, creado from comida where partido_id = v_pid) x;
+    begin select coalesce(json_agg(x order by x.creado), '[]') into v_reg from (
+      select jugador_id, dispositivo, equipo, accion, creado from registros where partido_id = v_pid) x;
+    exception when others then v_reg := '[]'; end;
+    begin select coalesce(json_agg(x order by x.creado), '[]') into v_gas from (
+      select id, jugador_id, monto, detalle, creado from gastos where partido_id = v_pid) x;
+    exception when others then v_gas := '[]'; end;
+    begin v_charla := charla_publica(v_pid, coalesce(p_dispositivo, '')); exception when others then v_charla := '[]'; end;
+  end if;
+  begin
+    select coalesce(json_object_agg(partido_id, n), '{}') into v_ccuenta from (
+      select partido_id, count(*) as n from comentarios
+       where partido_id in (select (h ->> 'id')::bigint from json_array_elements(v_hist) h) group by partido_id) x;
+  exception when others then v_ccuenta := '{}'; end;
+
+  -- Encuestas: las abiertas (10) y el historial de las finalizadas (30)
+  select (coalesce((select jsonb_agg(e order by e.creado desc) from (
+            select id, pregunta, opciones, creado_por, cerrada, cerrada_en, creado from encuestas where not cerrada order by creado desc limit 10) e), '[]')
+        || coalesce((select jsonb_agg(e order by e.cerrada_en desc nulls last) from (
+            select id, pregunta, opciones, creado_por, cerrada, cerrada_en, creado from encuestas where cerrada order by cerrada_en desc nulls last limit 30) e), '[]'))::json
+    into v_enc;
+  select array_agg((e ->> 'id')::bigint) into v_ids from json_array_elements(v_enc) e;
+  if v_ids is not null then
+    select coalesce(json_agg(x order by x.creado), '[]') into v_vot from (
+      select encuesta_id, jugador_id, opcion, creado from votos where encuesta_id = any (v_ids)) x;
+  end if;
+  begin v_mis := mis_encuestas(coalesce(p_dispositivo, '')); exception when others then v_mis := null; end;
+  begin v_sug := coalesce(sugerencias_admin(), '[]'); exception when others then v_sug := '[]'; end;
+  begin v_msug := coalesce(mis_sugerencias(coalesce(p_dispositivo, '')), '[]'); exception when others then v_msug := '[]'; end;
+
+  -- MVP del partido y del historial
+  begin
+    v_mvp := mvp_publico(array_append(array(select (h ->> 'id')::bigint from json_array_elements(v_hist) h), v_pid), coalesce(p_dispositivo, ''));
+  exception when others then v_mvp := '[]'; end;
+  begin select coalesce(json_agg(x), '[]') into v_pos from (select jugador_id, pos from posiciones) x;
+  exception when others then v_pos := '[]'; end;
+  begin v_per := perfiles_publicos(coalesce(p_dispositivo, ''));
+  exception when others then v_per := '[]'; end;
+  begin v_tar := tarjetas_publicas(); exception when others then v_tar := '[]'; end;
+  begin v_mitar := mi_tarjeta(coalesce(p_dispositivo, '')); exception when others then v_mitar := null; end;
+
+  return json_build_object(
+    'version', version_grupo(),
+    'grupo', v_grupo,
+    'config', v_conf,
+    'esActual', v_es_actual,
+    'partido', case when v_pid is null then null else to_json(v_partido) end,
+    'jugadores', coalesce((select json_agg(x) from (select id, nombre, archivado, foto from jugadores) x), '[]'),
+    'stats', coalesce((select json_agg(s) from estadisticas s), '[]'),
+    'pasados', coalesce((select json_agg(x) from (select id, fecha, hora from partidos where estado <> 'cancelado' and fecha <= p_hoy) x), '[]'),
+    'historial', v_hist,
+    'celulares', v_cel, 'inscripciones', v_ins, 'comida', v_com, 'registros', v_reg, 'gastos', v_gas,
+    'encuestas', v_enc, 'votos', v_vot, 'mis', coalesce(v_mis, json_build_object('votos', '{}'::json, 'creadas', '[]'::json)),
+    'sugerencias', v_sug, 'misSugerencias', v_msug, 'mvp', v_mvp, 'posiciones', v_pos, 'perfiles', v_per,
+    'charla', v_charla, 'charlaCuenta', v_ccuenta, 'tarjetas', v_tar, 'miTarjeta', v_mitar);
+end $$;
+revoke execute on function cargar_todo(date, text) from public;
+grant execute on function cargar_todo(date, text) to anon, authenticated;
+
+select arreglar_duenos();
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --
