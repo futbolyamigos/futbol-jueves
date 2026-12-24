@@ -216,6 +216,18 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 ## MVP con el diseño nuevo
 
 - Arriba, un recuadro dorado con quién va ganando (o quién fue el MVP): su cara con el escudo, votos, equipo y edad, cuántos votaron y cuándo cierra. Si hay foto del MVP, sale grande ahí (se toca para verla entera).
-- Abajo, "¿Quién fue el mejor?": una fila por jugador con sus votos y una barrita. Se toca la fila para votar; tu voto queda marcado ("Tu voto") y tocando otra lo cambiás.
+- Abajo, "¿Quién fue el mejor?": cada jugador en un círculo como en la formación (foto con escudo, o escudo, o inicial), todos del mismo tamaño, con el nombre y los votos abajo. Se toca el círculo para votar; tu voto queda marcado ("Tu voto") y tocando otro lo cambiás.
 - Botones "Imagen" y "Mandar al grupo" para todos cuando ya hay votos.
 - La foto del MVP: el organizador la puede poner apenas empieza el partido, aunque nadie haya votado todavía. El botón está en el recuadro de arriba (ya no escondido en "Ver los votos y opciones"), y también en la página de los jugadores si el organizador entró al panel en ese celular.
+
+## Textos siempre dentro de los recuadros
+
+- Los nombres largos, botones y chips se parten en dos renglones en vez de salirse o cortarse (listas, cumpleaños, plantel, menú del jugador, MVP). En los círculos del MVP el nombre lleva "…" si no entra.
+- El nombre en las tarjetas se achica según el largo para que entre entero.
+- Los escudos solos (jugadores sin foto) van dentro de un círculo, igual que en la formación.
+- Revisado a 320, 360 y 390 px de ancho, en claro y oscuro, con letra normal y con letra 20% más grande.
+
+## Foto de la tarjeta difuminada por los cuatro lados
+
+- Había dos reglas de estilo para la foto de la tarjeta y la vieja (que casi no difuminaba arriba) le ganaba a la nueva. Quedó una sola: la foto se funde con la tarjeta arriba, abajo y a los costados, sin ningún borde recto.
+- La imagen para compartir la tarjeta usa el mismo difuminado.

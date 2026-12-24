@@ -411,7 +411,7 @@ function datosCarta(jid) {
 }
 function tarjetaHTML(jid, tipoK) {
   const t = TIPO_T[tipoK] || TIPO_T.bronce, d = datosCarta(jid), foto = imgSegura(d.j.foto || ''), P = POS_T[d.pos] || ['JUG', 'Jugador'];
-  const nom = d.j.nombre || '', fs = Math.min(10, 135 / Math.max(1, nom.length));
+  const nom = d.j.nombre || '', fs = Math.min(10, 104 / Math.max(1, nom.length));   // que el nombre entero entre en la tarjeta
   const club = d.club && d.club.c ? `<span class="tj-esc">${insignia(d.club.c, 64, d.club.o)}</span>` : '';
   return `<div class="tj"><div class="tj-dorso"><div class="tj-bola">${I3D.pelota}</div></div>
     <div class="tj-cara t-${t.k}"><div class="tj-in"></div><div class="tj-dib"></div>
@@ -602,11 +602,11 @@ async function imagenTarjeta(jid, tipoK) {
     og.drawImage(foto, (nw - sw) / 2, (nh - sh) * 0.22, sw, sh, 0, 0, o.width, o.height);
     og.globalCompositeOperation = 'destination-in';
     if (d.j.foto) {   // la foto se difumina en los cuatro bordes: arriba, abajo y a los costados
-      const h = og.createLinearGradient(0, 0, o.width, 0); h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.16, '#000'); h.addColorStop(0.84, '#000'); h.addColorStop(1, 'rgba(0,0,0,0)');
+      const h = og.createLinearGradient(0, 0, o.width, 0); h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.06, 'rgba(0,0,0,0.35)'); h.addColorStop(0.2, '#000'); h.addColorStop(0.8, '#000'); h.addColorStop(0.94, 'rgba(0,0,0,0.35)'); h.addColorStop(1, 'rgba(0,0,0,0)');
       og.fillStyle = h; og.fillRect(0, 0, o.width, o.height);
     }
     const b = og.createLinearGradient(0, 0, 0, o.height);
-    if (d.j.foto) { b.addColorStop(0, 'rgba(0,0,0,0)'); b.addColorStop(0.16, '#000'); b.addColorStop(0.62, '#000'); b.addColorStop(0.98, 'rgba(0,0,0,0)'); }
+    if (d.j.foto) { b.addColorStop(0, 'rgba(0,0,0,0)'); b.addColorStop(0.07, 'rgba(0,0,0,0.35)'); b.addColorStop(0.22, '#000'); b.addColorStop(0.6, '#000'); b.addColorStop(0.97, 'rgba(0,0,0,0)'); }   // los cuatro bordes difuminados
     else { b.addColorStop(0, '#000'); b.addColorStop(0.7, '#000'); b.addColorStop(0.98, 'rgba(0,0,0,0)'); }
     og.fillStyle = b; og.fillRect(0, 0, o.width, o.height);
     g.drawImage(o, fx, fy);
@@ -3510,14 +3510,15 @@ function mvpHero(p, admin, abierto) {
   if (admin || S.sesion) h += mvpFotoBotones(p, true);
   return h + '</div>';
 }
-// Una fila por jugador: cara, nombre, sus votos y una barrita. Si se puede votar, la fila es el botón
+// Cada jugador en un círculo (como en la formación), con su nombre y sus votos abajo. Si se puede votar, es un botón
 function mvpFilas(ids, pid, votar, mioId) {
-  const C = mvpConteo(pid), cu = (id) => (C.find((x) => x.id === id) || {}).n || 0, max = Math.max(1, ...ids.map(cu)), G = mvpGanadores(pid);
-  return `<ul class="mvp-lista">${ids.map((id) => {
+  const C = mvpConteo(pid), cu = (id) => (C.find((x) => x.id === id) || {}).n || 0, G = mvpGanadores(pid);
+  return `<ul class="mvp-circ">${ids.map((id) => {
     const n = cu(id), mio = mioId === id, top = n && G.some((g) => g.id === id);
-    const et = mio ? `Tu voto${n ? ' · ' + n : ''}` : n ? `${n} ${n === 1 ? 'voto' : 'votos'}` : '';
-    const dentro = `${caraJug(id, 40, '', !votar)}<span class="ml-t"><span class="ml-a"><span class="ml-n">${top ? '🏅 ' : ''}${esc(nombre(id))}</span>${et ? `<span class="ml-v">${et}</span>` : ''}</span><span class="ml-bar"><i style="width:${Math.round((n / max) * 100)}%"></i></span></span>`;
-    return `<li>${votar ? `<button class="ml-f${mio ? ' on' : ''}" data-act="mvpVotar" data-id="${id}" aria-pressed="${mio}">${dentro}</button>` : `<div class="ml-f${mio ? ' on' : ''}">${dentro}</div>`}</li>`;
+    const et = mio ? 'Tu voto' : n ? `${n} ${n === 1 ? 'voto' : 'votos'}` : 'Sin votos';
+    const dentro = `<span class="mc-c">${caraFicha(id)}${top ? '<span class="mc-top" aria-hidden="true">🏅</span>' : ''}${n ? `<span class="mc-n" aria-hidden="true">${n}</span>` : ''}</span><span class="mc-t">${esc(nombre(id))}</span><span class="mc-v">${et}</span>`;
+    const cls = `mc${mio ? ' on' : ''}${top ? ' top' : ''}${n ? '' : ' cero'}`;
+    return `<li>${votar ? `<button class="${cls}" data-act="mvpVotar" data-id="${id}" aria-pressed="${mio}" aria-label="${esc(nombre(id))}: ${et}">${dentro}</button>` : `<button class="${cls}" data-act="verCara" data-id="${id}" aria-label="Ver en grande: ${esc(nombre(id))}. ${et}">${dentro}</button>`}</li>`;
   }).join('')}</ul>`;
 }
 const ordenVotos = (ids, pid) => { const C = mvpConteo(pid), cu = (id) => (C.find((x) => x.id === id) || {}).n || 0; return ids.slice().sort((a, b) => cu(b) - cu(a) || nombre(a).localeCompare(nombre(b), 'es')); };
