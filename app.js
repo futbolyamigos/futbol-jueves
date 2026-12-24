@@ -1462,7 +1462,7 @@ function lista(admin) {
   if (!admin && !S.listaVer) {
     const yo = miJugador();
     const item = (i, k) => { const pr = perfilDe(i.jugador_id), e = edadPr(pr);
-      return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span>${caraJug(i.jugador_id, 34, '', true)}<span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span><span class="lm-s">${e !== null ? `<small>${e} años</small>` : ''}</span></span></li>`; };
+      return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span>${caraJug(i.jugador_id, 40, '', true)}<span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span><span class="lm-s">${e !== null ? `<small>${e} años</small>` : ''}</span></span></li>`; };
     return `<section class="card" id="lista"><div class="ttop"><h2>Van</h2><span class="cuenta"><b>${tit.length}</b>/${p.cupo}</span></div>
       ${tit.length ? `<ol class="lmini">${tit.map((i, k) => item(i, k + 1)).join('')}</ol>` : '<p class="empty">Todavía no se anotó nadie. ¡Sé el primero!</p>'}
       ${sup.length ? `<p class="lm-sub">Suplentes</p><ol class="lmini">${sup.map((i, k) => item(i, k + 1)).join('')}</ol>` : ''}
@@ -3020,9 +3020,10 @@ function convocatoriaCard() {
 function convocadosLista() {
   const { tit, sup } = grupos(), yo = miJugador();
   if (!tit.length && !sup.length) return '<section class="card" id="lista"><h2>Convocados</h2><p class="empty">El organizador todavía no armó la convocatoria.</p></section>';
-  const item = (i, k) => { const pt = posTxt(i.jugador_id).split(' / ')[0];
+  const CORTA = { Mediocampista: 'Medio' };   // en el recuadro chico va la palabra corta, para que entre
+  const item = (i, k) => { const pt0 = posTxt(i.jugador_id).split(' / ')[0], pt = CORTA[pt0] || pt0;
     const e = edadPr(perfilDe(i.jugador_id)), sub = [pt, e !== null ? e + ' años' : ''].filter(Boolean).join(' · ');
-    return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span>${caraJug(i.jugador_id, 34, '', true)}<span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span></li>`; };
+    return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span>${caraJug(i.jugador_id, 40, '', true)}<span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span>${sub ? `<small>${sub.split(' · ').map((x) => `<span class="nw">${esc(x)}</span>`).join(' · ')}</small>` : ''}</span></li>`; };
   return `<section class="card" id="lista"><div class="ttop"><h2>Convocados</h2><span class="cuenta"><b>${tit.length + sup.length}</b></span></div>
     ${tit.length ? `<p class="lm-sub" style="margin-top:0">⭐ Titulares</p><ol class="lmini">${tit.map((i, k) => item(i, k + 1)).join('')}</ol>` : ''}
     ${sup.length ? `<p class="lm-sub">Suplentes</p><ol class="lmini">${sup.map((i, k) => item(i, tit.length + k + 1)).join('')}</ol>` : ''}

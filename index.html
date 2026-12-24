@@ -54,7 +54,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Fútbol con amigos</title>
-<link rel="manifest" href="manifest.webmanifest?v=2026122414">
+<link rel="manifest" href="manifest.webmanifest?v=2026122424">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -342,7 +342,7 @@ td.gan{color:var(--tint);font-weight:600}
 @media(max-width:480px){.lg-only{display:none}.sm-only{display:inline}p.sm-only{display:block}th,td{padding:8px 3px!important;font-size:14px!important}}
 @media(max-width:600px){.hide-sm{display:none}th,td{padding:9px 4px;font-size:15px}.ring{width:88px;height:88px}.wnum{font-size:44px}}
 .tabbar.t5{width:calc(100% - 20px);max-width:480px;justify-content:space-between}.tabbar.t5 button{flex:1;min-width:0;padding:6px 1px;font-size:10px;letter-spacing:-.01em}.tabbar.t5 span{display:block;max-width:100%;text-align:center;line-height:1.05;white-space:normal;overflow-wrap:anywhere}.tabbar.t5 svg{width:22px;height:22px}
-.tabbar.t4 button{min-width:70px;padding:6px 6px}
+.tabbar.t4 button{min-width:max(70px,max-content);padding:6px 3px}
 .dres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
 .dres div{display:grid;justify-items:center;padding:12px 6px;border-radius:16px;background:rgb(var(--c1)/.08);text-align:center}
 .dres b{font-size:21px;line-height:1.15;overflow-wrap:anywhere}
@@ -1217,7 +1217,7 @@ button.mc:active .mc-c{transform:scale(.94)}
 .jf-bar .mini{height:auto;min-height:36px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15;padding-top:4px;padding-bottom:4px;overflow-wrap:anywhere;text-align:center}
 .cu-nom>span{white-space:normal;overflow:visible;flex-wrap:wrap;overflow-wrap:anywhere;row-gap:0}
 .mvp-det li{min-width:0}.mvp-det li>*{min-width:0;overflow-wrap:anywhere}
-.tabbar button{min-width:min(86px,22vw);flex:0 1 auto}
+.tabbar button{min-width:min(86px,22vw);flex:0 1 auto;padding-left:4px;padding-right:4px;letter-spacing:-.01em}
 .mc-top{left:-1px;top:-3px;font-size:16px}
 .mc-n{right:-2px;top:-3px}
 .sf-t{overflow-wrap:anywhere;hyphens:auto}
@@ -1225,6 +1225,13 @@ button.mc:active .mc-c{transform:scale(.94)}
 .lm-n{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .nm2>span{white-space:normal;overflow:visible;flex-wrap:wrap;overflow-wrap:anywhere;row-gap:0}.nm2{flex:1 1 auto}
 .sf-v{max-width:42%;white-space:normal;text-align:center;line-height:1.2;overflow-wrap:anywhere}
+
+/* Listas en dos columnas: si no entra el texto, pasa a una columna; todos los recuadros iguales */
+.lmini{grid-template-columns:repeat(auto-fill,minmax(min(100%,10em),1fr))}
+.lmini li{min-width:0}
+.lm-t{min-width:0}
+.lm-t small{display:block;overflow-wrap:anywhere;hyphens:auto}.lm-t small .nw{white-space:nowrap}
+
 /* Sectores con filas que se abren (diseño minimalista) */
 .sg-previa{--c1:221 214 254;--c2:124 58 237;--c3:59 26 120}
 .sg-despues{--c1:254 230 138;--c2:217 119 6;--c3:120 53 15}
@@ -1325,13 +1332,26 @@ html.secc-color #resp .paybox:not(.avisado){background:rgb(0 0 0/.22);box-shadow
 .sl .c .sl-f{width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none}
 .sl .c .sl-e{position:absolute;right:-6px;bottom:-4px;width:18px;height:18px;pointer-events:none;filter:drop-shadow(0 1px 2px rgb(0 0 0/.8))}
 .sl .c .sl-esc{width:78%;height:78%;display:grid;place-items:center;pointer-events:none}
+/* Escudo chiquito al lado de la foto: en su propio circulito, centrado y siempre del mismo tamaño */
+.cara-e,.sl .c .sl-e,.mc-c .sl-e{position:absolute;right:calc(var(--t,42px)*.085);bottom:calc(var(--t,42px)*.085);width:calc(var(--t,42px)*.42);height:calc(var(--t,42px)*.42);overflow:hidden;border-radius:50%;background:#14181c;box-shadow:0 0 0 1.5px rgb(255 255 255/.85),0 2px 5px rgb(0 0 0/.45);filter:none;display:block;z-index:1}
+.sl .c .sl-e{--t:42px}.mc-c .sl-e{--t:58px}
+.cara-e>.ins,.sl .c .sl-e>.ins,.mc-c .sl-e>.ins{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%);width:66%!important;height:66%!important;object-fit:contain;display:block;margin:0}
+/* Escudo solo (sin foto): más grande dentro del círculo */
+.cara.solo-esc>.ins{width:76%!important;height:76%!important}
+/* Fotos siempre en círculo (aunque la foto sea alta) y escudos justo en el centro */
+.cara.con-foto .cara-f,.sl .c .sl-f,.mc-c .sl-f{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none;border-radius:50%;object-fit:cover;object-position:50% 25%}
+.cara.con-foto{overflow:visible}
+.cara.solo-esc>.ins,.sl .c .sl-esc,.mc-c .sl-esc{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%);margin:0}
+.cara.solo-esc>.ins{width:66%!important;height:66%!important;object-fit:contain;display:block}
+.sl .c .sl-esc>.ins,.mc-c .sl-esc>.ins{display:block;width:100%!important;height:100%!important;object-fit:contain}
+.cara-e{z-index:1}
 </style>
 </head>
 <body>
 <main id="app"><p style="text-align:center;padding:40px;color:#6e6e73">Cargando…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=2026122414"></script>
-<script src="api.js?v=2026122414"></script>
-<script src="app.js?v=2026122414"></script>
+<script src="config.js?v=2026122424"></script>
+<script src="api.js?v=2026122424"></script>
+<script src="app.js?v=2026122424"></script>
 </body>
 </html>

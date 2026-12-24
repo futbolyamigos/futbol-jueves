@@ -231,3 +231,10 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 
 - Había dos reglas de estilo para la foto de la tarjeta y la vieja (que casi no difuminaba arriba) le ganaba a la nueva. Quedó una sola: la foto se funde con la tarjeta arriba, abajo y a los costados, sin ningún borde recto.
 - La imagen para compartir la tarjeta usa el mismo difuminado.
+
+## Fotos en círculo y escudos centrados
+
+- Las fotos de los jugadores (que son más altas que anchas) se estiraban y quedaban como óvalo en las listas y en la formación. Ahora siempre se recortan en un círculo.
+- Los escudos de los que no tienen foto van justo en el centro del círculo.
+- En el recuadro chico de los convocados la posición dice "Medio" en vez de "Mediocampista", y la edad no se parte. Si el texto no entra (letra grande en el celular), la lista pasa a una columna.
+- El escudo chiquito va en su propio circulito con borde blanco, entero dentro del círculo de la foto (abajo a la derecha, sin sobresalir) y con el escudo centrado. El escudo solo (sin foto) también es más grande dentro de su círculo, y las fotos de la lista de convocados son un poco más grandes.
