@@ -68,6 +68,12 @@ const trip = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join('
 const lin = (cs, st) => 'linear-gradient(135deg,' + cs.map((x, i) => x + ' ' + Math.round((st ? st[i] : [0, 0.52, 1][i]) * 100) + '%').join(',') + ')';
 // El organizador elige el color del grupo; cada uno puede cambiarlo en su celular (Apariencia), igual que el modo oscuro/claro
 const MODO = 'futbol-modo', COLOR = 'futbol-color' + SUF;
+// Link del mail "elegí tu contraseña nueva" (se mira antes de que la conexión limpie la dirección)
+const VIENE_RECUP = /type=recovery/.test(location.hash + location.search);
+// Recuadros: con el fondo de siempre (de entrada) o con color de punta a punta. Lo elige cada uno en su celular
+const SECC = 'futbol-secciones';
+const seccColor = () => { try { return localStorage.getItem(SECC) !== 'simple'; } catch (e) { return true; } };
+document.documentElement.classList.toggle('secc-color', seccColor());
 const modoLocal = () => { try { return localStorage.getItem(MODO) === 'claro' ? 'claro' : 'oscuro'; } catch (e) { return 'oscuro'; } };
 const colorLocal = () => { try { const c = localStorage.getItem(COLOR); return TEMAS[c] ? c : ''; } catch (e) { return ''; } };
 const colorGrupo = (v) => { const c = String(v || '').split('.')[0]; return TEMAS[c] ? c : 'verde'; };
@@ -365,7 +371,7 @@ async function mandarComentario(f) {
 }
 function irCharla() {
   S.tab = 'partido'; render();
-  setTimeout(() => { const c = document.getElementById('charla'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+  setTimeout(() => { const c = document.getElementById('charla'); if (c) abrirPadres(c), c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
 }
 
 // ================= Tarjetas del grupo =================
@@ -595,12 +601,13 @@ async function imagenTarjeta(jid, tipoK) {
     const nw = foto.naturalWidth || foto.width || 200, nh = foto.naturalHeight || foto.height || 200, k = Math.max(o.width / nw, o.height / nh), sw = o.width / k, sh = o.height / k;
     og.drawImage(foto, (nw - sw) / 2, (nh - sh) * 0.22, sw, sh, 0, 0, o.width, o.height);
     og.globalCompositeOperation = 'destination-in';
-    if (d.j.foto) {
-      og.save(); og.translate(o.width * 0.52, o.height * 0.44); og.scale(o.width * 0.52, o.height * 0.54);
-      const r = og.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, '#000'); r.addColorStop(0.58, '#000'); r.addColorStop(0.78, 'rgba(0,0,0,0.55)'); r.addColorStop(1, 'rgba(0,0,0,0)');
-      og.fillStyle = r; og.fillRect(-2, -2, 4, 4); og.restore();
+    if (d.j.foto) {   // la foto se difumina en los cuatro bordes: arriba, abajo y a los costados
+      const h = og.createLinearGradient(0, 0, o.width, 0); h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.16, '#000'); h.addColorStop(0.84, '#000'); h.addColorStop(1, 'rgba(0,0,0,0)');
+      og.fillStyle = h; og.fillRect(0, 0, o.width, o.height);
     }
-    const b = og.createLinearGradient(0, 0, 0, o.height); b.addColorStop(0, '#000'); b.addColorStop(d.j.foto ? 0.62 : 0.7, '#000'); b.addColorStop(0.98, 'rgba(0,0,0,0)');
+    const b = og.createLinearGradient(0, 0, 0, o.height);
+    if (d.j.foto) { b.addColorStop(0, 'rgba(0,0,0,0)'); b.addColorStop(0.16, '#000'); b.addColorStop(0.62, '#000'); b.addColorStop(0.98, 'rgba(0,0,0,0)'); }
+    else { b.addColorStop(0, '#000'); b.addColorStop(0.7, '#000'); b.addColorStop(0.98, 'rgba(0,0,0,0)'); }
     og.fillStyle = b; og.fillRect(0, 0, o.width, o.height);
     g.drawImage(o, fx, fy);
   }
@@ -1108,7 +1115,7 @@ function mensajeEncuesta(e) {
 // El organizador va directo al buzón de sugerencias (desde el aviso o desde la notificación)
 function irBuzon() {
   S.tab = 'stats'; render();
-  requestAnimationFrame(() => { const el = document.getElementById('buzon'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  requestAnimationFrame(() => { const el = document.getElementById('buzon'); if (el) abrirPadres(el), el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
 // Respuestas del organizador que este celular todavía no vio
 const SUG_VISTAS = 'futbol-sug-vistas' + SUF;
@@ -1258,7 +1265,8 @@ const controlesApariencia = () => {
   const bolas = [['', 'Del grupo', TEMAS[g].g]].concat(Object.entries(TEMAS).map(([k, t]) => [k, t.n, t.g]))
     .map(([k, n, gr]) => `<button type="button" class="bola" data-act="colorSel" data-c="${k}" aria-pressed="${mio === k}" title="${esc(n)}"><i style="background:${lin(gr)}"></i><span>${esc(n)}</span></button>`).join('');
   return `<div class="pf-ap"><p class="pf-tit">Apariencia <small>(solo en tu celular)</small></p><div class="modos" role="group" aria-label="Modo">${[['oscuro', 'Modo oscuro'], ['claro', 'Modo claro']].map(([k, n]) => `<button type="button" data-act="modoSel" data-m="${k}" aria-pressed="${modoLocal() === k}">${n}</button>`).join('')}</div>
-    <p class="ap-sub">Color</p><div class="bolas" role="group" aria-label="Color">${bolas}</div></div>`;
+    <p class="ap-sub">Color</p><div class="bolas" role="group" aria-label="Color">${bolas}</div>
+    <p class="ap-sub">Recuadros</p><div class="modos" role="group" aria-label="Recuadros">${[['simple', 'Fondo simple'], ['color', 'Con color']].map(([k, n]) => `<button type="button" data-act="seccSel" data-s="${k}" aria-pressed="${(seccColor() ? 'color' : 'simple') === k}">${n}</button>`).join('')}</div></div>`;
 };
 const ICONOS = {
     partido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="currentColor"/><path d="M12 3v4.5M15.6 10.1l4.9-1.3M14.2 14.3l3 4M9.8 14.3l-3 4M8.4 10.1L3.5 8.8"/></svg>',
@@ -1269,7 +1277,7 @@ const ICONOS = {
   historial: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12A8.4 8.4 0 106 6"/><path d="M3 3.5V8h4.5M12 7.5V12l3 2"/></svg>'
 };
 // Nombre del grupo arriba; a la derecha tu nombre con tus escudos y el botón Perfil (adentro está la Apariencia)
-const navGrupo = () => `<header class="nav"><div class="nav-in"><div class="nav-t">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${escudoVista() ? `<img class="nav-esc" src="${esc(escudoVista())}" alt="">` : ''}${esc(nombreVista())}</h1></div><div class="nav-der">${botonPerfil()}<button class="ap-btn" data-act="perfil" aria-expanded="${!!S.perfAbierto}">Perfil</button></div></div></header>` + panelPerfil() + avisoCumple();
+const navGrupo = () => `<header class="nav"><div class="nav-in"><div class="nav-t">${limpio() ? '<p class="kick">Próximo partido a confirmar</p>' : ''}<h1>${escudoVista() ? `<button type="button" class="nav-esc-b" data-act="verEscudo" aria-label="Ver el escudo en grande"><img class="nav-esc" src="${esc(escudoVista())}" alt=""></button>` : ''}${esc(nombreVista())}</h1></div><div class="nav-der">${botonPerfil()}<button class="ap-btn" data-act="perfil" aria-expanded="${!!S.perfAbierto}">Perfil</button></div></div></header>` + panelPerfil() + avisoCumple();
 // Datos de la cancha (del partido o de Ajustes)
 function lugarDatos() {
   const p = limpio() ? null : D.partido, c = D.config;
@@ -1307,7 +1315,7 @@ function cabeceraJugador() {
   const R = 44, L = 2 * Math.PI * R, frac = Math.min(n / cupo, 1), ej = estadoJuego(p);
   const dos = ej === 'suspendido' && (D.esActual || D.reciente), ts = tercerSusp(), lg = lugarDatos();
   return `<div class="wrap top${conGorro() ? ' con-gorro' : ''}">${conGorro() ? gorro() : ''}<section class="card widget wj lift e-${ej}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}">
-    <p class="wtit">${esc(fechaLarga(p.fecha))} · ${esc(hs(p.hora))}</p>
+    <div class="wfecha"><span class="wcal" aria-hidden="true"><i>${DIAS_C[dObj(p.fecha).getDay()]}</i><b>${+p.fecha.slice(8, 10)}</b></span><span class="wfe-t"><p class="wtit">${esc(fechaLarga(p.fecha))}</p><small>${esc(hs(p.hora))}</small></span></div>
 ${cambioDia(p)}${feriadoWidget(p)}
     ${esConv() ? `${tipoTxt(p) ? `<p class="wtipo">${esc(tipoTxt(p))}</p>` : ''}${p.rival ? `<p class="wvs">vs ${esc(p.rival)}<small>${[p.condicion === 'local' ? 'Local' : p.condicion === 'visitante' ? 'Visitante' : '', modalidadTxt(cupo)].filter(Boolean).join(' · ')}</small></p>` : ''}${convWidget()}` : `
     <div class="wfila"><div class="wleft"><svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
@@ -1336,7 +1344,7 @@ function cabecera(jug) {
   const ej = estadoJuego(p);
   const dos = ej === 'suspendido' && (D.esActual || D.reciente), ts = tercerSusp();
   return nav + `<div class="wrap top${conGorro() ? ' con-gorro' : ''}">${conGorro() ? gorro() : ''}<section class="card widget lift e-${ej}${dos ? ' con-dos' : ''}" aria-label="${n} de ${cupo} anotados. ${ESTADOS[ej].join(' ')}${dos ? '. ' + TERCER_TXT[ts].replace(/^\S+\s/, '') : ''}">
-    <p class="wtit">${esc(fechaLarga(p.fecha))} · ${esc(hs(p.hora))}</p>${cambioDia(p)}${feriadoWidget(p)}
+    <div class="wfecha"><span class="wcal" aria-hidden="true"><i>${DIAS_C[dObj(p.fecha).getDay()]}</i><b>${+p.fecha.slice(8, 10)}</b></span><span class="wfe-t"><p class="wtit">${esc(fechaLarga(p.fecha))}</p><small>${esc(hs(p.hora))}</small></span></div>${cambioDia(p)}${feriadoWidget(p)}
     <div class="wleft"><svg class="ring" viewBox="0 0 104 104" aria-hidden="true"><circle class="trk" cx="52" cy="52" r="${R}" fill="none" stroke-width="12"/>
       <circle class="val" cx="52" cy="52" r="${R}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - frac)).toFixed(1)}" transform="rotate(-90 52 52)"${frac === 0 ? ' opacity="0"' : ''}/></svg>
     <div><div class="wnum">${n}<span>/${cupo}</span></div><p class="wtxt">${n >= cupo ? 'Cupo completo' : 'Faltan ' + (cupo - n)}${modalidadTxt(cupo) ? ' · ' + modalidadTxt(cupo) : ''}</p></div>
@@ -1436,13 +1444,17 @@ function lista(admin) {
   const tagPago = (i) => i.estado === 'anotado' ? (i.pago ? '<span class="tag">✓ Pagó</span>' : i.aviso_pago ? '<span class="tag aviso">⏳ Avisó que pagó</span>' : '') : '';
   const fila = (i, k) => {
     const id = i.jugador_id, nom = `<span class="nm">${esc(nombre(id))}${chipPerfil(id)}${amigoDe(i)}</span>`;
-    if (!admin) { const t = tagPago(i); return `<li class="jf"><span class="n">${k}</span>${nom}${t ? `<span class="jf-der">${t}</span>` : ''}</li>`; }
-    const A = acciones(i), t = A.length ? '' : tagPago(i);
-    return `<li class="jf adm"><span class="n">${k}</span><div class="jf-c">${nom}
-        <div class="jf-info">${posTags(id)}${t}</div>${celInfo(id, cel)}</div>
-      ${A.length ? `<div class="jf-bar${A.length === 3 ? ' est' : ''}" style="--n:${A.length}">${A.join('')}</div>` : ''}
-      ${minisJugador(id, cel)}
-      ${editoresJugador(id, cel)}</li>`;
+    if (!admin) { const t = tagPago(i), ed = edadPr(perfilDe(id)); return `<li class="jf"><span class="n">${k}</span>${caraJug(id, 32, '', true)}<span class="nm">${esc(nombre(id))}${amigoDe(i)}${ed !== null ? ` <small class="jf-edad">${ed} años</small>` : ''}</span>${t ? `<span class="jf-der">${t}</span>` : ''}</li>`; }
+    const A = acciones(i), t = tagPago(i), ed = edadPr(perfilDe(id));
+    if (S.jugHoja === id) S._hoja = `<div class="hoja-fondo" data-act="jugHojaX" aria-hidden="true"></div><section class="hoja" role="dialog" aria-modal="true" aria-label="Opciones de ${esc(nombre(id))}">
+        <div class="hoja-asa" aria-hidden="true"></div>
+        <div class="hoja-cab">${caraJug(id, 52, '', true)}<div class="hoja-tit"><b>${esc(nombre(id))}</b><span>Nº ${k}${posDe(id).length ? ' · ' + esc(posTxt(id)) : ''}${ed !== null ? ' · ' + ed + ' años' : ''}</span></div>
+          <button class="hoja-x" data-act="jugHojaX" aria-label="Cerrar">✕</button></div>
+        <div class="jf-info">${posTags(id)}${t}</div>${celInfo(id, cel)}
+        ${A.length ? `<div class="jf-bar${A.length === 3 ? ' est' : ''}" style="--n:${A.length}">${A.join('')}</div>` : ''}
+        ${minisJugador(id, cel)}
+        ${editoresJugador(id, cel)}</section>`;
+    return `<li class="jf adm${S.jugHoja === id ? ' abierta' : ''}"><button type="button" class="jf-fila" data-act="jugHoja" data-id="${id}" aria-haspopup="dialog" aria-label="Opciones de ${esc(nombre(id))}"><span class="n">${k}</span>${caraJug(id, 36)}<span class="jf-c"><span class="nm">${esc(nombre(id))}${amigoDe(i)}</span>${ed !== null ? `<small class="jf-edad">${ed} años</small>` : ''}</span><span class="jf-der">${t}</span><span class="jf-mas" aria-hidden="true">›</span></button></li>`;
   };
   const slots = Array.from({ length: Math.max(p.cupo, tit.length) }, (_, k) => tit[k]
     ? fila(tit[k], k + 1)
@@ -1450,8 +1462,7 @@ function lista(admin) {
   if (!admin && !S.listaVer) {
     const yo = miJugador();
     const item = (i, k) => { const pr = perfilDe(i.jugador_id), e = edadPr(pr);
-      const esc2 = escuditos(i.jugador_id, 16);
-      return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span><span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span><span class="lm-s">${esc2}${e !== null ? `<small>${e} años</small>` : ''}</span></span></li>`; };
+      return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span>${caraJug(i.jugador_id, 34, '', true)}<span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span><span class="lm-s">${e !== null ? `<small>${e} años</small>` : ''}</span></span></li>`; };
     return `<section class="card" id="lista"><div class="ttop"><h2>Van</h2><span class="cuenta"><b>${tit.length}</b>/${p.cupo}</span></div>
       ${tit.length ? `<ol class="lmini">${tit.map((i, k) => item(i, k + 1)).join('')}</ol>` : '<p class="empty">Todavía no se anotó nadie. ¡Sé el primero!</p>'}
       ${sup.length ? `<p class="lm-sub">Suplentes</p><ol class="lmini">${sup.map((i, k) => item(i, k + 1)).join('')}</ol>` : ''}
@@ -1633,7 +1644,13 @@ function pagar(admin) {
   let detalle = '';
   if (d.fijo) detalle = 'Monto fijo por persona.';
   else if (!d.auto) { const f = p.cupo - d.entre; detalle = f > 0 ? `Se divide entre ${d.entre}: ${f === 1 ? 'falta 1' : 'faltan ' + f}.` : `Se divide entre ${d.entre}.`; }
-  return `<section class="card" id="pagar"><h2>La cancha</h2>
+  const ICO = '<span class="pm-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M7 15h3"/></svg></span>';
+  if (!admin) return `<section class="card plata-mini" id="pagar">${ICO}<div class="pm-t"><b>${pesos(d.cu)} c/u</b><small>${pesos(p.precio)}${d.fijo ? '' : ` entre ${d.entre}`}${c.alias_pago ? ' · Alias ' + esc(c.alias_pago) : ''}</small></div>
+    ${c.alias_pago ? `<button class="btn sm" data-act="copiar" data-txt="${esc(c.alias_pago)}">Copiar alias</button>` : ''}</section>`;
+  const pc = tit.length ? Math.round((pagaron * 100) / tit.length) : 0;
+  return `<section class="card plata-org" id="pagar"><div class="pm-fila">${ICO}<div class="pm-t"><b>${pesos(pagaron * d.cu)} <span>de ${pesos(p.precio)}</span></b><small>Pagaron ${pagaron} de ${tit.length} · ${pesos(d.cu)} c/u</small><span class="pm-bar"><i style="width:${pc}%"></i></span></div>
+    ${tit.length && pagaron < tit.length ? `<a class="btn sm" href="${esc(wa(recordatorioPago()))}" target="_blank" rel="noopener">Recordar</a>` : ''}</div>
+    <details class="pm-det" id="pagarDet"><summary>Precio, división y alias</summary>
     <div class="cobro"><span>${pesos(p.precio)}${d.fijo ? '' : ` entre ${d.entre}`}</span><span class="big">${pesos(d.cu)} c/u</span></div>
     ${admin && !d.fijo ? selRedondeo('cancha') : ''}
     ${detalle ? `<p class="hint">${detalle}</p>` : ''}
@@ -1642,8 +1659,7 @@ function pagar(admin) {
     ${edita ? `<div class="divrow"><span>Dividir entre</span><div class="stepper"><button data-act="entre" data-d="-1" aria-label="Uno menos">−</button><b>${d.entre}</b><button data-act="entre" data-d="1" aria-label="Uno más">+</button></div></div>
       <form id="fMonto" class="row"><input type="number" name="monto" id="mMonto" data-keep min="0" step="100" inputmode="numeric" placeholder="Monto fijo c/u" value="${d.fijo ? p.monto_cada : ''}" aria-label="Monto fijo por persona"><button class="btn" type="submit">Usar</button></form>
       ${d.auto ? '' : `<button class="link" data-act="divAuto">Volver a dividir entre el cupo (${p.cupo})</button>`}` : ''}
-    <p class="hint">Pagaron ${pagaron} de ${tit.length}${pagaron ? ` · ${pesos(pagaron * d.cu)} juntados de ${pesos(p.precio)}` : ''}.</p>
-    ${admin && tit.length && pagaron < tit.length ? `<a class="btn sm ghost full" style="margin-top:8px" href="${esc(wa(recordatorioPago()))}" target="_blank" rel="noopener">📲 Recordar a los que faltan pagar (${tit.length - pagaron})</a>` : ''}</section>`;
+    </details></section>`;
 }
 // Mensaje para el grupo con los que todavía no pagaron
 function recordatorioPago() {
@@ -1835,8 +1851,12 @@ function vPublica() {
   if (t === 'partido') {
     cuerpo = (limpio()
       ? `<p class="empty">${D.partido ? 'El último partido ya se jugó. ¡Gracias por venir!' : 'Todavía no hay partido.'} Cuando el organizador abra el próximo, vas a poder anotarte acá.</p>${cumplesSemana()}${mvpAnteriorCard()}${charlaCard(false)}${lugar(false)}${encuestasJ()}${cumpleanosLista()}${sugerir()}`
-      : esConv() ? cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + (convAbierta() && !getYo().nombre && S.formVoy ? respuesta() : '') + convocadosLista() + charlaCard(false) + formacion(false) + pagar(false) + climaPublico() + encuestasJ() + cumpleanosLista() + sugerir()
-      : cumplesSemana() + mvpAnteriorCard() + mvpCard(false) + (getYo().nombre ? lista(false) + respuesta() : respuesta() + lista(false)) + charlaCard(false) + pagar(false) + climaPublico() + amigos() + encuestasJ() + cumpleanosLista() + sugerir());
+      : esConv() ? cumplesSemana() + (convAbierta() && !getYo().nombre && S.formVoy ? respuesta() : '')
+        + sector('partido', 'La convocatoria', [fila(convocadosLista(), 'lista', 'Convocados', '', true), fila(formacion(false), 'cancha', 'Formación'), fila(climaPublico(), 'clima', 'Clima a la hora')])
+        + pagar(false) + sectoresAbajo()
+      : cumplesSemana() + respArriba()
+        + sector('partido', 'El partido', [respFila(), fila(lista(false), 'lista', 'Lista y equipos', cuentaLista()), fila(climaPublico(), 'clima', 'Clima a la hora'), fila(amigos(), 'amigos', 'Traer un amigo')])
+        + pagar(false) + sectoresAbajo());
   } else if (t === 'equipos') {
     cuerpo = limpio() ? vacio(sinPartido) : esConv() ? (formacion(false) || vacio('El organizador todavía no armó la formación. Cuando esté, la vas a ver acá.'))
       : (formacion(false) || equipos(false) || vacio(sinPartido));
@@ -2120,7 +2140,7 @@ async function imagenResumen(R) {
 /* ---------- Panel del organizador ---------- */
 function login() {
   const reg = !!S.registro;
-  return `<div class="wrap"><section class="card"><h2>${reg ? 'Creá tu cuenta de organizador' : 'Panel del organizador'}</h2>
+  return `<div class="wrap"><section class="card"><h2>${reg ? 'Creá tu cuenta de organizador' : S.olvide ? 'Recuperá tu contraseña' : 'Panel del organizador'}</h2>
     ${API.demo ? '<p class="yo">Modo demo: entrá con cualquier mail y contraseña.</p>' : ''}
     ${S.confirmarMail ? '<p class="tt-aviso si">Te mandamos un mail para confirmar la cuenta. Abrilo, tocá el link y después entrá acá con tu mail y contraseña.</p>' : ''}
     ${reg ? `<form id="fRegistro"><label>Mail<input name="email" type="email" autocomplete="username" required></label>
@@ -2128,8 +2148,14 @@ function login() {
       <label>Repetí la contraseña<input name="pass2" type="password" autocomplete="new-password" minlength="6" required></label>
       <button class="btn full" type="submit">Crear cuenta</button></form>
       <p class="hint" style="margin-top:12px">¿Ya tenés cuenta? <button class="link" data-act="modoLogin" data-r="0">Entrar</button></p>`
+    : S.olvide ? (S.olvideOk ? `<p class="tt-aviso si">Te mandamos un mail a <b>${esc(S.olvideOk)}</b> con un link para elegir una contraseña nueva. Abrilo desde este celular. Si no lo ves, fijate en spam o correo no deseado.</p>
+      <button class="btn ghost full" data-act="olvide" data-v="0">Volver a entrar</button>`
+      : `<p class="hint" style="margin:0 0 12px">Escribí el mail con el que entrás y te mandamos un link para elegir una contraseña nueva.</p>
+      <form id="fOlvide"><label>Mail<input name="email" type="email" autocomplete="username" required></label><button class="btn full" type="submit">Mandarme el link</button></form>
+      <p class="hint" style="margin-top:12px"><button class="link" data-act="olvide" data-v="0">Volver a entrar</button></p>`)
     : `<form id="fLogin"><label>Mail<input name="email" type="email" autocomplete="username" required></label><label>Contraseña<input name="pass" type="password" autocomplete="current-password" required></label><button class="btn full" type="submit">Entrar</button></form>
-      <p class="hint" style="margin-top:12px">¿Querés armar tu propio grupo? <button class="link" data-act="modoLogin" data-r="1">Creá tu cuenta</button></p>`}
+      <p class="hint" style="margin-top:12px"><button class="link" data-act="olvide" data-v="1">¿Te olvidaste la contraseña?</button></p>
+      <p class="hint" style="margin-top:6px">¿Querés armar tu propio grupo? <button class="link" data-act="modoLogin" data-r="1">Creá tu cuenta</button></p>`}
     </section></div>${pie(true)}`;
 }
 
@@ -2210,7 +2236,15 @@ function sinPermiso() {
   return `<div class="wrap"><section class="card"><h2>Falta un paso</h2><p>Entraste como ${esc(s.email)}, pero todavía no figurás como organizador. Ejecutá en Supabase la última línea del archivo de la base de datos con tu mail.</p><button class="btn ghost" data-act="salir">Salir</button></section></div>`;
 }
 
+function nuevaClaveCard() {
+  return `<div class="wrap"><section class="card"><h2>Elegí tu contraseña nueva</h2>
+    <p class="hint" style="margin:0 0 12px">Escribila dos veces. Después entrás con tu mail y esta contraseña.</p>
+    <form id="fNuevaClave"><label>Contraseña nueva<input name="pass" type="password" autocomplete="new-password" minlength="6" required></label>
+    <label>Repetila<input name="pass2" type="password" autocomplete="new-password" minlength="6" required></label>
+    <button class="btn full" type="submit">Guardar contraseña</button></form></section></div>${pie(true)}`;
+}
 function vAdmin() {
+  if (S.recuperando) return (D.sinGrupo ? '' : navGrupo()) + nuevaClaveCard();
   if (!S.sesion) return (D.sinGrupo ? '' : cabecera()) + login();
   if (!S.sesion.admin || D.sinGrupo) return sinPermiso();
   if (D.grupo && D.grupo.baja && D.grupo.admin) return vBaja();
@@ -2220,10 +2254,11 @@ function vAdmin() {
   const tabs = [['partido', 'Partido'], ['stats', 'Estadísticas'], ['ajustes', 'Ajustes']];
   if (S.sesion.dueno) { tabs.push(['dueno', 'Dueño']); if (S.duenoMsj === undefined) setTimeout(cargarDuenoMsj, 0); }
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
+  S._hoja = '';
   const cuerpo = { partido: () => avisoSobre() + avisoResumen() + avisoPagos() + avisoFeriados() + avisoSugerencias() + cumplesSemana() + tPartido() + charlaCard(true) + encuestasJ(true) + cumpleanosLista() + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => ((D.sugerencias || []).some((x) => !x.leida) ? sugerenciasAdmin() + botonResumen() + estadisticas() + tarjetasGrupo(true) + historialSeccion() + statsAdmin()
       : botonResumen() + estadisticas() + tarjetasGrupo(true) + historialSeccion() + statsAdmin() + sugerenciasAdmin()), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   const nav = navGrupo(), cab = cabecera();
-  return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>`;
+  return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>` + (S.tab === 'partido' ? S._hoja || '' : '');
 }
 
 /* ---------- Panel del dueño de la app ---------- */
@@ -2986,7 +3021,8 @@ function convocadosLista() {
   const { tit, sup } = grupos(), yo = miJugador();
   if (!tit.length && !sup.length) return '<section class="card" id="lista"><h2>Convocados</h2><p class="empty">El organizador todavía no armó la convocatoria.</p></section>';
   const item = (i, k) => { const pt = posTxt(i.jugador_id).split(' / ')[0];
-    return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span><span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}${escuditos(i.jugador_id, 15)}</span>${pt ? `<small>${esc(pt)}</small>` : ''}</span></li>`; };
+    const e = edadPr(perfilDe(i.jugador_id)), sub = [pt, e !== null ? e + ' años' : ''].filter(Boolean).join(' · ');
+    return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span>${caraJug(i.jugador_id, 34, '', true)}<span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span></li>`; };
   return `<section class="card" id="lista"><div class="ttop"><h2>Convocados</h2><span class="cuenta"><b>${tit.length + sup.length}</b></span></div>
     ${tit.length ? `<p class="lm-sub" style="margin-top:0">⭐ Titulares</p><ol class="lmini">${tit.map((i, k) => item(i, k + 1)).join('')}</ol>` : ''}
     ${sup.length ? `<p class="lm-sub">Suplentes</p><ol class="lmini">${sup.map((i, k) => item(i, tit.length + k + 1)).join('')}</ol>` : ''}
@@ -3073,6 +3109,14 @@ function ubicar(k, jid, pk) {
     F.p[pk] = jid;
   });
 }
+// Dentro del círculo de la cancha: la foto de su tarjeta (con el escudo chiquito), o el escudo, o la inicial
+function caraFicha(jid) {
+  const j = (D.jugadores || []).find((x) => x.id === jid), f = j && imgSegura(j.foto || '');
+  const c = misClubes({ clubes: ((perfilDe(jid) || {}).clubes) || [] })[0];
+  if (f) return `<img class="sl-f" src="${esc(f)}" alt="" loading="lazy" decoding="async">${c ? `<span class="sl-e">${insignia(c.c, 18, c.o)}</span>` : ''}`;
+  if (c) return `<span class="sl-esc">${insignia(c.c, 26, c.o)}</span>`;
+  return iniciales(nombre(jid));
+}
 function formacion(admin) {
   const p = D.partido; if (!p) return '';
   const conv = esConv(), eqs = conv ? ['a'] : ['a', 'b'];
@@ -3083,7 +3127,7 @@ function formacion(admin) {
   const k = conv ? 'a' : (S.formEq === 'b' ? 'b' : 'a'), yo = miJugador(), sel = admin ? S.formSel : null;
   const nomEq = { a: conv ? nombreVista() : 'Pecheras', b: 'Sin pechera' };
   const ficha = (kk, jid, pk, pos, n) => `<div class="sl ${kk === 'a' && !conv ? 'pe' : 'sp'}${sel === jid ? ' sel' : ''}${yo && yo.id === jid ? ' yo' : ''}" style="left:${pos.x}%;top:${pos.y}%;width:${anchoFicha(n, pk, conv).toFixed(1)}%"${admin && kk === k ? ` data-slot="${pk}" data-eq="${kk}"` : ''}>
-      <span class="c"${admin && kk === k ? ` data-drag="${jid}" data-eq="${kk}" role="button" tabindex="0" aria-label="${esc(nombre(jid))}"` : ''}>${iniciales(nombre(jid))}</span><span class="t">${esc(nombre(jid))}</span></div>`;
+      <span class="c"${admin && kk === k ? ` data-drag="${jid}" data-eq="${kk}" role="button" tabindex="0" aria-label="${esc(nombre(jid))}"` : ` data-act="verCara" data-id="${jid}" role="button" tabindex="0" aria-label="Ver en grande: ${esc(nombre(jid))}"`}>${caraFicha(jid)}</span><span class="t">${esc(nombre(jid))}</span></div>`;
   let cancha = '';
   eqs.forEach((kk) => {
     const pts = puestos(F[kk].e), total = lineas(F[kk].e).length, lado = conv ? 'todo' : kk;
@@ -3121,6 +3165,71 @@ function formacion(admin) {
 }
 // En el círculo va solo la inicial: la primera letra del nombre (sin paréntesis ni otros signos)
 const iniciales = (n) => { const m = String(n || '').match(/\p{L}|\d/u); return m ? esc(m[0].toUpperCase()) : '⚽'; };
+// ---------- Secciones por color, con filas que se abren (diseño minimalista) ----------
+// Abre los desplegables que contienen un elemento (para poder ir hasta él)
+function abrirPadres(el) { let d = el && el.closest ? el.closest('details:not([open])') : null; while (d) { d.open = true; d = d.parentElement ? d.parentElement.closest('details:not([open])') : null; } }
+const ICO_F = {
+  lista: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  clima: 'M7 16a4 4 0 0 1 .5-8A6 6 0 0 1 19 10a3.5 3.5 0 0 1-1 6.8z',
+  amigos: 'M9 8a3.5 3.5 0 1 0 0 .01M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6',
+  charla: 'M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 20 12z',
+  encuesta: 'M5 20V11M12 20V4M19 20v-7',
+  mvp: 'M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.6-4.1 6.1-.6z',
+  cumple: 'M4 21h16M5 21v-8h14v8M5 16.5c2.3 1.5 4.7 1.5 7 0s4.7-1.5 7 0M12 13V9M12 6.5v.01',
+  idea: 'M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5c-.8.8-1 1.5-1 2.5H9c0-1-.2-1.7-1-2.5A6 6 0 0 1 12 3z',
+  cancha: 'M3 5h18v14H3zM12 5v14M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M3 9h3v6H3M21 9h-3v6h3',
+  plata: 'M3 6h18v13H3zM3 10.5h18M7 15h3'
+};
+const icoF = (k) => `<span class="sf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICO_F[k] || ICO_F.lista}"/></svg></span>`;
+// Convierte un recuadro en una fila que se abre al tocarla (lo de adentro queda igual)
+function fila(html, ico, titulo, valor = '', abierta = false) {
+  if (!html) return '';
+  const t = html.trim();
+  const sum = `${icoF(ico)}<span class="sf-t">${titulo}</span>${valor ? `<span class="sf-v">${valor}</span>` : ''}<span class="sf-fl" aria-hidden="true">›</span>`;
+  if (/^<details\b/.test(t)) return t.replace(/^<details class="([^"]*)"/, () => '<details class="sfila sf-det"').replace(/<summary([^>]*)>[\s\S]*?<\/summary>/, `<summary$1>${sum}</summary>`);
+  const m = t.match(/^<section class="([^"]*)"([^>]*)>/);
+  if (!m || !t.endsWith('</section>')) return t;
+  const id = (m[2].match(/\bid="([^"]+)"/) || [])[1] || '';
+  const cuerpo = t.slice(m[0].length, t.length - '</section>'.length);
+  return `<details class="sfila"${id ? ` id="f-${id}"` : ''}${abierta ? ' open' : ''}><summary class="sf-sum">${icoF(ico)}<span class="sf-t">${titulo}</span>${valor ? `<span class="sf-v">${valor}</span>` : ''}<span class="sf-fl" aria-hidden="true">›</span></summary>
+    <div class="sf-cuerpo ${m[1].replace(/\bcard\b/, '').trim()}"${m[2]}>${cuerpo}</div></details>`;
+}
+// Un sector de color con su título y sus filas
+function sector(tipo, titulo, partes) {
+  const h = partes.filter(Boolean).join('');
+  return h ? `<section class="card sector sg-${tipo}"><p class="sg-tit">${titulo}</p>${h}</section>` : '';
+}
+// Si ya estás anotado, tu lugar y el pago quedan en una fila; si no, el formulario va arriba
+const respChica = (r) => getYo().nombre && !S.amigoForm && /^<section class="card" id="resp"><h2>(Estás anotado|Sos suplente)/.test(r.trim());
+function respArriba() { const r = respuesta(); return respChica(r) ? '' : r; }
+function respFila() {
+  const r = respuesta();
+  if (!respChica(r)) return '';
+  const yo = miJugador(), ins = yo && D.inscripciones.find((i) => i.jugador_id === yo.id);
+  const v = ins && ins.estado === 'suplente' ? 'Suplente' : (ins && ins.pago ? 'Pagado' : ins && ins.aviso_pago ? 'Avisaste' : 'Falta pagar');
+  return fila(r, 'plata', 'Tu lugar y el pago', v);
+}
+// La previa, después del partido y el grupo: iguales para los dos modos
+function sectoresAbajo() {
+  const pm = mvpEnJuego(), abre = pm && mvpAbierto(pm);
+  return sector('previa', 'La previa', [fila(charlaCard(false), 'charla', 'Charla del partido', cuentaCharla()), fila(encuestasJ(), 'encuesta', 'Encuestas')])
+    + sector('despues', 'Después del partido', [fila(mvpCard(false), 'mvp', 'MVP del partido', abre ? 'Votá' : '', !!avisoMvp()), fila(mvpAnteriorCard(), 'mvp', 'MVP del partido anterior')])
+    + sector('grupo', 'El grupo', [fila(cumpleanosLista(), 'cumple', 'Cumpleaños del grupo'), fila(sugerir(), 'idea', 'Sugerencias')]);
+}
+const cuentaLista = () => { const p = D.partido; if (!p) return ''; const n = (D.inscripciones || []).filter((i) => i.estado === 'anotado').length; return `${n} de ${p.cupo}`; };
+const cuentaCharla = () => { const n = (D.charla || []).length; return n ? `${n} ${n === 1 ? 'mensaje' : 'mensajes'}` : ''; };
+// Cara del jugador: la foto de su tarjeta con el escudo de su equipo en la esquina; sin foto, el escudo; sin nada, su inicial
+function caraJug(id, tam = 36, cls = '', ver = false) {
+  const j = (D && D.jugadores || []).find((x) => x.id === id), f = j && imgSegura(j.foto || '');
+  const pr = perfilDe(id), c = misClubes({ clubes: (pr && pr.clubes) || [] })[0];
+  const t = Math.round(tam), e = Math.round(tam * 0.5);
+  // Si se puede tocar para verla en grande, es un botón; si no, un dibujo
+  const ab = ver ? `<button type="button" class="cara-ver" data-act="verCara" data-id="${id}" aria-label="Ver en grande: ${esc(j ? j.nombre : '')}">` : '', ce = ver ? '</button>' : '';
+  if (ver && (f || c)) return ab + caraJug(id, tam, cls, false) + ce;
+  if (f) return `<span class="cara con-foto ${cls}" style="--t:${t}px" aria-hidden="true"><img class="cara-f" src="${esc(f)}" alt="" loading="lazy" decoding="async">${c ? `<span class="cara-e">${insignia(c.c, e, c.o)}</span>` : ''}</span>`;
+  if (c) return `<span class="cara solo-esc ${cls}" style="--t:${t}px" aria-hidden="true">${insignia(c.c, t, c.o)}</span>`;
+  return `<span class="cara sin ${cls}" style="--t:${t}px" aria-hidden="true">${iniciales(j ? j.nombre : '')}</span>`;
+}
 
 // Arrastrar y soltar (con el dedo o el mouse). También anda tocar el jugador y después el puesto.
 const ARR = { on: false, jid: 0, eq: '', x0: 0, y0: 0, fantasma: null };
@@ -3376,62 +3485,88 @@ function mvpEnJuego() {
   if (pr && !(p && pr.id === p.id) && mvpAbierto(pr)) return pr;
   return actual ? p : null;
 }
+// Club y edad de un jugador, para mostrar debajo del nombre
+function clubEdad(id) {
+  const c = misClubes({ clubes: ((perfilDe(id) || {}).clubes) || [] })[0], e = edadPr(perfilDe(id));
+  return [c ? (c.c === 'otro' ? c.o : (clubDe(c.c) || [])[1]) : '', e !== null ? e + ' años' : ''].filter(Boolean).join(' · ');
+}
+const ESTRELLA = 'M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.6-4.1 6.1-.6z';
+// Recuadro de arriba: quién va ganando (o quién fue), la foto del MVP y cuántos votaron
+function mvpHero(p, admin, abierto) {
+  const G = mvpGanadores(p.id), V = mvpVotos(p.id), J = jugaronMvp(p), f = imgSegura(p.mvp_foto);
+  const k = !G.length ? (abierto ? 'Todavía nadie votó' : 'Nadie votó') : abierto ? 'Va ganando' : (G.length > 1 ? 'Los MVP fueron' : 'El MVP fue');
+  let h = `<div class="mvp-hero${abierto ? '' : ' cerr'}"><svg class="mh-st" aria-hidden="true" viewBox="0 0 24 24"><path d="${ESTRELLA}"/></svg><span class="mh-k">${k}</span>`;
+  if (f) h += `<div class="mh-foto"><img class="mvp-ver" src="${esc(f)}" alt="Foto del MVP (tocá para verla grande)" data-act="verFoto"></div>`;
+  if (G.length) {
+    const n = G[0].n, votos = `${n} ${n === 1 ? 'voto' : 'votos'}${G.length > 1 ? ' cada uno' : ''}`;
+    const sub = G.length === 1 ? [votos, clubEdad(G[0].id)].filter(Boolean).join(' · ') : 'Empatados · ' + votos;
+    h += `<div class="mh-q">${G.length === 1 ? caraJug(G[0].id, 64, 'mh-c', true) : `<span class="mh-varios">${G.slice(0, 3).map((g) => caraJug(g.id, 44, 'mh-c')).join('')}</span>`}<span class="mh-n"><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${esc(sub)}</small></span></div>`;
+  }
+  if (J.length) {
+    const ya = J.filter((id) => V.some((v) => v.votante === id)).length;
+    h += `<div class="mh-p"><span>Votaron ${ya} de ${J.length}</span><span>${abierto ? 'Cierra ' + mvpCierreTxt(p) : '🔒 Cerrada'}</span></div><div class="mh-bar"><i style="width:${Math.round((ya / J.length) * 100)}%"></i></div>`;
+  }
+  // La foto la pone el organizador: desde el panel, o desde acá si entró con su cuenta en este celular
+  if (admin || S.sesion) h += mvpFotoBotones(p, true);
+  return h + '</div>';
+}
+// Una fila por jugador: cara, nombre, sus votos y una barrita. Si se puede votar, la fila es el botón
+function mvpFilas(ids, pid, votar, mioId) {
+  const C = mvpConteo(pid), cu = (id) => (C.find((x) => x.id === id) || {}).n || 0, max = Math.max(1, ...ids.map(cu)), G = mvpGanadores(pid);
+  return `<ul class="mvp-lista">${ids.map((id) => {
+    const n = cu(id), mio = mioId === id, top = n && G.some((g) => g.id === id);
+    const et = mio ? `Tu voto${n ? ' · ' + n : ''}` : n ? `${n} ${n === 1 ? 'voto' : 'votos'}` : '';
+    const dentro = `${caraJug(id, 40, '', !votar)}<span class="ml-t"><span class="ml-a"><span class="ml-n">${top ? '🏅 ' : ''}${esc(nombre(id))}</span>${et ? `<span class="ml-v">${et}</span>` : ''}</span><span class="ml-bar"><i style="width:${Math.round((n / max) * 100)}%"></i></span></span>`;
+    return `<li>${votar ? `<button class="ml-f${mio ? ' on' : ''}" data-act="mvpVotar" data-id="${id}" aria-pressed="${mio}">${dentro}</button>` : `<div class="ml-f${mio ? ' on' : ''}">${dentro}</div>`}</li>`;
+  }).join('')}</ul>`;
+}
+const ordenVotos = (ids, pid) => { const C = mvpConteo(pid), cu = (id) => (C.find((x) => x.id === id) || {}).n || 0; return ids.slice().sort((a, b) => cu(b) - cu(a) || nombre(a).localeCompare(nombre(b), 'es')); };
+function mvpCompartir(p, ant) {
+  if (!mvpGanadores(p.id).length) return '';
+  return `<div class="dos mvp-comp"><button class="btn sm" data-act="${ant ? 'compartirMvpAnt' : 'compartirMvp'}">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp(p, ant)))}" target="_blank" rel="noopener">Mandar al grupo</a></div>`;
+}
 function mvpCard(admin) {
   const p = mvpEnJuego(); if (!p) return '';
   const previo = !D.partido || p.id !== D.partido.id;
   const abierto = mvpAbierto(p), V = mvpVotos(p.id);
   if (!abierto && !V.length && !(admin && mvpEmpezo(p))) return '';
   const J = jugaronMvp(p), yo = miJugador(), yoJugo = !!yo && J.includes(yo.id), mio = yo && miVotoMvp(p.id, yo.id);
-  const C = mvpConteo(p.id), G = mvpGanadores(p.id), max = C.length ? C[0].n : 1, esG = (id) => G.some((g) => g.id === id);
+  const C = mvpConteo(p.id);
   let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta${abierto ? '' : ' mvp-cerr'}">${abierto ? `<b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}` : '🔒 Cerrada'}</span></div>${previo ? `<p class="hint" style="margin:0 0 10px">📅 ${esc(fechaLarga(p.fecha))}</p>` : ''}`;
-  const gana = G.length ? `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p>` : '';
-  if (G.length) h += abierto ? mvpFotoHtml(p, admin) + gana : `<div class="mvp-cmp">${mvpThumb(p)}${gana}</div>`;
+  h += mvpHero(p, admin, abierto);
+  let lista = '';   // la lista de jugadores: para votar o para ver los votos
   if (abierto && !admin) {
     const soy = S.mvpSoy && J.includes(S.mvpSoy) ? S.mvpSoy : null;
     if (!S.mvpBloq && getPedido() && !yoJugo) { S.mvpBloq = getPedido(); S.mvpPedido = true; }
+    const titulo = (t2) => `<div class="mvp-lt"><h3>¿Quién fue el mejor?</h3>${t2 ? `<span>${t2}</span>` : ''}</div>`;
     if (S.mvpBloq) h += `<div class="mvp-bloq"><p><b>${esc(S.mvpBloq)}</b>, tu nombre ya está guardado en otro celular o en otro navegador.</p>
       <p class="hint">Pasa si antes abriste el link desde otro lado: por ejemplo, desde WhatsApp y ahora desde Chrome, o desde la app instalada. Si lo abrís desde ahí, vas a poder votar. Si no, pedile al organizador que acepte este celular.</p>
       ${S.mvpPedido ? '<p class="mvp-ok">⏳ Le avisamos al organizador. Cuando acepte este celular vas a poder votar acá (o te manda tu link por WhatsApp).</p>' : '<button class="btn sm full" data-act="mvpPedirLink">📲 Pedirle al organizador que acepte este celular</button>'}
       <button class="link" data-act="mvpSoy" data-id="0" style="margin-top:8px">No soy ${esc(S.mvpBloq)}</button></div>`;
-    else if (soy) h += `<p class="mvp-mio">Votás como <b>${esc(nombre(soy))}</b> <button class="link" data-act="mvpSoy" data-id="0">No soy yo</button></p><p class="lbl" style="margin-top:4px">¿Quién fue el mejor del partido?</p><div class="mvp-op">${J.filter((id) => id !== soy).map((id) => `<button class="mvp-b" data-act="mvpVotar" data-id="${id}"><span class="mvp-i">${iniciales(nombre(id))}</span><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div>`;
+    else if (soy) h += `<p class="mvp-mio">Votás como <b>${esc(nombre(soy))}</b> <button class="link" data-act="mvpSoy" data-id="0">No soy yo</button></p>${titulo('Tocá para votar')}${mvpFilas(ordenVotos(J.filter((id) => id !== soy), p.id), p.id, true, null)}`;
     else if (!yo || (!yoJugo && S.mvpElegir)) h += `<p class="lbl" style="margin-top:4px">¿Jugaste? Tocá tu nombre para votar</p><div class="mvp-op soy">${J.slice().sort((a, b) => nombre(a).localeCompare(nombre(b), 'es')).map((id) => `<button class="mvp-b" data-act="mvpSoy" data-id="${id}"><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div><p class="hint" style="margin:8px 0 0">Este celular queda a tu nombre.</p>`;
-    else if (!yoJugo) h += `<p class="hint" style="margin:0 0 10px">Votan los que jugaron este partido. <button class="link" data-act="mvpElegir">¿Jugaste con otro nombre?</button></p>`;
-    else if (mio && !S.mvpCambiar) h += `<p class="mvp-mio">✅ Votaste a <b>${esc(nombre(mio.elegido))}</b> <button class="link" data-act="mvpCambiar">Cambiar mi voto</button></p>`;
-    else h += `<p class="lbl" style="margin-top:4px">¿Quién fue el mejor del partido?</p><div class="mvp-op">${J.filter((id) => id !== yo.id).map((id) => `<button class="mvp-b${mio && mio.elegido === id ? ' on' : ''}" data-act="mvpVotar" data-id="${id}"><span class="mvp-i">${iniciales(nombre(id))}</span><span class="mvp-t">${esc(nombre(id))}</span></button>`).join('')}</div>
-      ${mio ? '<button class="link" data-act="mvpCambiar" style="margin-top:6px">Cancelar</button>' : ''}`;
-  }
-  h += '<!--MAS-->';
-  if (C.length) {
-    const ver = S.mvpTodos ? C : C.slice(0, 5);
-    h += `<ul class="mvp-res">${ver.map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul>`;
-    if (C.length > 5) h += `<button class="link" data-act="mvpTodos" style="margin-top:6px">${S.mvpTodos ? 'Ver menos' : 'Ver todos los votados'}</button>`;
-  } else h += `<p class="empty" style="margin:4px 0 0">${abierto ? 'Todavía nadie votó.' : 'Nadie votó.'}</p>`;
+    else if (!yoJugo) { h += `<p class="hint" style="margin:12px 0 0">Votan los que jugaron este partido. <button class="link" data-act="mvpElegir">¿Jugaste con otro nombre?</button></p>`; lista = 'ver'; }
+    else h += titulo(mio ? 'Tocá otro para cambiar' : 'Tocá para votar') + mvpFilas(ordenVotos(J.filter((id) => id !== yo.id), p.id), p.id, true, mio ? mio.elegido : null);
+  } else lista = 'ver';
+  let mas = '';
+  if (lista) mas += C.length ? mvpFilas((S.mvpTodos ? C : C.slice(0, 5)).map((x) => x.id), p.id, false, mio ? mio.elegido : null) + (C.length > 5 ? `<button class="link" data-act="mvpTodos" style="margin-top:6px">${S.mvpTodos ? 'Ver menos' : 'Ver todos los votados'}</button>` : '') : '';
   // Organizador: quién votó y quién falta, y cerrar o reabrir
   if (admin && J.length) {
     const ya = J.filter((id) => V.some((v) => v.votante === id)), faltan = J.filter((id) => !ya.includes(id));
     const orden = (L) => L.slice().sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'));
-    h += `<div class="mvp-quien"><p class="lbl">Votaron ${ya.length} de ${J.length}</p>
+    mas += `<div class="mvp-quien"><p class="lbl">Votaron ${ya.length} de ${J.length}</p>
       ${ya.length ? `<div class="mvp-chips">${orden(ya).map((id) => `<span class="mvp-ch si">✅ ${esc(nombre(id))}</span>`).join('')}</div>` : ''}
       ${faltan.length ? `<p class="lbl" style="margin-top:10px">${abierto ? 'Faltan votar' : 'No votaron'} (${faltan.length})</p><div class="mvp-chips">${orden(faltan).map((id) => abierto ? `<button class="mvp-ch no" data-act="linkJug" data-donde="mvp" data-id="${id}">⏳ ${esc(nombre(id))} <span class="mvp-lk">📲</span></button>` : `<span class="mvp-ch no">⏳ ${esc(nombre(id))}</span>`).join('')}</div>${abierto ? '<p class="hint" style="margin:6px 0 0">Si alguien no puede votar desde su celular (por ejemplo, porque lo anotaste vos), tocá su nombre y mandale su link.</p>' : ''}${linkBox('mvp')}` : ''}
       ${ya.length ? `<details class="mvp-det"><summary>A quién votó cada uno</summary><ul>${orden(ya).map((id) => `<li><span>${esc(nombre(id))}</span><span class="mvp-fl">→</span><b>${esc(nombre(V.find((v) => v.votante === id).elegido))}</b></li>`).join('')}</ul><p class="hint" style="margin:6px 0 0">Esto lo ves solo vos.</p></details>` : ''}</div>`;
   }
-  if (admin && mvpEmpezo(p)) {
-    h += abierto
-      ? `<button class="btn sm ghost mvp-acc" data-act="mvpCerrar" data-pid="${p.id}">🔒 Cerrar votación ya</button>`
-      : `<button class="btn sm ghost mvp-acc" data-act="mvpReabrir" data-pid="${p.id}">🔓 Reabrir votación por 24 horas</button>`;
-  }
-  h += '<!--/MAS-->';
-  if (G.length && (admin || !abierto)) {
-    h += `<p class="lbl" style="margin:16px 0 0">${abierto ? 'Mandar cómo va la votación' : 'Mandar el MVP al grupo'}</p><div class="dos tt-comp"><button class="btn sm" data-act="compartirMvp">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp(p)))}" target="_blank" rel="noopener">💬 Texto</a></div>`;
-  }
+  if (admin && mvpEmpezo(p)) mas += abierto
+    ? `<button class="btn sm ghost mvp-acc" data-act="mvpCerrar" data-pid="${p.id}">🔒 Cerrar votación ya</button>`
+    : `<button class="btn sm ghost mvp-acc" data-act="mvpReabrir" data-pid="${p.id}">🔓 Reabrir votación por 24 horas</button>`;
+  if (!mas && !C.length && lista) mas = `<p class="empty" style="margin:10px 0 0">${abierto ? 'Todavía nadie votó.' : 'Nadie votó.'}</p>`;
+  const comp = mvpCompartir(p);
   // Votación cerrada: la tarjeta queda chica; los votos y las opciones, plegados
-  if (!abierto) {
-    const [a0, resto] = h.split('<!--MAS-->'), [mas, fin] = resto.split('<!--/MAS-->');
-    return a0 + fin + `<details class="mvp-mas"><summary>Ver los votos${admin ? ' y opciones' : ''}</summary>${admin ? mvpFotoBotones(p, admin) : ''}${mas}</details></section>`;
-  }
-  h = h.replace('<!--MAS-->', '').replace('<!--/MAS-->', '');
-  h += `<p class="hint" style="margin:10px 0 0">${abierto ? `Votan los que jugaron. Se cierra ${mvpCierreTxt(p)}, o antes si ya votaron todos. Cada uno puede cambiar su voto y nadie se puede votar a sí mismo.` : 'La votación ya cerró.'}</p>`;
-  return h + '</section>';
+  if (!abierto) return h + comp + (mas ? `<details class="mvp-mas"><summary>Ver los votos${admin ? ' y opciones' : ''}</summary>${mas}</details>` : '') + '</section>';
+  return h + mas + comp + `<p class="hint mvp-pie">Votan los que jugaron. Podés cambiar tu voto hasta que cierre (${mvpCierreTxt(p)}, o antes si ya votaron todos). Nadie se puede votar a sí mismo.</p></section>`;
 }
 // Link personal de un jugador (lo arma el organizador)
 function linkBox(donde) {
@@ -3446,20 +3581,29 @@ function linkBox(donde) {
 // Foto chica al lado del nombre (cuando la votación ya cerró)
 const mvpThumb = (p) => { const f = imgSegura(p.mvp_foto); return f ? `<img class="mvp-th mvp-ver" src="${esc(f)}" alt="Foto del MVP (tocá para verla grande)" data-act="verFoto">` : ''; };
 // La foto del MVP en grande, entera, sobre fondo oscuro
-function verFoto(src) {
-  if (!imgSegura(src)) return;
-  const f = document.createElement('div'); f.className = 'foto-grande'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Foto del MVP');
-  f.innerHTML = `<button class="fg-x" aria-label="Cerrar">✕</button><img src="${esc(imgSegura(src))}" alt="Foto del MVP">`;
+function verFoto(src, txt = 'Foto del MVP', html = '', cls = '') {
+  if (!html && !imgSegura(src)) return;
+  const f = document.createElement('div'); f.className = 'foto-grande' + (html ? ' fg-cara' : '') + (cls ? ' ' + cls : ''); f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', txt);
+  f.innerHTML = `<button class="fg-x" aria-label="Cerrar">✕</button>${html || `<img src="${esc(imgSegura(src))}" alt="${esc(txt)}">`}`;
   const cerrar = () => { f.remove(); document.body.classList.remove('rc-abierto'); document.removeEventListener('keydown', tecla); };
   const tecla = (e) => { if (e.key === 'Escape') cerrar(); };
   f.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.tagName !== 'IMG') cerrar(); });
   document.addEventListener('keydown', tecla); document.body.appendChild(f); document.body.classList.add('rc-abierto');
 }
+// Ver en grande la foto de un jugador (la de su tarjeta) con el escudo de su equipo, o el escudo solo
+function verCara(id) {
+  const j = (D.jugadores || []).find((x) => x.id === id); if (!j) return;
+  const f = imgSegura(j.foto || ''), c = misClubes({ clubes: ((perfilDe(id) || {}).clubes) || [] })[0];
+  if (!f && !c) return;
+  const club = c ? (c.c === 'otro' ? c.o : (clubDe(c.c) || [])[1]) : '', e = edadPr(perfilDe(id));
+  verFoto('', 'Foto de ' + j.nombre, `<figure class="fg-fig">${f ? `<img src="${esc(f)}" alt="Foto de ${esc(j.nombre)}">` : `<span class="fg-esc-g">${insignia(c.c, 220, c.o)}</span>`}
+    <figcaption>${f && c ? `<span class="fg-esc">${insignia(c.c, 46, c.o)}</span>` : ''}<span><b>${esc(j.nombre)}</b>${[club, e !== null ? e + ' años' : ''].filter(Boolean).length ? `<small>${esc([club, e !== null ? e + ' años' : ''].filter(Boolean).join(' · '))}</small>` : ''}</span></figcaption></figure>`);
+}
 function mvpFotoBotones(p, admin) { return mvpFotoHtml(p, admin, true); }
 function mvpFotoHtml(p, admin, soloBotones) {
   const f = imgSegura(p.mvp_foto), G = mvpGanadores(p.id);
   let h = f && !soloBotones ? `<div class="mvp-foto"><img class="mvp-ver" src="${esc(f)}" alt="Foto del MVP (tocá para verla grande)" data-act="verFoto"><small>Tocá la foto para verla en grande</small></div>` : '';
-  if (admin && G.length) h += `<div class="mvp-fsub"><label class="btn sm ghost">📷 ${f ? 'Cambiar foto' : 'Poner foto del MVP'}<input type="file" accept="image/*" data-mvpfoto="${p.id}" hidden></label>${f ? `<button class="btn sm ghost" data-act="mvpSinFoto" data-pid="${p.id}">Quitar foto</button>` : ''}</div>`;
+  if (admin && (G.length || mvpEmpezo(p))) h += `<div class="mvp-fsub"><label class="btn sm ghost">📷 ${f ? 'Cambiar foto' : 'Poner foto del MVP'}<input type="file" accept="image/*" data-mvpfoto="${p.id}" hidden></label>${f ? `<button class="btn sm ghost" data-act="mvpSinFoto" data-pid="${p.id}">Quitar foto</button>` : ''}</div>`;
   return h;
 }
 // Último partido con votos de MVP que no está en la tarjeta de arriba
@@ -3474,12 +3618,10 @@ function mvpAnterior() {
 function mvpReabrible(p) { const d = new Date(Date.parse(window.hoyAR() + 'T00:00:00Z') - 3 * 86400000).toISOString().slice(0, 10); return !!p && p.estado !== 'cancelado' && p.fecha >= d && p.fecha <= window.hoyAR(); }
 function mvpAnteriorCard(admin) {
   const p = mvpAnterior(); if (!p) return '';
-  const C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), max = C[0].n, esG = (id) => G.some((g) => g.id === id);
+  const C = mvpConteo(p.id), V = mvpVotos(p.id), yo = miJugador(), mio = yo && miVotoMvp(p.id, yo.id);
   return `<section class="card" id="mvpAnt"><div class="ttop"><h2>🏅 MVP del partido anterior</h2><span class="cuenta"><b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}</span></div>
-    <p class="hint" style="margin:0 0 10px">📅 ${esc(fechaLarga(p.fecha))}</p>
-    <div class="mvp-cmp">${mvpThumb(p)}<p class="mvp-gana"><span>${G.length > 1 ? 'Los MVP fueron' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p></div>
-    <div class="dos tt-comp"><button class="btn sm" data-act="compartirMvpAnt">📸 Mandar imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp(p, true)))}" target="_blank" rel="noopener">💬 Texto</a></div>
-    <details class="mvp-mas"><summary>Ver los votos${admin ? ' y opciones' : ''}</summary>${admin ? mvpFotoBotones(p, admin) : ''}${admin && mvpReabrible(p) ? `<button class="btn sm ghost mvp-acc" data-act="mvpReabrir" data-pid="${p.id}">🔓 Reabrir votación por 24 horas</button>` : ''}<ul class="mvp-res">${C.slice(0, 5).map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul></details></section>`;
+    <p class="hint" style="margin:0 0 10px">📅 ${esc(fechaLarga(p.fecha))}</p>${mvpHero(p, admin, false)}${mvpCompartir(p, true)}
+    <details class="mvp-mas"><summary>Ver los votos${admin ? ' y opciones' : ''}</summary>${admin && mvpReabrible(p) ? `<button class="btn sm ghost mvp-acc" data-act="mvpReabrir" data-pid="${p.id}">🔓 Reabrir votación por 24 horas</button>` : ''}${mvpFilas(C.slice(0, 5).map((x) => x.id), p.id, false, mio ? mio.elegido : null)}</details></section>`;
 }
 // Texto e imagen del MVP para mandar al grupo
 function mensajeMvp(p = D.partido, final = false) {
@@ -3621,6 +3763,9 @@ function tAjustes() {
 
 /* ---------- Render, carga y eventos ---------- */
 // Cada desplegable tiene una clave (su id, o la tarjeta donde está y su título) para que siga abierto al actualizar la pantalla
+// Las filas que abrís o cerrás quedan así aunque cambies de pestaña
+S.filas = S.filas || {};
+document.addEventListener('toggle', (e) => { const d = e.target; if (d && d.classList && d.classList.contains('sfila') && d.id) S.filas[d.id] = d.open; }, true);
 function clavesDesplegables() {
   const vistas = {}, out = [];
   document.querySelectorAll('#app details').forEach((d) => {
@@ -3662,6 +3807,7 @@ function render() {
     const prev = document.getElementById(id + 'Prev'), src = imgSegura(v);
     if (prev) prev.innerHTML = src ? `<img src="${esc(src)}" alt="Foto del lugar">` : '<span>Sin foto</span>';
   });
+  document.querySelectorAll('#app details.sfila[id]').forEach((d) => { if (d.id in S.filas) d.open = S.filas[d.id]; });
   if (abiertos.size) { clavesDesplegables().forEach(([k, d]) => { if (abiertos.has(k)) d.open = true; }); if (Math.abs(window.scrollY - sy) > 2) window.scrollTo(0, sy); }
   if (foco) { const el = document.getElementById(foco); if (el && el.focus) el.focus({ preventScroll: true }); }
   try { pedirClima(); } catch (e) {}
@@ -4017,6 +4163,12 @@ document.addEventListener('click', (e) => {
       aplicarTema(D && D.config ? D.config.tema : TEMA.id); render();
       break;
     }
+    case 'seccSel': {   // recuadros con fondo simple o con color: solo en este celular
+      const on = b.dataset.s === 'color';
+      try { localStorage.setItem(SECC, on ? 'color' : 'simple'); } catch (e) {}
+      document.documentElement.classList.toggle('secc-color', on); render();
+      break;
+    }
     case 'modoSel': {   // modo oscuro / claro: solo en este celular
       try { localStorage.setItem(MODO, b.dataset.m === 'claro' ? 'claro' : 'oscuro'); } catch (e) {}
       aplicarTema(D && D.config ? D.config.tema : TEMA.id); render();
@@ -4029,13 +4181,13 @@ document.addEventListener('click', (e) => {
     case 'revisarPago': revisarPago(true); break;
     case 'irEncuesta': {
       const eid = b.dataset.e; S.tabJ = 'partido'; render();
-      setTimeout(() => { const el = document.getElementById('enc-' + eid); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
+      setTimeout(() => { const el = document.getElementById('enc-' + eid); if (el) abrirPadres(el), el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
       break;
     }
     case 'encOcultar': S.encOculta = true; render(); break;
     case 'irMvp':
       S.tabJ = 'partido'; render();
-      setTimeout(() => { const el = document.getElementById('mvp'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
+      setTimeout(() => { const el = document.getElementById('mvp'); if (el) abrirPadres(el), el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
       break;
     case 'mvpOcultar': try { const q = mvpEnJuego(); if (q) localStorage.setItem(mvpOcultoKey(q.id), '1'); } catch (e) { /* sin almacenamiento */ } render(); break;
     case 'tabJ': S.tabJ = b.dataset.t; S.apAbierta = false; render(); scrollTo(0, 0); break;
@@ -4120,7 +4272,7 @@ document.addEventListener('click', (e) => {
       const donde = b.dataset.donde || 'cel';
       API.admin.linkJugador(j).then((c) => {
         S.linkJug = { id: j, donde, url: urlPublica() + '#soy=' + j + '.' + c }; render();
-        const el = document.getElementById('linkJug'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const el = document.getElementById('linkJug'); if (el) abrirPadres(el), el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, (e) => toast(e.message || 'No se pudo armar el link'));
       break; }
     case 'linkCerrar': S.linkJug = null; render(); break;
@@ -4160,9 +4312,9 @@ document.addEventListener('click', (e) => {
     case 'voyNombre': S.formVoy = b.dataset.r || null; render(); if (S.formVoy) setTimeout(() => { const n = document.getElementById('nom'); if (n) { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); n.focus(); } }, 50); break;
     case 'ttNo': try { localStorage.setItem(TTNO, String(D.partido.id)); } catch (e) {} render(); break;
     case 'agendar': S.agendar = !S.agendar; render(); break;
-    case 'verLista': S.listaVer = !S.listaVer; render(); if (!S.listaVer) { const l = document.getElementById('lista'); if (l) l.scrollIntoView({ block: 'nearest' }); } break;
+    case 'verLista': S.listaVer = !S.listaVer; render(); if (!S.listaVer) { const l = document.getElementById('lista'); if (l) abrirPadres(l), l.scrollIntoView({ block: 'nearest' }); } break;
     case 'avisoPago': { const si = b.dataset.s === '1'; hacer(async () => { const r = getYo(); await API.avisarPago(r.nombre, r.clave || claveDe(r.nombre), si); }, si ? 'Listo, le avisamos al organizador' : 'Aviso quitado'); break; }
-    case 'irLista': { const l = document.getElementById('lista'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
+    case 'irLista': { const l = document.getElementById('lista'); if (l) abrirPadres(l), l.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'borrarCel': if (confirm('¿Borrar los datos de este celular? Se borra su nombre, a quién pertenece y desde dónde se anotó. Ese celular va a poder anotarse de nuevo.')) hacer(() => API.admin.borrarCelular(b.dataset.disp), () => { S.editCel = null; return 'Datos del celular borrados'; }); break;
     case 'statSinAjuste': { const j = id, s = (D.stats || []).find((x) => x.id === j) || {}, antes = { j: +(s.aj_jugados || 0), g: +(s.aj_ganados || 0), p: +(s.aj_perdidos || 0) };
       hacer(() => API.admin.ajustarStats(j, { j: 0, g: 0, p: 0 }), 'Volvió a lo que cuenta la app', () => API.admin.ajustarStats(j, antes)); break; }
@@ -4219,6 +4371,8 @@ document.addEventListener('click', (e) => {
     case 'respSug': S.respSug = id || null; render(); if (id) { const t = document.querySelector(`form.resp-sug[data-sug="${id}"] textarea`); if (t) t.focus(); } break;
     case 'respRapida': { const t = b.closest('form').querySelector('textarea'); t.value = b.dataset.t; t.focus(); break; }
     case 'verFoto': verFoto(b.getAttribute('src')); break;
+    case 'verCara': verCara(id); break;
+    case 'verEscudo': verFoto(escudoVista(), 'Escudo de ' + nombreVista(), '', 'fg-escudo'); break;
     case 'resumen': abrirResumen({ anio: +b.dataset.anio || anioResumen(), mes: +b.dataset.mes || null }); break;
     case 'irBuzon': irBuzon(); break;
     case 'escudoQuitar': hacer(() => API.admin.config({ escudo: '' }), 'Escudo quitado'); break;
@@ -4227,8 +4381,8 @@ document.addEventListener('click', (e) => {
     case 'charlaCerrar': { const c = b.dataset.c === '1'; hacer(() => API.admin.charla(D.partido.id, c), c ? 'Charla cerrada 🔒' : 'Charla abierta de nuevo'); break; }
     case 'avJ': { const si = b.dataset.s === '1'; hacer(async () => { if (si) await activarAvJ(); else { const sub = await miSuscripcion(); if (sub) await API.jugAvisos.desactivar(sub.endpoint); } S.avJ = si ? 'on' : 'off'; }, si ? 'Listo, te avisamos cuando comenten 🔔' : 'Ya no te avisamos de la charla'); break; }
     case 'verCharla': { const pid = +b.dataset.p; API.charla(pid).then((L) => { S.charlaH = { ...(S.charlaH || {}), [pid]: L || [] }; render(); }, (e) => toast(e.message || 'No se pudo traer la charla')); break; }
-    case 'encAbrir': S.encAbierta = true; render(); { const el = document.getElementById('encuestas'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
-    case 'verRespuestas': { marcarSugVistas(); S.sugAbierta = true; S.tabJ = 'partido'; render(); const el = document.getElementById('sugerencias'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
+    case 'encAbrir': S.encAbierta = true; render(); { const el = document.getElementById('encuestas'); if (el) abrirPadres(el), el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } break;
+    case 'verRespuestas': { marcarSugVistas(); S.sugAbierta = true; S.tabJ = 'partido'; render(); const el = document.getElementById('sugerencias'); if (el) abrirPadres(el), el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'sugLeida': hacer(() => API.admin.sugLeida(+b.dataset.id, b.dataset.l === '1'), b.dataset.l === '1' ? 'Marcada como leída' : 'Marcada como no leída'); break;
     case 'sugBorrar': if (confirm('¿Borrar esta sugerencia?')) hacer(() => API.admin.sugBorrar(+b.dataset.id), 'Sugerencia borrada'); break;
     case 'tercerSigue': { const s = b.dataset.s === '1', antes = D.partido.comida_sigue; hacer(() => API.admin.tercerSigue(D.partido.id, s), s ? 'El tercer tiempo sigue en pie' : 'Tercer tiempo suspendido', antes == null ? null : () => API.admin.tercerSigue(D.partido.id, antes)); break; }
@@ -4240,6 +4394,9 @@ document.addEventListener('click', (e) => {
       break;
     case 'cambiar': S.selJug = null; hacer(() => API.admin.cambiar(pid, id), nombre(id) + ' cambió de equipo'); break;
     case 'selJug': S.selJug = S.selJug === id || !id ? null : id; render(); break;
+    case 'olvide': S.olvide = b.dataset.v === '1'; S.olvideOk = null; render(); break;
+    case 'jugHoja': S.jugHoja = id; S.editPerf = null; S.editNom = null; S.confirmar = null; render(); setTimeout(() => { const x = document.querySelector('.hoja .hoja-x'); if (x) x.focus({ preventScroll: true }); }, 0); break;
+    case 'jugHojaX': { const k = S.jugHoja; S.jugHoja = null; S.editPerf = null; S.editNom = null; S.confirmar = null; render(); const f = document.querySelector(`.jf-fila[data-id="${k}"]`); if (f) f.focus({ preventScroll: true }); break; }
     case 'titular': { const ent = Number(b.dataset.e); S.selJug = null; hacer(() => API.admin.titular(pid, id, ent), nombre(ent) + ' entra por ' + nombre(id)); break; }
     case 'editPos': S.editPos = S.editPos === id ? null : id; render(); break;
     case 'editPerf': S.editPerf = S.editPerf === id ? null : id; render(); break;
@@ -4388,6 +4545,14 @@ document.addEventListener('submit', (e) => {
       if (API.demo) return;
       location.href = linkGrupo(s) + '#admin';
     }, 'Grupo creado');
+  } else if (f.id === 'fOlvide') {
+    const m = v('email');
+    hacer(async () => { await API.recuperarClave(m); S.olvideOk = m; });
+  } else if (f.id === 'fNuevaClave') {
+    const a1 = f.elements.pass.value, a2 = f.elements.pass2.value;
+    if (a1.length < 6) { toast('La contraseña tiene que tener al menos 6 caracteres'); return; }
+    if (a1 !== a2) { toast('Las dos contraseñas no son iguales'); return; }
+    hacer(async () => { S.sesion = await API.nuevaClave(a1); S.recuperando = false; S.olvide = false; S.olvideOk = null; }, 'Listo, ya tenés tu contraseña nueva');
   } else if (f.id === 'fLogin') {
     hacer(async () => { S.sesion = await API.entrar(v('email'), f.elements.pass.value); });
   } else if (f.id === 'fAgregar') {
@@ -4446,6 +4611,8 @@ document.addEventListener('submit', (e) => {
   }
 });
 
+document.addEventListener('keydown', (e) => { const t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t && t.getAttribute && t.getAttribute('role') === 'button' && t.dataset && t.dataset.act) { e.preventDefault(); t.click(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.jugHoja) { S.jugHoja = null; S.editPerf = null; S.editNom = null; render(); } });
 window.addEventListener('hashchange', () => { S.confirmar = null; render(); scrollTo(0, 0); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && API && !ocupado && !editando()) recargar(); });
 // Mientras alguien escribe o tiene cambios sin guardar, la actualización automática espera
@@ -4506,7 +4673,10 @@ async function grupoDeEsteCelular(cliente) {
   } catch (e) {
     S.error = 'No se pudo conectar con la base de datos.'; render(); return;
   }
+  const recup = () => { S.recuperando = true; S.olvide = false; if (location.hash !== '#admin') history.replaceState(null, '', location.pathname + location.search + '#admin'); render(); };
+  if (API.alRecuperar) API.alRecuperar(recup);
   try { S.sesion = await API.sesion(); } catch (e) {}
+  if (VIENE_RECUP) recup();
   // Link personal que manda el organizador: este celular queda a nombre de ese jugador
   const soy = location.hash.match(/^#soy=(\d+)\.([\w-]{6,40})$/);
   if (soy) {

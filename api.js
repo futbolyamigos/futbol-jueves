@@ -236,6 +236,17 @@
         return this.sesion();
       },
       salir: () => sb.auth.signOut(),
+      // ¿Se olvidó la contraseña? Le llega un mail con un link para elegir una nueva
+      async recuperarClave(email) {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] });
+        if (error) throw new Error(/rate|seconds|demasiad/i.test(error.message || '') ? 'Ya te mandamos un mail hace un ratito. Esperá un minuto y probá de nuevo.' : 'No se pudo mandar el mail. Revisá que esté bien escrito.');
+      },
+      async nuevaClave(pass) {
+        const { error } = await sb.auth.updateUser({ password: pass });
+        if (error) throw new Error(/same|different/i.test(error.message || '') ? 'Elegí una contraseña distinta a la anterior.' : /password/i.test(error.message || '') ? 'La contraseña tiene que tener al menos 6 caracteres.' : 'No se pudo cambiar la contraseña. Pedí otro link.');
+        return this.sesion();
+      },
+      alRecuperar(cb) { try { sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') cb(); }); } catch (e) {} },
       async subirEscudo(blob) {
         const path = 'escudo-' + Date.now() + '.png';
         const { error } = await sb.storage.from('fotos').upload(path, blob, { contentType: 'image/png' });
@@ -845,6 +856,9 @@
         return this.sesion();
       },
       salir() { logueado = false; try { localStorage.removeItem(KEY + '-s'); } catch (e) {} return ok(); },
+      recuperarClave: (email) => (email ? ok() : Promise.reject(new Error('Escribí tu mail'))),
+      nuevaClave(pass) { if (!pass || pass.length < 6) return Promise.reject(new Error('La contraseña tiene que tener al menos 6 caracteres.')); logueado = true; try { localStorage.setItem(KEY + '-s', '1'); } catch (e) {} return this.sesion(); },
+      alRecuperar() {},
       reiniciar() { semilla(); completar(); save(); return ok(); },
       subirEscudo: (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('No se pudo leer la imagen')); r.readAsDataURL(blob); }),
       subirFoto: (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('No se pudo leer la foto')); r.readAsDataURL(blob); }),

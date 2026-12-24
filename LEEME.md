@@ -198,3 +198,24 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 - Si abrís el partido siguiente (o cambiás de modo y abrís uno nuevo) antes de que cierre la votación del MVP del último, se sigue votando ese partido hasta que cierre (`mvp_previo`, y `cargar_todo` devuelve `mvpPrevio`).
 - En "MVP del partido anterior", el organizador puede reabrir la votación por 24 horas (partidos de hasta 3 días atrás).
 - Correr `actualizacion-41.sql` en Supabase (después de la 40). Se puede correr más de una vez.
+
+## Diseño por sectores de color (sin cambios en la base)
+- De entrada los recuadros van con color (degradado por sector). En Perfil → Apariencia → Recuadros, cada uno puede elegir "Fondo simple": el fondo de siempre, con el color del sector en títulos, íconos y botones. Colores: el partido usa el color del grupo; la plata ámbar, la previa (charla y encuestas) violeta, después del partido (MVP) dorado, el tercer tiempo naranja, el clima azul, la formación verde, el grupo (cumpleaños y sugerencias) rosa; los avisos de arriba van con degradado.
+- Pantalla del jugador ordenada como el diseño minimalista: sectores "El partido" (o "La convocatoria"), "La plata", "La previa", "Después del partido" y "El grupo". Cada sección es una fila chica con ícono, título y un dato (por ejemplo "11 de 14", "3 mensajes", "Votá", "Falta pagar") que se abre al tocarla. Las filas recuerdan si estaban abiertas al cambiar de pestaña, y los avisos de arriba abren la fila a la que llevan. El formulario para anotarse sigue arriba de todo hasta que te anotás; después pasa a la fila "Tu lugar y el pago".
+- La fecha del partido va adentro del cuadro principal, con un mini calendario.
+- En la lista, los convocados, el MVP y la formación se ve la foto de la tarjeta de cada uno con el escudo de su equipo (sin foto, el escudo). Tocándola se ve en grande; el escudo del equipo de arriba también.
+- La plata es una fila chica (el organizador tiene el resto en "Precio, división y alias").
+- El organizador ve un renglón por jugador; tocándolo se abre su menú desde abajo con todas las opciones.
+- La foto de las tarjetas se difumina en los cuatro bordes.
+
+## Recuperar la contraseña del organizador
+- En la pantalla para entrar hay "¿Te olvidaste la contraseña?": se escribe el mail y Supabase manda un link. Al abrirlo, la app pide la contraseña nueva y entra al panel.
+- En Supabase → Authentication → URL Configuration, el "Site URL" tiene que ser https://futbolconamigos.com.ar y en "Redirect URLs" tiene que estar https://futbolconamigos.com.ar/** (si no, el link del mail no vuelve a la app).
+- El mail sale con el SMTP que ya está configurado en Supabase (plantilla "Reset password").
+
+## MVP con el diseño nuevo
+
+- Arriba, un recuadro dorado con quién va ganando (o quién fue el MVP): su cara con el escudo, votos, equipo y edad, cuántos votaron y cuándo cierra. Si hay foto del MVP, sale grande ahí (se toca para verla entera).
+- Abajo, "¿Quién fue el mejor?": una fila por jugador con sus votos y una barrita. Se toca la fila para votar; tu voto queda marcado ("Tu voto") y tocando otra lo cambiás.
+- Botones "Imagen" y "Mandar al grupo" para todos cuando ya hay votos.
+- La foto del MVP: el organizador la puede poner apenas empieza el partido, aunque nadie haya votado todavía. El botón está en el recuadro de arriba (ya no escondido en "Ver los votos y opciones"), y también en la página de los jugadores si el organizador entró al panel en ese celular.
