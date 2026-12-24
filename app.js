@@ -3023,7 +3023,10 @@ function convocadosLista() {
   const CORTA = { Mediocampista: 'Medio' };   // en el recuadro chico va la palabra corta, para que entre
   const item = (i, k) => { const pt0 = posTxt(i.jugador_id).split(' / ')[0], pt = CORTA[pt0] || pt0;
     const e = edadPr(perfilDe(i.jugador_id)), sub = [pt, e !== null ? e + ' años' : ''].filter(Boolean).join(' · ');
-    return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span>${caraJug(i.jugador_id, 40, '', true)}<span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span>${sub ? `<small>${sub.split(' · ').map((x) => `<span class="nw">${esc(x)}</span>`).join(' · ')}</small>` : ''}</span></li>`; };
+    // el escudo chiquito va al lado de la edad (si tiene foto; si no, el escudo ya es su círculo)
+    const jj = (D.jugadores || []).find((x) => x.id === i.jugador_id), cl = misClubes({ clubes: ((perfilDe(i.jugador_id) || {}).clubes) || [] })[0];
+    const escE = cl && jj && imgSegura(jj.foto || '') ? `<span class="lm-esc">${insignia(cl.c, 16, cl.o)}</span>` : '';
+    return `<li${yo && yo.id === i.jugador_id ? ' class="yo"' : ''}><span class="n">${k}</span>${caraJug(i.jugador_id, 40, '', true, true)}<span class="lm-t"><span class="lm-n">${esc(nombre(i.jugador_id))}</span>${sub || escE ? `<small>${sub ? sub.split(' · ').map((x, n, A) => `<span class="nw">${esc(x)}${n === A.length - 1 ? escE : ''}</span>`).join(' · ') : escE}</small>` : ''}</span></li>`; };
   return `<section class="card" id="lista"><div class="ttop"><h2>Convocados</h2><span class="cuenta"><b>${tit.length + sup.length}</b></span></div>
     ${tit.length ? `<p class="lm-sub" style="margin-top:0">⭐ Titulares</p><ol class="lmini">${tit.map((i, k) => item(i, k + 1)).join('')}</ol>` : ''}
     ${sup.length ? `<p class="lm-sub">Suplentes</p><ol class="lmini">${sup.map((i, k) => item(i, tit.length + k + 1)).join('')}</ol>` : ''}
@@ -3067,6 +3070,13 @@ function lugarPuesto(pt, total, lado) {
   if (lado === 'todo') y = pt.l === 0 ? 88 : total === 1 ? 48 : 72 - ((pt.l - 1) * 52) / (total - 1);
   else { const yb = pt.l === 0 ? 91.5 : total === 1 ? 70 : 81.5 - ((pt.l - 1) * 25) / (total - 1); y = lado === 'b' ? yb : 100 - yb; }
   return { x: Math.min(88, Math.max(12, x)), y };
+}
+// Para mirar la formación (no para armarla): en cada línea los que están ubicados quedan repartidos parejo,
+// centrados y todos a la misma altura, aunque la línea tenga lugares vacíos
+function puestosParejos(e, P) {
+  const L = {}; puestos(e).forEach((pt) => { if (P[pt.k]) (L[pt.l] = L[pt.l] || []).push(pt); });
+  const out = []; Object.values(L).forEach((fila) => fila.sort((a, b) => a.i - b.i).forEach((pt, j) => out.push({ ...pt, i: j, n: fila.length, jid: P[pt.k] })));
+  return out;
 }
 function equipoForm(k) {
   const p = D.partido; if (!p) return [];
@@ -3132,6 +3142,7 @@ function formacion(admin) {
   let cancha = '';
   eqs.forEach((kk) => {
     const pts = puestos(F[kk].e), total = lineas(F[kk].e).length, lado = conv ? 'todo' : kk;
+    if (!(admin && kk === k)) { puestosParejos(F[kk].e, F[kk].p).forEach((pt) => { cancha += ficha(kk, pt.jid, pt.k, lugarPuesto(pt, total, lado), pt.n); }); return; }
     pts.forEach((pt) => {
       const pos = lugarPuesto(pt, total, lado), jid = F[kk].p[pt.k];
       if (jid) cancha += ficha(kk, jid, pt.k, pos, pt.n);
@@ -3220,14 +3231,14 @@ function sectoresAbajo() {
 const cuentaLista = () => { const p = D.partido; if (!p) return ''; const n = (D.inscripciones || []).filter((i) => i.estado === 'anotado').length; return `${n} de ${p.cupo}`; };
 const cuentaCharla = () => { const n = (D.charla || []).length; return n ? `${n} ${n === 1 ? 'mensaje' : 'mensajes'}` : ''; };
 // Cara del jugador: la foto de su tarjeta con el escudo de su equipo en la esquina; sin foto, el escudo; sin nada, su inicial
-function caraJug(id, tam = 36, cls = '', ver = false) {
+function caraJug(id, tam = 36, cls = '', ver = false, sinEscudito = false) {   // sinEscudito: la foto sola, sin el escudo chiquito
   const j = (D && D.jugadores || []).find((x) => x.id === id), f = j && imgSegura(j.foto || '');
   const pr = perfilDe(id), c = misClubes({ clubes: (pr && pr.clubes) || [] })[0];
   const t = Math.round(tam), e = Math.round(tam * 0.5);
   // Si se puede tocar para verla en grande, es un botón; si no, un dibujo
   const ab = ver ? `<button type="button" class="cara-ver" data-act="verCara" data-id="${id}" aria-label="Ver en grande: ${esc(j ? j.nombre : '')}">` : '', ce = ver ? '</button>' : '';
-  if (ver && (f || c)) return ab + caraJug(id, tam, cls, false) + ce;
-  if (f) return `<span class="cara con-foto ${cls}" style="--t:${t}px" aria-hidden="true"><img class="cara-f" src="${esc(f)}" alt="" loading="lazy" decoding="async">${c ? `<span class="cara-e">${insignia(c.c, e, c.o)}</span>` : ''}</span>`;
+  if (ver && (f || c)) return ab + caraJug(id, tam, cls, false, sinEscudito) + ce;
+  if (f) return `<span class="cara con-foto ${cls}" style="--t:${t}px" aria-hidden="true"><img class="cara-f" src="${esc(f)}" alt="" loading="lazy" decoding="async">${c && !sinEscudito ? `<span class="cara-e">${insignia(c.c, e, c.o)}</span>` : ''}</span>`;
   if (c) return `<span class="cara solo-esc ${cls}" style="--t:${t}px" aria-hidden="true">${insignia(c.c, t, c.o)}</span>`;
   return `<span class="cara sin ${cls}" style="--t:${t}px" aria-hidden="true">${iniciales(j ? j.nombre : '')}</span>`;
 }
@@ -3413,8 +3424,8 @@ async function imagenFormacion(auto) {
   eqs.forEach((k) => { const f = formDe(k, auto); puestos(f.e).forEach((pt) => { const jid = f.p[pt.k]; if (jid) tN = Math.min(tN, tamNombre(g, nombre(jid), anchoNom(pt), F0)); }); });
   eqs.forEach((k) => {
     const f = formDe(k, auto), total = lineas(f.e).length;
-    puestos(f.e).forEach((pt) => {
-      const jid = f.p[pt.k]; if (!jid) return;
+    puestosParejos(f.e, f.p).forEach((pt) => {
+      const jid = pt.jid;
       const pos = lugarPuesto(pt, total, conv ? 'todo' : k), x = cx + (pos.x / 100) * cw, y = cy + (pos.y / 100) * ch;
       g.beginPath(); g.arc(x, y, 40, 0, Math.PI * 2);
       if (!conv && k === 'a') { const gg = g.createLinearGradient(x - 40, y - 40, x + 40, y + 40); gg.addColorStop(0, TEMA.b[0]); gg.addColorStop(1, TEMA.b[2]); g.fillStyle = gg; } else g.fillStyle = '#fff';

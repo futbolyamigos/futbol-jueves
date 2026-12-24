@@ -240,3 +240,5 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 - El escudo chiquito va en su propio circulito con borde blanco, entero dentro del círculo de la foto (abajo a la derecha, sin sobresalir) y con el escudo centrado. El escudo solo (sin foto) también es más grande dentro de su círculo, y las fotos de la lista de convocados son un poco más grandes.
 - "¿Te quedás al tercer tiempo?": "Sí" y "No" (o "Ya no") son botones parejos a la derecha; en pantallas angostas pasan abajo del texto. Las palabras de los botones ya no se parten al medio.
 - En la formación las fotos van sin el escudo chiquito.
+- Convocados: la foto va sin el escudo chiquito encima; el escudo va al lado de la edad (pegado a ella).
+- Formación: en cada línea los jugadores quedan repartidos parejo, centrados y a la misma altura (por ejemplo en 3-2-1), aunque falte alguno. La imagen para compartir la formación usa lo mismo. El organizador, al armarla, sigue viendo los lugares vacíos.
