@@ -125,11 +125,11 @@ const ESCUDOS = new Set('ajax,al-nassr,aldosivi,alianza-lima,argentinos,arsenal-
 const clubDe = (id) => CLUBES.find((c) => c[0] === id) || null;
 // Equipos que ya no se ofrecen (no tienen escudo). Si alguien los había elegido, quedan como "otro" con su nombre.
 const QUITADOS = { 'arsenal': 'Arsenal de Sarandí', 'chacarita': 'Chacarita', 'ferro': 'Ferro Carril Oeste', 'quilmes': 'Quilmes', 'san-martin-sj': 'San Martín (San Juan)', 'all-boys': 'All Boys', 'almirante-brown': 'Almirante Brown', 'atlanta': 'Atlanta', 'atl-rafaela': 'Atlético Rafaela', 'chaco-for-ever': 'Chaco For Ever', 'defensores-belgrano': 'Defensores de Belgrano', 'los-andes': 'Los Andes', 'mitre': 'Mitre (Santiago del Estero)', 'nueva-chicago': 'Nueva Chicago', 'olimpo': 'Olimpo', 'patronato': 'Patronato', 'san-martin-tuc': 'San Martín (Tucumán)', 'temperley': 'Temperley', 'sevilla': 'Sevilla', 'napoli': 'Napoli', 'marsella': 'Olympique de Marsella', 'benfica': 'Benfica', 'porto': 'Porto', 'sporting': 'Sporting de Lisboa', 'celtic': 'Celtic', 'flamengo': 'Flamengo', 'palmeiras': 'Palmeiras', 'santos': 'Santos', 'corinthians': 'Corinthians', 'penarol': 'Peñarol', 'nacional-uy': 'Nacional (Uruguay)', 'colo-colo': 'Colo-Colo', 'america': 'Club América', 'chivas': 'Chivas' };
-// Hasta 3 equipos: [{ c: id del club o 'otro', o: nombre si es otro }]
+// Un solo equipo por jugador (para que no se repitan escudos): [{ c: id del club o 'otro', o: nombre si es otro }]. Si alguien tenía más, queda el primero
 const misClubes = (pf) => {
   pf = pf || getPerfil();
   const L = Array.isArray(pf.clubes) ? pf.clubes : (pf.club ? [{ c: pf.club, o: pf.otro || '' }] : []);
-  return L.map((x) => (x && QUITADOS[x.c] ? { c: 'otro', o: x.o || QUITADOS[x.c] } : x)).filter((x) => x && (clubDe(x.c) || x.c === 'otro')).slice(0, 3);
+  return L.map((x) => (x && QUITADOS[x.c] ? { c: 'otro', o: x.o || QUITADOS[x.c] } : x)).filter((x) => x && (clubDe(x.c) || x.c === 'otro')).slice(0, 1);
 };
 function insignia(id, tam, otro) {
   const t0 = tam || 22;
@@ -255,10 +255,8 @@ function selClub(i, x) {
     ${v === 'otro' ? `<input class="perfOtro pf-otro" data-i="${i}" maxlength="40" value="${esc(x.o || '')}" placeholder="Escribí el nombre del equipo" aria-label="Nombre del equipo ${i + 1}">` : ''}`;
 }
 function equiposPerfil(pf) {
-  const L = misClubes(pf), n = Math.min(3, L.length + 1);
-  let h = '';
-  for (let i = 0; i < n; i++) h += selClub(i, L[i]);
-  return `<div class="pf-l"><span>Soy hincha de <small>(hasta 3 equipos)</small></span>${h}</div>`;
+  const L = misClubes(pf);
+  return `<div class="pf-l"><span>Soy hincha de</span>${selClub(0, L[0])}</div>`;
 }
 function panelPerfil() {
   if (!S.perfAbierto) return '';
@@ -1484,7 +1482,7 @@ function perfilAdmin(jid) {
   const sel = (i) => { const x = L[i] || {}; return `<div class="pa-club"><select name="c${i}" class="paSel" aria-label="Equipo ${i + 1}"><option value="">${i ? 'Ninguno' : 'Elegí un equipo'}</option>${GRUPOS_CLUB.map(([g, G]) => `<optgroup label="${g}">${G.map(([k, n]) => `<option value="${k}"${k === x.c ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<option value="otro"${x.c === 'otro' ? ' selected' : ''}>Otro equipo…</option></select>
     <input name="o${i}" class="paOtro" maxlength="40" placeholder="Nombre del equipo" value="${esc(x.o || '')}"${x.c === 'otro' ? '' : ' hidden'} aria-label="Nombre del equipo ${i + 1}"></div>`; };
   return `<form class="pf-edit" id="fPerfAdm" data-id="${jid}"><p class="pf-edit-t">Perfil de ${esc(nombre(jid))}</p>
-    <span class="lbl">Hincha de (hasta 3)</span>${sel(0)}${sel(1)}${sel(2)}
+    <span class="lbl">Hincha de</span>${sel(0)}
     <label class="lbl" style="margin-top:8px">Fecha de nacimiento<input type="date" name="nac" value="${esc(pr.nacimiento || '')}" max="${window.hoyAR()}"></label>
     <div class="row" style="margin-top:10px"><button class="btn sm" type="submit">Guardar</button><button class="btn sm ghost" type="button" data-act="editPerf" data-id="${jid}">Cancelar</button></div>
     <p class="hint" style="margin:6px 0 0">Lo ven todos en la lista. Si después el jugador lo cambia desde su celular, queda el cambio más nuevo.</p></form>`;
@@ -3622,10 +3620,21 @@ function tAjustes() {
 }
 
 /* ---------- Render, carga y eventos ---------- */
+// Cada desplegable tiene una clave (su id, o la tarjeta donde está y su título) para que siga abierto al actualizar la pantalla
+function clavesDesplegables() {
+  const vistas = {}, out = [];
+  document.querySelectorAll('#app details').forEach((d) => {
+    let k = d.id;
+    if (!k) { const sec = d.closest('[id]'), sm = d.querySelector('summary'); k = (sec ? sec.id : '') + '|' + (sm ? sm.textContent.replace(/\d+/g, '#').replace(/\s+/g, ' ').trim() : ''); }
+    const n = (vistas[k] = (vistas[k] || 0) + 1);
+    out.push([k + '|' + n, d]);
+  });
+  return out;
+}
 function render() {
-  const keep = {}, abiertos = [];
+  const keep = {}, abiertos = new Set(), sy = window.scrollY;
   document.querySelectorAll('[data-keep]').forEach((el) => { if (el.id && el.dataset.dirty) keep[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
-  document.querySelectorAll('details[open]').forEach((d) => abiertos.push(d.id));
+  clavesDesplegables().forEach(([k, d]) => { if (d.open) abiertos.add(k); });
   const foco = document.activeElement && document.activeElement.id;
   const app = $('#app');
   if (!D) {
@@ -3653,7 +3662,7 @@ function render() {
     const prev = document.getElementById(id + 'Prev'), src = imgSegura(v);
     if (prev) prev.innerHTML = src ? `<img src="${esc(src)}" alt="Foto del lugar">` : '<span>Sin foto</span>';
   });
-  abiertos.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
+  if (abiertos.size) { clavesDesplegables().forEach(([k, d]) => { if (abiertos.has(k)) d.open = true; }); if (Math.abs(window.scrollY - sy) > 2) window.scrollTo(0, sy); }
   if (foco) { const el = document.getElementById(foco); if (el && el.focus) el.focus({ preventScroll: true }); }
   try { pedirClima(); } catch (e) {}
   ajustarEstado();
@@ -3826,7 +3835,7 @@ document.addEventListener('change', (e) => {   // perfil: se guarda al cambiar c
     const L = misClubes().map((x) => ({ c: x.c, o: x.o || '' })), i = +e.target.dataset.i;
     if (e.target.classList.contains('perfOtro')) { if (L[i]) L[i].o = e.target.value.trim().slice(0, 40); }
     else { const v = e.target.value; if (clubDe(v) || v === 'otro') L[i] = { c: v, o: L[i] && L[i].c === v ? L[i].o : '' }; else L.splice(i, 1); }
-    setPerfil({ clubes: L.filter(Boolean).slice(0, 3), club: undefined, otro: undefined, t: Date.now() });
+    setPerfil({ clubes: L.filter(Boolean).slice(0, 1), club: undefined, otro: undefined, t: Date.now() });
     sincPerfil();
   }
   else if (id === 'perfNac') { setPerfil({ nac: /^\d{4}-\d\d-\d\d$/.test(e.target.value) ? e.target.value : '', t: Date.now() }); sincPerfil(); }
@@ -4274,7 +4283,7 @@ document.addEventListener('submit', (e) => {
   if (f.id === 'fCharla') { mandarComentario(f); return; }
   if (f.id === 'fPerfAdm') {
     const jid = +f.dataset.id, nac = v('nac'), clubes = [];
-    for (let i = 0; i < 3; i++) { const c = v('c' + i); if (clubDe(c) || c === 'otro') clubes.push({ c, o: c === 'otro' ? v('o' + i).slice(0, 40) : '' }); }
+    for (let i = 0; i < 1; i++) { const c = v('c' + i); if (clubDe(c) || c === 'otro') clubes.push({ c, o: c === 'otro' ? v('o' + i).slice(0, 40) : '' }); }
     if (nac && !/^\d{4}-\d\d-\d\d$/.test(nac)) { toast('Revisá la fecha de nacimiento'); return; }
     hacer(async () => { await API.admin.perfil(jid, nac || null, clubes); S.editPerf = null; }, 'Perfil de ' + nombre(jid) + ' guardado');
     return;
