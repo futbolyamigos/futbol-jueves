@@ -3111,10 +3111,10 @@ function ubicar(k, jid, pk) {
   });
 }
 // Dentro del círculo de la cancha: la foto de su tarjeta (con el escudo chiquito), o el escudo, o la inicial
-function caraFicha(jid) {
+function caraFicha(jid, conEscudo = true) {   // en la formación va sin el escudo chiquito
   const j = (D.jugadores || []).find((x) => x.id === jid), f = j && imgSegura(j.foto || '');
   const c = misClubes({ clubes: ((perfilDe(jid) || {}).clubes) || [] })[0];
-  if (f) return `<img class="sl-f" src="${esc(f)}" alt="" loading="lazy" decoding="async">${c ? `<span class="sl-e">${insignia(c.c, 18, c.o)}</span>` : ''}`;
+  if (f) return `<img class="sl-f" src="${esc(f)}" alt="" loading="lazy" decoding="async">${c && conEscudo ? `<span class="sl-e">${insignia(c.c, 18, c.o)}</span>` : ''}`;
   if (c) return `<span class="sl-esc">${insignia(c.c, 26, c.o)}</span>`;
   return iniciales(nombre(jid));
 }
@@ -3128,7 +3128,7 @@ function formacion(admin) {
   const k = conv ? 'a' : (S.formEq === 'b' ? 'b' : 'a'), yo = miJugador(), sel = admin ? S.formSel : null;
   const nomEq = { a: conv ? nombreVista() : 'Pecheras', b: 'Sin pechera' };
   const ficha = (kk, jid, pk, pos, n) => `<div class="sl ${kk === 'a' && !conv ? 'pe' : 'sp'}${sel === jid ? ' sel' : ''}${yo && yo.id === jid ? ' yo' : ''}" style="left:${pos.x}%;top:${pos.y}%;width:${anchoFicha(n, pk, conv).toFixed(1)}%"${admin && kk === k ? ` data-slot="${pk}" data-eq="${kk}"` : ''}>
-      <span class="c"${admin && kk === k ? ` data-drag="${jid}" data-eq="${kk}" role="button" tabindex="0" aria-label="${esc(nombre(jid))}"` : ` data-act="verCara" data-id="${jid}" role="button" tabindex="0" aria-label="Ver en grande: ${esc(nombre(jid))}"`}>${caraFicha(jid)}</span><span class="t">${esc(nombre(jid))}</span></div>`;
+      <span class="c"${admin && kk === k ? ` data-drag="${jid}" data-eq="${kk}" role="button" tabindex="0" aria-label="${esc(nombre(jid))}"` : ` data-act="verCara" data-id="${jid}" role="button" tabindex="0" aria-label="Ver en grande: ${esc(nombre(jid))}"`}>${caraFicha(jid, false)}</span><span class="t">${esc(nombre(jid))}</span></div>`;
   let cancha = '';
   eqs.forEach((kk) => {
     const pts = puestos(F[kk].e), total = lineas(F[kk].e).length, lado = conv ? 'todo' : kk;

@@ -238,3 +238,5 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 - Los escudos de los que no tienen foto van justo en el centro del círculo.
 - En el recuadro chico de los convocados la posición dice "Medio" en vez de "Mediocampista", y la edad no se parte. Si el texto no entra (letra grande en el celular), la lista pasa a una columna.
 - El escudo chiquito va en su propio circulito con borde blanco, entero dentro del círculo de la foto (abajo a la derecha, sin sobresalir) y con el escudo centrado. El escudo solo (sin foto) también es más grande dentro de su círculo, y las fotos de la lista de convocados son un poco más grandes.
+- "¿Te quedás al tercer tiempo?": "Sí" y "No" (o "Ya no") son botones parejos a la derecha; en pantallas angostas pasan abajo del texto. Las palabras de los botones ya no se parten al medio.
+- En la formación las fotos van sin el escudo chiquito.
