@@ -4501,6 +4501,230 @@ grant execute on function cargar_todo(date, text) to anon, authenticated;
 
 select arreglar_duenos();
 
+-- ============================================================
+-- Actualización 40: convocatoria de equipo
+-- - El equipo tiene nombre y escudo propios (solo en el modo Convocatoria).
+-- - Cada partido dice qué tipo es: amistoso o de torneo (con el nombre del torneo
+--   y la instancia: fecha 3, octavos, cuartos, semifinal, final…).
+-- - El organizador elige si los jugadores se pueden anotar solos a la convocatoria
+--   o si solo convoca él.
+-- Requiere la actualización 39. Se puede correr más de una vez.
+-- ============================================================
+
+alter table config add column if not exists equipo text not null default '';
+alter table config add column if not exists escudo text not null default '';
+alter table config add column if not exists conv_abierta boolean not null default true;
+alter table config drop constraint if exists config_equipo_chk;
+alter table config add constraint config_equipo_chk check (char_length(equipo) <= 40);
+alter table config drop constraint if exists config_escudo_chk;
+alter table config add constraint config_escudo_chk check (escudo = '' or (char_length(escudo) <= 500 and escudo like 'https://%'));
+
+alter table partidos add column if not exists tipo text not null default '';
+alter table partidos add column if not exists torneo text not null default '';
+alter table partidos add column if not exists instancia text not null default '';
+alter table partidos drop constraint if exists partidos_tipo_chk;
+alter table partidos add constraint partidos_tipo_chk check (tipo in ('', 'amistoso', 'torneo') and char_length(torneo) <= 40 and char_length(instancia) <= 40);
+
+-- Editar partido: ahora también el tipo, el torneo y la instancia
+create or replace function editar_partido(p_partido bigint, p_datos jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform exigir_admin();
+  update partidos set
+    fecha       = coalesce((p_datos->>'fecha')::date, fecha),
+    hora        = coalesce(p_datos->>'hora', hora),
+    lugar       = coalesce(p_datos->>'lugar', lugar),
+    direccion   = coalesce(p_datos->>'direccion', direccion),
+    maps_url    = coalesce(p_datos->>'maps_url', maps_url),
+    foto_url    = coalesce(p_datos->>'foto_url', foto_url),
+    comida_nota = coalesce(p_datos->>'comida_nota', comida_nota),
+    cupo        = coalesce((p_datos->>'cupo')::int, cupo),
+    precio      = coalesce((p_datos->>'precio')::int, precio),
+    rival       = coalesce(left(trim(p_datos->>'rival'), 40), rival),
+    condicion   = case when p_datos ? 'condicion' and p_datos->>'condicion' in ('', 'local', 'visitante') then p_datos->>'condicion' else condicion end,
+    tipo        = case when p_datos ? 'tipo' and p_datos->>'tipo' in ('', 'amistoso', 'torneo') then p_datos->>'tipo' else tipo end,
+    torneo      = coalesce(left(trim(p_datos->>'torneo'), 40), torneo),
+    instancia   = coalesce(left(trim(p_datos->>'instancia'), 40), instancia)
+  where id = p_partido;
+  perform reacomodar(p_partido);
+end $$;
+revoke execute on function editar_partido(bigint, jsonb) from public, anon;
+grant execute on function editar_partido(bigint, jsonb) to authenticated;
+
+-- Convocatoria cerrada: solo el organizador pone titulares y suplentes
+create or replace function conv_inscripcion_chk() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_admin boolean := false; v_abierta boolean;
+begin
+  if new.estado not in ('anotado', 'suplente') then return new; end if;
+  if tg_op = 'UPDATE' and old.estado in ('anotado', 'suplente') then return new; end if;
+  if not es_convocatoria(new.partido_id) then return new; end if;
+  select c.conv_abierta into v_abierta from partidos p join config c on c.grupo_id = p.grupo_id where p.id = new.partido_id;
+  begin v_admin := es_admin(); exception when others then v_admin := false; end;
+  if v_admin then return new; end if;
+  if coalesce(v_abierta, true) then
+    -- Se anotó solo: entra de titular si queda lugar; si no, de suplente (el organizador después acomoda)
+    if tg_op = 'INSERT' and new.estado = 'suplente' and
+       (select count(*) from inscripciones where partido_id = new.partido_id and estado = 'anotado') < (select cupo from partidos where id = new.partido_id) then
+      new.estado := 'anotado';
+    end if;
+    return new;
+  end if;
+  raise exception 'En este equipo convoca el organizador. Pedile que te sume a la convocatoria.';
+end $$;
+drop trigger if exists conv_inscripcion on inscripciones;
+create trigger conv_inscripcion before insert or update of estado on inscripciones
+  for each row execute function conv_inscripcion_chk();
+
+select arreglar_duenos();
+
+-- Dueño de la app: un grupo "dado de baja" lo ve así (y no le aparece para pagar)
+create or replace function mi_grupo() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare g grupos; h json; s text; mio text; prueba boolean;
+begin
+  mio := (select slug from grupos where public.yo() is not null and owner = public.yo());
+  select * into g from grupos where id = grupo_actual();
+  if found then
+    prueba := not g.activo and g.prueba_hasta is not null and g.prueba_hasta > now();
+    return json_build_object('slug', g.slug, 'nombre', g.nombre, 'activo', g.activo, 'pagado', g.pagado_en is not null,
+                             'admin', public.yo() is not null and g.owner = public.yo(), 'mio', mio,
+                             'en_prueba', prueba and coalesce(g.nota, '') <> 'baja', 'prueba_hasta', g.prueba_hasta,
+                             'baja', not g.activo and coalesce(g.nota, '') = 'baja',
+                             'prueba_vencida', not g.activo and g.pagado_en is null and g.prueba_hasta is not null and g.prueba_hasta <= now());
+  end if;
+  begin h := nullif(current_setting('request.headers', true), '')::json; exception when others then h := null; end;
+  s := lower(nullif(trim(h ->> 'x-grupo'), ''));
+  if s is not null and exists (select 1 from grupos where slug = s) then
+    return json_build_object('slug', null, 'pendiente', true, 'nombre', (select nombre from grupos where slug = s),
+                             'prueba_vencida', (select prueba_hasta is not null and prueba_hasta <= now() and pagado_en is null from grupos where slug = s),
+                             'baja', (select not activo and coalesce(nota, '') = 'baja' from grupos where slug = s),
+                             'activo', false, 'admin', false, 'mio', mio);
+  end if;
+  return json_build_object('slug', null, 'nombre', null, 'activo', false, 'admin', false, 'mio', mio);
+end $$;
+revoke execute on function mi_grupo() from public;
+grant execute on function mi_grupo() to anon, authenticated;
+select arreglar_duenos();
+
+-- Actualización 41: MVP del partido anterior abierto
+create or replace function mvp_previo(p_excluir bigint) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('id', p.id, 'jugaron', coalesce((
+           select json_agg(i.jugador_id order by i.jugador_id) from inscripciones i
+            where i.partido_id = p.id and (i.estado = 'anotado' or (i.estado = 'suplente' and es_convocatoria(p.id)))), '[]'::json))
+    from partidos p
+   where p.id is distinct from p_excluir and p.estado <> 'cancelado'
+     and p.fecha between (ahora())::date - 3 and (ahora())::date
+     and mvp_abierto(p.id)
+   order by p.fecha desc, p.id desc limit 1
+$$;
+revoke execute on function mvp_previo(bigint) from public;
+grant execute on function mvp_previo(bigint) to anon, authenticated;
+
+create or replace function cargar_todo(p_hoy date, p_dispositivo text) returns json
+language plpgsql stable set search_path = public as $$
+declare
+  r json; v_grupo json; v_actual bigint; v_partido partidos; v_pid bigint; v_es_actual boolean := false;
+  v_cel json := '[]'; v_ins json := '[]'; v_com json := '[]'; v_reg json := '[]'; v_gas json := '[]';
+  v_sug json := '[]'; v_pos json := '[]'; v_per json := '[]'; v_mvp json := '[]'; v_mis json; v_msug json := '[]';
+  v_enc json; v_vot json := '[]'; v_ids bigint[]; v_hist json; v_conf json;
+  v_charla json := '[]'; v_ccuenta json := '{}'; v_tar json := '[]'; v_mitar json; v_mvpprev json;
+begin
+  begin v_grupo := mi_grupo(); exception when others then v_grupo := null; end;
+  if v_grupo is not null and (v_grupo ->> 'slug') is null then
+    return json_build_object('sinGrupo', true, 'grupo', v_grupo);
+  end if;
+
+  select to_json(c) into v_conf from config c where c.id = 1 limit 1;
+  if v_conf is null then raise exception 'No se encontró la configuración del grupo'; end if;
+
+  v_actual := partido_actual();
+  if v_actual is not null then
+    select * into v_partido from partidos where id = v_actual;
+    v_es_actual := found;
+  end if;
+  if not v_es_actual then
+    select * into v_partido from partidos order by fecha desc, id desc limit 1;
+  end if;
+  v_pid := v_partido.id;
+
+  select coalesce(json_agg(h order by h.fecha desc, h.id desc), '[]') into v_hist from (
+    select id, fecha, hora, estado, equipos, resultado, lugar, maps_url, mvp_hasta, mvp_foto, charla_cerrada from partidos
+     where fecha <= p_hoy order by fecha desc, id desc limit 40) h;
+
+  begin select coalesce(json_agg(x), '[]') into v_cel from (select dispositivo, etiqueta, jugador_id from celulares) x;
+  exception when others then v_cel := '[]'; end;
+
+  if v_pid is not null then
+    select coalesce(json_agg(x order by x.creado, x.jugador_id), '[]') into v_ins from (
+      select jugador_id, estado, pago, creado, invitado_por, aviso_pago from inscripciones where partido_id = v_pid) x;
+    select coalesce(json_agg(x order by x.creado), '[]') into v_com from (
+      select jugador_id, invitado_por, creado from comida where partido_id = v_pid) x;
+    begin select coalesce(json_agg(x order by x.creado), '[]') into v_reg from (
+      select jugador_id, dispositivo, equipo, accion, creado from registros where partido_id = v_pid) x;
+    exception when others then v_reg := '[]'; end;
+    begin select coalesce(json_agg(x order by x.creado), '[]') into v_gas from (
+      select id, jugador_id, monto, detalle, creado from gastos where partido_id = v_pid) x;
+    exception when others then v_gas := '[]'; end;
+    begin v_charla := charla_publica(v_pid, coalesce(p_dispositivo, '')); exception when others then v_charla := '[]'; end;
+  end if;
+  begin
+    select coalesce(json_object_agg(partido_id, n), '{}') into v_ccuenta from (
+      select partido_id, count(*) as n from comentarios
+       where partido_id in (select (h ->> 'id')::bigint from json_array_elements(v_hist) h) group by partido_id) x;
+  exception when others then v_ccuenta := '{}'; end;
+
+  -- Encuestas: las abiertas (10) y el historial de las finalizadas (30)
+  select (coalesce((select jsonb_agg(e order by e.creado desc) from (
+            select id, pregunta, opciones, creado_por, cerrada, cerrada_en, creado from encuestas where not cerrada order by creado desc limit 10) e), '[]')
+        || coalesce((select jsonb_agg(e order by e.cerrada_en desc nulls last) from (
+            select id, pregunta, opciones, creado_por, cerrada, cerrada_en, creado from encuestas where cerrada order by cerrada_en desc nulls last limit 30) e), '[]'))::json
+    into v_enc;
+  select array_agg((e ->> 'id')::bigint) into v_ids from json_array_elements(v_enc) e;
+  if v_ids is not null then
+    select coalesce(json_agg(x order by x.creado), '[]') into v_vot from (
+      select encuesta_id, jugador_id, opcion, creado from votos where encuesta_id = any (v_ids)) x;
+  end if;
+  begin v_mis := mis_encuestas(coalesce(p_dispositivo, '')); exception when others then v_mis := null; end;
+  begin v_sug := coalesce(sugerencias_admin(), '[]'); exception when others then v_sug := '[]'; end;
+  begin v_msug := coalesce(mis_sugerencias(coalesce(p_dispositivo, '')), '[]'); exception when others then v_msug := '[]'; end;
+
+  -- MVP del partido y del historial
+  begin
+    v_mvp := mvp_publico(array_append(array(select (h ->> 'id')::bigint from json_array_elements(v_hist) h), v_pid), coalesce(p_dispositivo, ''));
+  exception when others then v_mvp := '[]'; end;
+  begin select coalesce(json_agg(x), '[]') into v_pos from (select jugador_id, pos from posiciones) x;
+  exception when others then v_pos := '[]'; end;
+  begin v_per := perfiles_publicos(coalesce(p_dispositivo, ''));
+  exception when others then v_per := '[]'; end;
+  begin v_tar := tarjetas_publicas(); exception when others then v_tar := '[]'; end;
+  begin v_mitar := mi_tarjeta(coalesce(p_dispositivo, '')); exception when others then v_mitar := null; end;
+  -- Partido anterior con la votación del MVP todavía abierta (aunque ya haya otro partido abierto)
+  begin v_mvpprev := mvp_previo(case when v_es_actual or v_pid is not null then v_pid end); exception when others then v_mvpprev := null; end;
+
+  return json_build_object(
+    'version', version_grupo(),
+    'grupo', v_grupo,
+    'config', v_conf,
+    'esActual', v_es_actual,
+    'partido', case when v_pid is null then null else to_json(v_partido) end,
+    'jugadores', coalesce((select json_agg(x) from (select id, nombre, archivado, foto from jugadores) x), '[]'),
+    'stats', coalesce((select json_agg(s) from estadisticas s), '[]'),
+    'pasados', coalesce((select json_agg(x) from (select id, fecha, hora from partidos where estado <> 'cancelado' and fecha <= p_hoy) x), '[]'),
+    'historial', v_hist,
+    'celulares', v_cel, 'inscripciones', v_ins, 'comida', v_com, 'registros', v_reg, 'gastos', v_gas,
+    'encuestas', v_enc, 'votos', v_vot, 'mis', coalesce(v_mis, json_build_object('votos', '{}'::json, 'creadas', '[]'::json)),
+    'sugerencias', v_sug, 'misSugerencias', v_msug, 'mvp', v_mvp, 'posiciones', v_pos, 'perfiles', v_per,
+    'charla', v_charla, 'charlaCuenta', v_ccuenta, 'tarjetas', v_tar, 'miTarjeta', v_mitar,
+    'mvpPrevio', v_mvpprev);
+end $$;
+revoke execute on function cargar_todo(date, text) from public;
+grant execute on function cargar_todo(date, text) to anon, authenticated;
+
+select arreglar_duenos();
+
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --

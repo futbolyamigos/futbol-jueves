@@ -56,7 +56,7 @@
             const cfg = d.config, partido = d.partido || null;
             const jugados = (d.pasados || []).filter((p) => window.terminado(p) && (!cfg.stats_desde || p.fecha >= cfg.stats_desde));
             return {
-              mvp: d.mvp || [], perfiles: d.perfiles || [], grupo: d.grupo, historial: d.historial || [], config: cfg, partido, esActual: !!d.esActual,
+              mvp: d.mvp || [], mvpPrevio: d.mvpPrevio || null, perfiles: d.perfiles || [], grupo: d.grupo, historial: d.historial || [], config: cfg, partido, esActual: !!d.esActual,
               reciente: !d.esActual && !!partido && window.reciente(partido), jugadores: d.jugadores || [], stats: d.stats || [],
               inscripciones: d.inscripciones || [], comida: d.comida || [], registros: d.registros || [], celulares: d.celulares || [], gastos: d.gastos || [],
               totalJugados: jugados.length, encuestas: d.encuestas || [], votos: d.votos || [], mis: d.mis || { votos: {}, creadas: [] },
@@ -538,6 +538,12 @@
           historial: [...DB.partidos].filter((x) => x.fecha <= window.hoyAR()).sort((x, y) => y.fecha.localeCompare(x.fecha) || y.id - x.id).slice(0, 40).map((x) => ({ ...x })),
           grupo: { slug: 'demo', nombre: DB.config.nombre, activo: true, admin: logueado, mio: logueado ? 'demo' : null },
           config: DB.config, partido, esActual, reciente: !esActual && !!partido && window.reciente(partido), jugadores: DB.jugadores, stats: stats(),
+          mvpPrevio: (() => {
+            const hoy = window.hoyAR(), desde = new Date(Date.parse(hoy + 'T00:00:00Z') - 3 * 86400000).toISOString().slice(0, 10);
+            const q = [...DB.partidos].filter((x) => (!partido || x.id !== partido.id) && x.estado !== 'cancelado' && x.fecha >= desde && x.fecha <= hoy
+              && window.ahoraAR() >= window.inicioPartido(x) && window.ahoraAR() < window.finMvp(x)).sort((x, y) => y.fecha.localeCompare(x.fecha) || y.id - x.id)[0];
+            return q ? { id: q.id, jugaron: DB.ins.filter((i) => i.partido_id === q.id && (i.estado === 'anotado' || (i.estado === 'suplente' && DB.config.modo === 'convocatoria'))).map((i) => i.jugador_id).sort((a, b) => a - b) } : null;
+          })(),
           inscripciones: partido ? DB.ins.filter((i) => i.partido_id === partido.id).sort(porLlegada) : [],
           comida: partido ? DB.comida.filter((c) => c.partido_id === partido.id) : [],
           gastos: partido ? DB.gastos.filter((g) => g.partido_id === partido.id).map(({ dispositivo, ...g }) => g) : [],

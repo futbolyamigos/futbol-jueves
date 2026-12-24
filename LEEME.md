@@ -188,3 +188,13 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 - Tarjetas: un sobre en el primer partido y después cada 5. El sorteo lo hace la base (abrir_sobre). Las tarjetas raras se desbloquean con los partidos jugados.
 - Fotos de las tarjetas: carpeta pública `tarjetas` (solo JPG de hasta 400 KB). El jugador pone la suya; el organizador puede poner la de cualquiera.
 - Correr `actualizacion-39.sql` en Supabase (después de la 38). Se puede correr más de una vez.
+
+## Actualización 40: convocatoria de equipo y grupos dados de baja
+- Convocatoria: nombre y escudo del equipo (config.equipo, config.escudo), tipo de partido (amistoso / torneo con nombre e instancia) y "que los jugadores se anoten solos" (config.conv_abierta). Si está cerrada, un trigger en inscripciones no deja anotarse solo.
+- Dueño de la app: "Habilitar gratis" (activa sin pago) y "Dar de baja" (desactiva y marca la nota 'baja'). El organizador de un grupo dado de baja ve que está pausado y no le aparece el pago.
+- Correr `actualizacion-40.sql` en Supabase (después de la 39). Se puede correr más de una vez.
+
+## Actualización 41: el MVP sigue abierto aunque abras el próximo partido
+- Si abrís el partido siguiente (o cambiás de modo y abrís uno nuevo) antes de que cierre la votación del MVP del último, se sigue votando ese partido hasta que cierre (`mvp_previo`, y `cargar_todo` devuelve `mvpPrevio`).
+- En "MVP del partido anterior", el organizador puede reabrir la votación por 24 horas (partidos de hasta 3 días atrás).
+- Correr `actualizacion-41.sql` en Supabase (después de la 40). Se puede correr más de una vez.

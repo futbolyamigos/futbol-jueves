@@ -1819,8 +1819,8 @@ async function revisarPedido() {
   if (q && igualNom(q, n)) { setPedido(''); setYo(q, claveDe(q)); S.mvpBloq = null; S.mvpPedido = false; render(); toast(`¡El organizador te aceptó, ${q}! Ya podés votar.`); }
 }
 function avisoMvp() {
-  const p = D && D.partido; if (!p || !mvpAbierto(p)) return '';
-  const yo = miJugador(); if (!yo || !jugaronMvp().includes(yo.id) || miVotoMvp(p.id, yo.id)) return '';
+  const p = mvpEnJuego(); if (!p || !mvpAbierto(p)) return '';
+  const yo = miJugador(); if (!yo || !jugaronMvp(p).includes(yo.id) || miVotoMvp(p.id, yo.id)) return '';
   try { if (localStorage.getItem(mvpOcultoKey(p.id))) return ''; } catch (e) { /* sin almacenamiento */ }
   return `<div class="wrap avisos"><div class="aviso-enc aviso-mvp"><button class="ae-ir" data-act="irMvp"><span class="ae-ico" aria-hidden="true">🏅</span>
     <span class="ae-tx"><b>¡Votá al MVP del partido!</b><small>¿Quién fue el mejor? Tenés hasta ${mvpCierreTxt(p)}.</small></span><span class="ae-v" aria-hidden="true">›</span></button>
@@ -3337,9 +3337,9 @@ async function imagenFormacion(auto) {
 
 /* ---------- MVP del partido: después de cada partido, cada uno de los que jugaron vota al mejor ---------- */
 // Abierta desde que empieza el partido hasta 24 h después (o hasta que votan todos, o la cierra el organizador; él la puede reabrir)
-const mvpYaVotaronTodos = (p) => { const J = jugaronMvp(), V = mvpVotos(p.id); return J.length > 0 && J.every((id) => V.some((v) => v.votante === id)); };
+const mvpYaVotaronTodos = (p) => { const J = jugaronMvp(p), V = mvpVotos(p.id); return J.length > 0 && J.every((id) => V.some((v) => v.votante === id)); };
 const mvpAbierto = (p) => !!p && p.estado !== 'cancelado' && window.ahoraAR() >= window.inicioPartido(p) && window.ahoraAR() < window.finMvp(p)
-  && !(D.partido && p.id === D.partido.id && !p.mvp_hasta && mvpYaVotaronTodos(p));
+  && !(!p.mvp_hasta && mvpYaVotaronTodos(p));
 const mvpEmpezo = (p) => !!p && p.estado !== 'cancelado' && window.ahoraAR() >= window.inicioPartido(p);
 const horaCorta = (ms) => { const d = new Date(ms); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
 function mvpCierreTxt(p) {
@@ -3363,14 +3363,29 @@ const mvpCuantos = (pid) => { const G = mvpGanadores(pid), t = mvpVotos(pid).len
   return G.length > 1 ? `Empatados: ${n} ${n === 1 ? 'voto' : 'votos'} cada uno, de ${t}` : `${n} de ${t} ${t === 1 ? 'voto' : 'votos'}`; };
 const mvpGanadores = (pid) => { const C = mvpConteo(pid); return C.length ? C.filter((x) => x.n === C[0].n) : []; };
 const listaNom = (L) => L.map((x) => esc(x)).join(L.length > 2 ? ', ' : ' y ').replace(/, ([^,]*)$/, ' y $1');
-const jugaronMvp = () => (D.inscripciones || []).filter((i) => i.estado === 'anotado' || (esConv() && i.estado === 'suplente')).map((i) => i.jugador_id);
+// Los que jugaron (y votan): los del partido de la tarjeta, o los del partido anterior que todavía se vota
+function jugaronMvp(p = mvpEnJuego()) {
+  if (!p) return [];
+  if (D.partido && p.id === D.partido.id) return (D.inscripciones || []).filter((i) => i.estado === 'anotado' || (esConv() && i.estado === 'suplente')).map((i) => i.jugador_id);
+  return D.mvpPrevio && D.mvpPrevio.id === p.id ? (D.mvpPrevio.jugaron || []).map(Number) : [];
+}
+// ¿De qué partido es la votación que se muestra? El último que se jugó, aunque ya esté abierto el próximo
+function mvpEnJuego() {
+  if (!D) return null;
+  const p = D.partido, actual = !!p && p.estado !== 'cancelado' && (D.esActual || D.reciente);
+  if (actual && mvpEmpezo(p)) return p;
+  const pr = D.mvpPrevio && (D.historial || []).find((h) => h.id === D.mvpPrevio.id);
+  if (pr && !(p && pr.id === p.id) && mvpAbierto(pr)) return pr;
+  return actual ? p : null;
+}
 function mvpCard(admin) {
-  const p = D.partido; if (!p || p.estado === 'cancelado' || !(D.esActual || D.reciente)) return '';
+  const p = mvpEnJuego(); if (!p) return '';
+  const previo = !D.partido || p.id !== D.partido.id;
   const abierto = mvpAbierto(p), V = mvpVotos(p.id);
   if (!abierto && !V.length && !(admin && mvpEmpezo(p))) return '';
-  const J = jugaronMvp(), yo = miJugador(), yoJugo = !!yo && J.includes(yo.id), mio = yo && miVotoMvp(p.id, yo.id);
+  const J = jugaronMvp(p), yo = miJugador(), yoJugo = !!yo && J.includes(yo.id), mio = yo && miVotoMvp(p.id, yo.id);
   const C = mvpConteo(p.id), G = mvpGanadores(p.id), max = C.length ? C[0].n : 1, esG = (id) => G.some((g) => g.id === id);
-  let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta${abierto ? '' : ' mvp-cerr'}">${abierto ? `<b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}` : '🔒 Cerrada'}</span></div>`;
+  let h = `<section class="card" id="mvp"><div class="ttop"><h2>🏅 MVP del partido</h2><span class="cuenta${abierto ? '' : ' mvp-cerr'}">${abierto ? `<b>${V.length}</b> ${V.length === 1 ? 'voto' : 'votos'}` : '🔒 Cerrada'}</span></div>${previo ? `<p class="hint" style="margin:0 0 10px">📅 ${esc(fechaLarga(p.fecha))}</p>` : ''}`;
   const gana = G.length ? `<p class="mvp-gana"><span>${abierto ? 'Va ganando' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p>` : '';
   if (G.length) h += abierto ? mvpFotoHtml(p, admin) + gana : `<div class="mvp-cmp">${mvpThumb(p)}${gana}</div>`;
   if (abierto && !admin) {
@@ -3404,12 +3419,12 @@ function mvpCard(admin) {
   }
   if (admin && mvpEmpezo(p)) {
     h += abierto
-      ? `<button class="btn sm ghost mvp-acc" data-act="mvpCerrar">🔒 Cerrar votación ya</button>`
-      : `<button class="btn sm ghost mvp-acc" data-act="mvpReabrir">🔓 Reabrir votación por 24 horas</button>`;
+      ? `<button class="btn sm ghost mvp-acc" data-act="mvpCerrar" data-pid="${p.id}">🔒 Cerrar votación ya</button>`
+      : `<button class="btn sm ghost mvp-acc" data-act="mvpReabrir" data-pid="${p.id}">🔓 Reabrir votación por 24 horas</button>`;
   }
   h += '<!--/MAS-->';
   if (G.length && (admin || !abierto)) {
-    h += `<p class="lbl" style="margin:16px 0 0">${abierto ? 'Mandar cómo va la votación' : 'Mandar el MVP al grupo'}</p><div class="dos tt-comp"><button class="btn sm" data-act="compartirMvp">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp()))}" target="_blank" rel="noopener">💬 Texto</a></div>`;
+    h += `<p class="lbl" style="margin:16px 0 0">${abierto ? 'Mandar cómo va la votación' : 'Mandar el MVP al grupo'}</p><div class="dos tt-comp"><button class="btn sm" data-act="compartirMvp">📸 Imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp(p)))}" target="_blank" rel="noopener">💬 Texto</a></div>`;
   }
   // Votación cerrada: la tarjeta queda chica; los votos y las opciones, plegados
   if (!abierto) {
@@ -3454,8 +3469,11 @@ function mvpAnterior() {
   if (!D) return null;
   const p = D.partido, enTarjeta = p && p.estado !== 'cancelado' && (D.esActual || D.reciente);
   if (p && D.esActual && mvpEmpezo(p)) return null;   // ya arrancó la votación del partido nuevo
-  return (D.historial || []).find((h) => h.estado !== 'cancelado' && !(enTarjeta && h.id === p.id) && mvpVotos(h.id).length) || null;
+  const enJuego = mvpEnJuego();
+  return (D.historial || []).find((h) => h.estado !== 'cancelado' && !(enTarjeta && h.id === p.id) && !(enJuego && h.id === enJuego.id) && mvpVotos(h.id).length) || null;
 }
+// Se puede reabrir la votación de un partido de hace 3 días o menos (como mucho)
+function mvpReabrible(p) { const d = new Date(Date.parse(window.hoyAR() + 'T00:00:00Z') - 3 * 86400000).toISOString().slice(0, 10); return !!p && p.estado !== 'cancelado' && p.fecha >= d && p.fecha <= window.hoyAR(); }
 function mvpAnteriorCard(admin) {
   const p = mvpAnterior(); if (!p) return '';
   const C = mvpConteo(p.id), G = mvpGanadores(p.id), V = mvpVotos(p.id), max = C[0].n, esG = (id) => G.some((g) => g.id === id);
@@ -3463,7 +3481,7 @@ function mvpAnteriorCard(admin) {
     <p class="hint" style="margin:0 0 10px">📅 ${esc(fechaLarga(p.fecha))}</p>
     <div class="mvp-cmp">${mvpThumb(p)}<p class="mvp-gana"><span>${G.length > 1 ? 'Los MVP fueron' : 'El MVP fue'}</span><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${mvpCuantos(p.id)}</small></p></div>
     <div class="dos tt-comp"><button class="btn sm" data-act="compartirMvpAnt">📸 Mandar imagen</button><a class="btn sm ghost" href="${esc(wa(mensajeMvp(p, true)))}" target="_blank" rel="noopener">💬 Texto</a></div>
-    <details class="mvp-mas"><summary>Ver los votos${admin ? ' y opciones' : ''}</summary>${admin ? mvpFotoBotones(p, admin) : ''}<ul class="mvp-res">${C.slice(0, 5).map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul></details></section>`;
+    <details class="mvp-mas"><summary>Ver los votos${admin ? ' y opciones' : ''}</summary>${admin ? mvpFotoBotones(p, admin) : ''}${admin && mvpReabrible(p) ? `<button class="btn sm ghost mvp-acc" data-act="mvpReabrir" data-pid="${p.id}">🔓 Reabrir votación por 24 horas</button>` : ''}<ul class="mvp-res">${C.slice(0, 5).map((x) => `<li class="${esG(x.id) ? 'top' : ''}"><span class="mvp-n">${esG(x.id) ? '🏅 ' : ''}${esc(nombre(x.id))}${escuditos(x.id, 15)}</span><span class="mvp-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><b>${x.n}</b></li>`).join('')}</ul></details></section>`;
 }
 // Texto e imagen del MVP para mandar al grupo
 function mensajeMvp(p = D.partido, final = false) {
@@ -4010,7 +4028,7 @@ document.addEventListener('click', (e) => {
       S.tabJ = 'partido'; render();
       setTimeout(() => { const el = document.getElementById('mvp'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
       break;
-    case 'mvpOcultar': try { localStorage.setItem(mvpOcultoKey(D.partido.id), '1'); } catch (e) { /* sin almacenamiento */ } render(); break;
+    case 'mvpOcultar': try { const q = mvpEnJuego(); if (q) localStorage.setItem(mvpOcultoKey(q.id), '1'); } catch (e) { /* sin almacenamiento */ } render(); break;
     case 'tabJ': S.tabJ = b.dataset.t; S.apAbierta = false; render(); scrollTo(0, 0); break;
     case 'histPrev': S.hist = Math.min((S.hist || 0) + 1, historial().length); render(); scrollTo(0, 0); break;
     case 'histNext': S.hist = Math.max((S.hist || 0) - 1, 0); render(); break;
@@ -4051,15 +4069,15 @@ document.addEventListener('click', (e) => {
       else { S.confirmar = null; let r; hacer(async () => { r = await responderYo(yo.nombre, 'no_voy'); }, () => textoEst(r && r.estado) || 'Listo'); }
       break;
     case 'mvpVotar': {
-      const el = id, n = nombre(el);
+      const el = id, n = nombre(el), mvpPid = (mvpEnJuego() || {}).id;
       const quien = S.mvpSoy ? nombre(S.mvpSoy) : yo.nombre;
       hacer(async () => {
         let r;
-        try { r = await API.votarMvp(pid, quien, claveDe(quien), el, miDispositivo()); }
+        try { r = await API.votarMvp(mvpPid, quien, claveDe(quien), el, miDispositivo()); }
         catch (e) { if (/otro celular/i.test(e.message || '')) { S.mvpBloq = quien; S.mvpPedido = false; S.mvpSoy = null; return; } throw e; }
         if (S.mvpSoy || (r && r.clave)) setYo(quien, r && r.clave);
         const j = (D.jugadores.find((x) => igualNom(x.nombre, quien)) || {}).id;
-        try { if (j) localStorage.setItem(MVP_MIO(pid), JSON.stringify({ j, e: el })); } catch (e) {}
+        try { if (j) localStorage.setItem(MVP_MIO(mvpPid), JSON.stringify({ j, e: el })); } catch (e) {}
         S.mvpCambiar = false; S.mvpSoy = null; S.mvpElegir = false;
       }, () => (S.mvpBloq ? 'Tu nombre ya está en otro celular' : `Votaste a ${n} como MVP 🏅`));
       break; }
@@ -4097,10 +4115,10 @@ document.addEventListener('click', (e) => {
       }, (e) => toast(e.message || 'No se pudo armar el link'));
       break; }
     case 'linkCerrar': S.linkJug = null; render(); break;
-    case 'mvpCerrar': if (confirm('¿Cerrar la votación del MVP ahora? Después la podés reabrir.')) hacer(() => API.admin.mvpCerrar(D.partido.id, true), 'Votación del MVP cerrada 🔒'); break;
-    case 'mvpReabrir': hacer(() => API.admin.mvpCerrar(D.partido.id, false), 'Votación reabierta por 24 horas 🔓'); break;
+    case 'mvpCerrar': if (confirm('¿Cerrar la votación del MVP ahora? Después la podés reabrir.')) hacer(() => API.admin.mvpCerrar(+b.dataset.pid || D.partido.id, true), 'Votación del MVP cerrada 🔒'); break;
+    case 'mvpReabrir': hacer(() => API.admin.mvpCerrar(+b.dataset.pid || D.partido.id, false), 'Votación reabierta por 24 horas 🔓'); break;
     case 'mvpSinFoto': if (confirm('¿Quitar la foto del MVP?')) hacer(() => API.admin.mvpFoto(+b.dataset.pid, ''), 'Foto quitada'); break;
-    case 'compartirMvp': compartirImagen(() => imagenMvp(), mensajeMvp(), 'mvp-del-partido.png'); break;
+    case 'compartirMvp': { const q = mvpEnJuego(); if (q) compartirImagen(() => imagenMvp(q), mensajeMvp(q), 'mvp-del-partido.png'); break; }
     case 'compartirMvpAnt': { const q = mvpAnterior(); if (q) compartirImagen(() => imagenMvp(q, true), mensajeMvp(q, true), 'mvp-del-partido.png'); break; }
     case 'mvpTodos': S.mvpTodos = !S.mvpTodos; render(); break;
     case 'modoGrupo': cambiarModo(b.dataset.m); break;
