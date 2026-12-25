@@ -242,3 +242,9 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 - En la formación las fotos van sin el escudo chiquito.
 - Convocados: la foto va sin el escudo chiquito encima; el escudo va al lado de la edad (pegado a ella).
 - Formación: en cada línea los jugadores quedan repartidos parejo, centrados y a la misma altura (por ejemplo en 3-2-1), aunque falte alguno. La imagen para compartir la formación usa lo mismo. El organizador, al armarla, sigue viendo los lugares vacíos.
+
+## Página info con la app de ahora
+
+- Capturas nuevas con el diseño minimalista por colores: inicio, lista, convocatoria, convocados, formación, MVP, tercer tiempo, charla y perfil (info/pantalla-*.jpg; nueva: pantalla-convocados.jpg).
+- Orden: primero cómo organizar (sección nueva "Dos formas de organizar": partido con amigos y convocatoria para amistosos o torneos), después todo lo que trae, el precio, la app y el manual. Las tarjetas y los sobres quedaron al final como "Un extra".
+- MVP: para los jugadores, "Votaron X de Y" ahora cuenta bien (antes mostraba 0 porque los jugadores no ven quién votó).

@@ -3515,7 +3515,7 @@ function mvpHero(p, admin, abierto) {
     h += `<div class="mh-q">${G.length === 1 ? caraJug(G[0].id, 64, 'mh-c', true) : `<span class="mh-varios">${G.slice(0, 3).map((g) => caraJug(g.id, 44, 'mh-c')).join('')}</span>`}<span class="mh-n"><b>${listaNom(G.map((x) => nombre(x.id)))}</b><small>${esc(sub)}</small></span></div>`;
   }
   if (J.length) {
-    const ya = J.filter((id) => V.some((v) => v.votante === id)).length;
+    const ya = Math.min(J.length, V.length);   // cada uno vota una vez (los jugadores no ven quién votó, solo cuántos)
     h += `<div class="mh-p"><span>Votaron ${ya} de ${J.length}</span><span>${abierto ? 'Cierra ' + mvpCierreTxt(p) : '🔒 Cerrada'}</span></div><div class="mh-bar"><i style="width:${Math.round((ya / J.length) * 100)}%"></i></div>`;
   }
   // La foto la pone el organizador: desde el panel, o desde acá si entró con su cuenta en este celular
