@@ -253,6 +253,7 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 
 - Correr **actualizacion-42.sql** en Supabase (SQL Editor). Ya está incluida en schema.sql para grupos nuevos.
 - Organizador: Ajustes → 🎁 Regalo para el grupo. Prepara el regalo (nombre y hasta cuándo se abre), sube varias imágenes (se achican a 1280 px en JPG), escribe los mensajes (uno por renglón) y toca "Entregar el regalo". Puede avisar al grupo por WhatsApp y terminarlo antes.
-- Jugador: arriba de la pestaña Partido ve "Abrí tu regalo de Navidad". Toca el paquete y le toca una imagen y un mensaje al azar (sorteos separados, en la base, repartidos parejo). Una sola vez. Después el paquete se va y lo puede ver 4 días en El grupo → Tu regalo, guardarlo o compartirlo.
+- Jugador: arriba de la pestaña Partido ve "Abrí tu regalo de Navidad". Con un solo toque en el paquete (o en cualquier parte de la escena) se abre y le toca una imagen y un mensaje al azar (sorteos separados, en la base, repartidos parejo). Una sola vez. Después el paquete se va y lo puede ver 4 días en El grupo → Tu regalo, guardarlo o compartirlo.
 - Las imágenes se guardan en la base (no en una carpeta pública): cada jugador recibe solo la suya. Se borran solas: a los 4 días de abierto deja de verse, y cuando el regalo termina, las imágenes que nadie está viendo se eliminan.
 - Para abrirlo, el jugador tiene que haberse anotado alguna vez desde ese celular.
+- Organizador: en "Lo abrieron" ve a cada jugador con la imagen y el mensaje que le tocó y cuándo lo abrió (tocando la imagen la ve grande). Para esto hay que volver a correr actualizacion-42.sql (se puede correr más de una vez).

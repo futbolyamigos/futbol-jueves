@@ -539,7 +539,7 @@
       return { n: c.regalo_n, titulo: c.regalo_titulo, hasta: c.regalo_hasta, listo: c.regalo_listo, mensajes: c.regalo_mensajes, activo: regActivo(),
         terminado: !!(c.regalo_listo && c.regalo_hasta && c.regalo_hasta <= ya),
         imagenes: DB.regalos.filter((r) => r.campana === c.regalo_n).map((r) => ({ id: r.id, imagen: r.imagen, veces: DB.regalosAb.filter((a) => a.regalo_id === r.id).length })),
-        abrieron: DB.regalosAb.filter((a) => a.campana === c.regalo_n).map((a) => ({ jugador_id: a.jugador_id, abierto: a.abierto, mensaje: a.mensaje })) };
+        abrieron: DB.regalosAb.filter((a) => a.campana === c.regalo_n).map((a) => ({ jugador_id: a.jugador_id, abierto: a.abierto, mensaje: a.mensaje, regalo_id: a.regalo_id })) };
     }
 
     // ---- Charla y tarjetas (demo) ----

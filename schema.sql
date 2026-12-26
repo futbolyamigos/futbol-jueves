@@ -4864,7 +4864,7 @@ begin
     'imagenes', coalesce((select json_agg(json_build_object('id', r.id, 'imagen', r.imagen,
         'veces', (select count(*) from regalos_abiertos a where a.regalo_id = r.id)) order by r.id)
       from regalos r where r.campana = c.regalo_n), '[]'),
-    'abrieron', coalesce((select json_agg(json_build_object('jugador_id', a.jugador_id, 'abierto', a.abierto, 'mensaje', a.mensaje) order by a.abierto)
+    'abrieron', coalesce((select json_agg(json_build_object('jugador_id', a.jugador_id, 'abierto', a.abierto, 'mensaje', a.mensaje, 'regalo_id', a.regalo_id) order by a.abierto)
       from regalos_abiertos a where a.campana = c.regalo_n), '[]'));
 end $$;
 revoke execute on function admin_regalo() from public, anon;

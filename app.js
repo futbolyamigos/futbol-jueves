@@ -3558,7 +3558,7 @@ function abrirRegaloUI() {
       render();
     }, 1300 * t + 50);
   };
-  caja.addEventListener('click', abrir);
+  $('rgEsc').addEventListener('click', abrir); $('rgToca').addEventListener('click', abrir);
   caja.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
 }
 async function compartirRegalo() {
@@ -3611,7 +3611,9 @@ function regaloAdmin() {
     ${R.listo ? `<div class="dos" style="margin-top:12px"><a class="btn sm" href="${esc(wa(aviso))}" target="_blank" rel="noopener">💬 Avisar al grupo</a><button class="btn sm ghost" data-act="regTerminar">Terminar ya</button></div>`
       : `<button class="btn full" style="margin-top:12px" data-act="regEntregar"${imgs.length ? '' : ' disabled'}>🎁 Entregar el regalo</button>${imgs.length ? '' : '<p class="hint" style="margin:6px 0 0">Subí al menos una imagen para entregarlo.</p>'}`}
     <p class="lbl" style="margin-top:14px">Lo abrieron ${abrieron.length} de ${jug.length}</p>
-    ${abrieron.length ? `<div class="mvp-chips">${abrieron.map((a) => `<span class="mvp-ch si">🎁 ${esc(nombre(a.jugador_id))}</span>`).join('')}</div>` : '<p class="hint" style="margin:0">Todavía nadie.</p>'}
+    ${abrieron.length ? `<ul class="rg-quien">${abrieron.map((a) => { const im = imgs.find((i) => i.id === a.regalo_id);
+      return `<li>${im ? `<img class="rg-qi" src="${esc(im.imagen)}" alt="La imagen que le tocó a ${esc(nombre(a.jugador_id))} (tocá para verla grande)" data-act="verImgRegalo" loading="lazy">` : '<span class="rg-qi rg-qv" title="La imagen ya se borró">🎁</span>'}
+        <span class="rg-qt"><b>${esc(nombre(a.jugador_id))}</b>${a.mensaje ? `<span>«${esc(a.mensaje)}»</span>` : ''}<small>${esc(diaCorto(a.abierto))} · ${esc(String(a.abierto).slice(11, 16))} hs</small></span></li>`; }).join('')}</ul>` : '<p class="hint" style="margin:0">Todavía nadie.</p>'}
   </section>`;
 }
 // Club y edad de un jugador, para mostrar debajo del nombre
@@ -4426,6 +4428,7 @@ document.addEventListener('click', (e) => {
     case 'mvpTodos': S.mvpTodos = !S.mvpTodos; render(); break;
     case 'abrirRegalo': abrirRegaloUI(); break;
     case 'verRegalo': verRegalo(); break;
+    case 'verImgRegalo': verFoto(b.getAttribute('src'), 'Imagen del regalo'); break;
     case 'compartirRegalo': compartirRegalo(); break;
     case 'regRecargar': cargarRegAdm(); break;
     case 'regBorrar': if (confirm('¿Borrar esta imagen del regalo?')) hacer(async () => { await API.admin.regaloBorrar(id); S.regAdm = await API.admin.regalo(); }, 'Imagen borrada'); break;
