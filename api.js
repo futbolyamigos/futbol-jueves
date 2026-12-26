@@ -176,6 +176,9 @@
         desactivar: (e) => q(sb.rpc('jugador_avisos', { p_dispositivo: window.miDispositivo(), p_endpoint: e, p_p256dh: '', p_auth: '', p_si: false })),
         estado: (e) => sb.rpc('jugador_avisos_estado', { p_endpoint: e }).then((r) => !r.error && !!r.data, () => false),
       },
+      // Regalo para el grupo (actualización 42)
+      miRegalo: () => q(sb.rpc('mi_regalo', { p_dispositivo: window.miDispositivo() })),
+      abrirRegalo: () => q(sb.rpc('abrir_regalo', { p_dispositivo: window.miDispositivo() })),
       // Tarjetas del grupo (actualización 39)
       abrirSobre: () => q(sb.rpc('abrir_sobre', { p_dispositivo: window.miDispositivo() })),
       ponerFoto: (url) => q(sb.rpc('poner_foto', { p_dispositivo: window.miDispositivo(), p_url: url || '' })),
@@ -274,6 +277,11 @@
         estado: (p, e) => q(sb.rpc('estado_juego', { p_partido: p, p_estado: e })),
         mvpCerrar: (p, c) => q(sb.rpc('mvp_cerrar', { p_partido: p, p_cerrar: c })),
         mvpFoto: (p, url) => q(sb.rpc('mvp_foto', { p_partido: p, p_url: url || '' })),
+        regalo: () => q(sb.rpc('admin_regalo')),
+        regaloNuevo: (titulo, hasta) => q(sb.rpc('admin_regalo_nuevo', { p_titulo: titulo || '', p_hasta: hasta })),
+        regaloGuardar: (d) => q(sb.rpc('admin_regalo_guardar', { p_titulo: d.titulo ?? null, p_hasta: d.hasta ?? null, p_listo: d.listo ?? null, p_mensajes: d.mensajes ?? null })),
+        regaloSubir: (img) => q(sb.rpc('admin_regalo_subir', { p_imagen: img })),
+        regaloBorrar: (id) => q(sb.rpc('admin_regalo_borrar', { p_id: id })),
         charla: (p, cerrada) => q(sb.rpc('admin_charla', { p_partido: p, p_cerrada: cerrada })),
         fotoJugador: (j, url) => q(sb.rpc('admin_foto_jugador', { p_jugador: j, p_url: url || '' })),
         linkJugador: (j) => q(sb.rpc('admin_link_jugador', { p_jugador: j })),
@@ -505,6 +513,34 @@
     const ok = (v) => new Promise((r) => setTimeout(() => r(v === undefined ? null : JSON.parse(JSON.stringify(v))), 60));
     const run = (fn) => { try { const v = fn(); save(); return ok(v); } catch (e) { return Promise.reject(e); } };
     const adm = (fn) => run(() => { if (!logueado) throw new Error('Solo el organizador puede hacer esto'); return fn(); });
+
+    // ---- Regalo (demo): igual que en la base, con la hora del celular ----
+    const isoL = (d) => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 19); };
+    const MSJ_REGALO = ['¡Corré más, burro!', '¡Hacé más goles, perro!', '¡Pasala alguna vez, morfón!', '¡Volvé a defender, vago!', '¡Dejá de tirarte, que acá no hay VAR!', '¡Pateá al arco, que no muerde!', '¡Menos lujos y más pases, Messi de Temu!', '¡Bajá la panza para el año que viene, crack!'];
+    function regDB() {
+      const c = DB.config; if (c.regalo_n == null) Object.assign(c, { regalo_n: 0, regalo_titulo: 'Regalo de Navidad', regalo_hasta: null, regalo_listo: false, regalo_mensajes: MSJ_REGALO.slice() });
+      DB.regalos = DB.regalos || []; DB.regalosAb = DB.regalosAb || [];
+      const ya = isoL(new Date()), hace4 = isoL(new Date(Date.now() - 4 * 864e5)), fin = c.regalo_listo && c.regalo_hasta && c.regalo_hasta < ya;
+      DB.regalosAb.forEach((a) => { if (a.regalo_id && a.abierto < hace4) a.regalo_id = null; });
+      DB.regalos = DB.regalos.filter((r) => DB.regalosAb.some((a) => a.regalo_id === r.id) || (r.campana === c.regalo_n && !fin));
+      return c;
+    }
+    const regActivo = () => { const c = regDB(); return c.regalo_n > 0 && c.regalo_listo && c.regalo_hasta > isoL(new Date()) && DB.regalos.some((r) => r.campana === c.regalo_n); };
+    function miRegaloDe(disp) {
+      const c = regDB(); if (!c.regalo_n) return { activo: false };
+      const j = quienSync(disp), a = j && DB.regalosAb.find((x) => x.campana === c.regalo_n && x.jugador_id === j.id);
+      const vig = a && a.abierto >= isoL(new Date(Date.now() - 4 * 864e5)), r = vig && DB.regalos.find((x) => x.id === a.regalo_id);
+      return { activo: regActivo(), titulo: c.regalo_titulo, hasta: c.regalo_hasta, identificado: !!j, abierto: a ? a.abierto : null,
+        vence: a ? isoL(new Date(new Date(a.abierto).getTime() + 4 * 864e5)) : null, imagen: r ? r.imagen : null, mensaje: vig ? a.mensaje : null };
+    }
+    const menosUsado = (L, cuenta) => { const m = Math.min(...L.map(cuenta)), T = L.filter((x) => cuenta(x) === m); return T[Math.floor(Math.random() * T.length)]; };
+    function regAdmin() {
+      const c = regDB(), ya = isoL(new Date());
+      return { n: c.regalo_n, titulo: c.regalo_titulo, hasta: c.regalo_hasta, listo: c.regalo_listo, mensajes: c.regalo_mensajes, activo: regActivo(),
+        terminado: !!(c.regalo_listo && c.regalo_hasta && c.regalo_hasta <= ya),
+        imagenes: DB.regalos.filter((r) => r.campana === c.regalo_n).map((r) => ({ id: r.id, imagen: r.imagen, veces: DB.regalosAb.filter((a) => a.regalo_id === r.id).length })),
+        abrieron: DB.regalosAb.filter((a) => a.campana === c.regalo_n).map((a) => ({ jugador_id: a.jugador_id, abierto: a.abierto, mensaje: a.mensaje })) };
+    }
 
     // ---- Charla y tarjetas (demo) ----
     const TIPOS_T = [['bronce', 0, 33], ['plata', 5, 27], ['oro', 10, 22], ['fuego', 20, 9], ['noche', 30, 6], ['leyenda', 50, 3]];
@@ -793,6 +829,18 @@
         desactivar: (e) => run(() => { DB.avisosJ = (DB.avisosJ || []).filter((x) => x !== e); }),
         estado: (e) => run(() => (DB.avisosJ || []).includes(e)),
       },
+      // Regalo para el grupo
+      miRegalo: () => run(() => miRegaloDe(window.miDispositivo())),
+      abrirRegalo: () => run(() => {
+        const c = regDB(); if (!regActivo()) throw new Error('Este regalo ya no está disponible');
+        const disp = window.miDispositivo(), j = quienSync(disp);
+        if (!j) throw new Error('Anotate a un partido desde este celular para abrir tu regalo');
+        if (DB.regalosAb.some((a) => a.campana === c.regalo_n && a.jugador_id === j.id)) throw new Error('Ya abriste tu regalo');
+        const r = menosUsado(DB.regalos.filter((x) => x.campana === c.regalo_n), (x) => DB.regalosAb.filter((a) => a.regalo_id === x.id).length);
+        const M = (c.regalo_mensajes || []).filter((m) => m.trim()), m = M.length ? menosUsado(M, (x) => DB.regalosAb.filter((a) => a.campana === c.regalo_n && a.mensaje === x).length) : '';
+        DB.regalosAb.push({ campana: c.regalo_n, jugador_id: j.id, regalo_id: r.id, mensaje: m, abierto: isoL(new Date()) });
+        return miRegaloDe(disp);
+      }),
       // Tarjetas del grupo
       abrirSobre: () => run(() => {
         semillaCharla(); const disp = window.miDispositivo(), j = quienSync(disp);
@@ -879,6 +927,28 @@
         borrarEquipos: (pid) => adm(() => { part(pid).equipos = null; }),
         linkJugador: (j) => adm(() => DB.claves[j] || (DB.claves[j] = nuevaClave())),
         mvpFoto: (pid, url) => adm(() => { part(pid).mvp_foto = url || ''; }),
+        regalo: () => adm(() => regAdmin()),
+        regaloNuevo: (titulo, hasta) => adm(() => {
+          const c = regDB(); if (!hasta || hasta <= isoL(new Date())) throw new Error('Elegí hasta qué día se puede abrir');
+          Object.assign(c, { regalo_n: c.regalo_n + 1, regalo_titulo: (titulo || '').trim().slice(0, 40) || 'Regalo de Navidad', regalo_hasta: hasta, regalo_listo: false });
+          return regAdmin();
+        }),
+        regaloGuardar: (d) => adm(() => {
+          const c = regDB(); if (!c.regalo_n) throw new Error('Primero prepará un regalo');
+          if (d.listo && !DB.regalos.some((r) => r.campana === c.regalo_n)) throw new Error('Subí al menos una imagen antes de entregarlo');
+          if (d.titulo) c.regalo_titulo = d.titulo.trim().slice(0, 40) || c.regalo_titulo;
+          if (d.hasta) c.regalo_hasta = d.hasta;
+          if (d.listo != null) c.regalo_listo = !!d.listo;
+          if (d.mensajes) c.regalo_mensajes = d.mensajes.map((m) => m.trim().slice(0, 120)).filter(Boolean);
+          return regAdmin();
+        }),
+        regaloSubir: (img) => adm(() => {
+          const c = regDB(); if (!c.regalo_n) throw new Error('Primero prepará un regalo');
+          if (!/^data:image\/jpeg;base64,/.test(img || '')) throw new Error('Esa imagen no se puede usar');
+          if (DB.regalos.filter((r) => r.campana === c.regalo_n).length >= 30) throw new Error('Podés subir hasta 30 imágenes');
+          const id = ++DB.seq; DB.regalos.push({ id, campana: c.regalo_n, imagen: img }); return id;
+        }),
+        regaloBorrar: (id) => adm(() => { regDB(); DB.regalos = DB.regalos.filter((r) => r.id !== id); DB.regalosAb.forEach((a) => { if (a.regalo_id === id) a.regalo_id = null; }); }),
         charla: (pid, c) => adm(() => { part(pid).charla_cerrada = !!c; }),
         fotoJugador: (jid, url) => adm(() => { const j = DB.jugadores.find((x) => x.id === jid); if (!j) throw new Error('No se encontró el jugador'); j.foto = url || ''; }),
         mvpCerrar: (pid, c) => adm(() => { const p = part(pid); p.mvp_hasta = window.tsAR(window.ahoraAR() + (c ? 0 : 24 * 3600000)); }),

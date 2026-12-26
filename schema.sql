@@ -4725,6 +4725,211 @@ grant execute on function cargar_todo(date, text) to anon, authenticated;
 select arreglar_duenos();
 
 
+-- ============================================================
+-- Actualización 42: regalo para el grupo (por ejemplo, de Navidad)
+-- - El organizador sube varias imágenes y entrega el regalo.
+-- - A cada jugador le toca UNA imagen y UN mensaje al azar, una sola vez (el sorteo se hace
+--   acá, no en el celular). Se reparten parejo: primero salen los que menos tocaron.
+-- - Después de abrirlo, cada uno la puede ver 4 días. Pasados los 4 días deja de verse,
+--   y cuando termina el regalo y nadie la está viendo, la imagen se borra sola.
+-- Requiere la actualización 41. Se puede correr más de una vez.
+-- ============================================================
+
+alter table config add column if not exists regalo_n int not null default 0;            -- número de regalo (0 = nunca hubo)
+alter table config add column if not exists regalo_titulo text not null default 'Regalo de Navidad';
+alter table config add column if not exists regalo_hasta timestamp;                       -- hasta cuándo se puede abrir (hora de Córdoba)
+alter table config add column if not exists regalo_listo boolean not null default false;  -- ya lo entregó (se ve en la página)
+alter table config add column if not exists regalo_mensajes text[] not null default array[
+  '¡Corré más, burro!', '¡Hacé más goles, perro!', '¡Pasala alguna vez, morfón!', '¡Volvé a defender, vago!',
+  '¡Dejá de tirarte, que acá no hay VAR!', '¡Pateá al arco, que no muerde!', '¡Menos lujos y más pases, Messi de Temu!',
+  '¡Bajá la panza para el año que viene, crack!']::text[];
+alter table config alter column regalo_mensajes set default array[
+  '¡Corré más, burro!', '¡Hacé más goles, perro!', '¡Pasala alguna vez, morfón!', '¡Volvé a defender, vago!',
+  '¡Dejá de tirarte, que acá no hay VAR!', '¡Pateá al arco, que no muerde!', '¡Menos lujos y más pases, Messi de Temu!',
+  '¡Bajá la panza para el año que viene, crack!']::text[];
+update config set regalo_mensajes = array_replace(regalo_mensajes, '¡Atajá algo, manos de manteca!', '¡Pateá al arco, que no muerde!');
+
+create table if not exists regalos (
+  id       bigint generated always as identity primary key,
+  grupo_id bigint not null references grupos(id) on delete cascade default grupo_actual(),
+  campana  int not null,
+  imagen   text not null check (char_length(imagen) <= 1200000 and imagen ~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'),
+  creado   timestamp not null default ahora()
+);
+create index if not exists regalos_campana on regalos (grupo_id, campana);
+alter table regalos enable row level security;
+revoke all on regalos from anon, authenticated;
+drop policy if exists "app: solo su grupo" on regalos;
+create policy "app: solo su grupo" on regalos for all to app_owner
+  using (grupo_id = (select grupo_actual())) with check (grupo_id = (select grupo_actual()));
+
+create table if not exists regalos_abiertos (
+  id         bigint generated always as identity primary key,
+  grupo_id   bigint not null references grupos(id) on delete cascade default grupo_actual(),
+  campana    int not null,
+  jugador_id bigint not null references jugadores(id) on delete cascade,
+  regalo_id  bigint references regalos(id) on delete set null,
+  abierto    timestamp not null default ahora(),
+  unique (grupo_id, campana, jugador_id)
+);
+alter table regalos_abiertos add column if not exists mensaje text not null default '';
+create index if not exists regalos_abiertos_regalo on regalos_abiertos (regalo_id);
+alter table regalos_abiertos enable row level security;
+revoke all on regalos_abiertos from anon, authenticated;
+drop policy if exists "app: solo su grupo" on regalos_abiertos;
+create policy "app: solo su grupo" on regalos_abiertos for all to app_owner
+  using (grupo_id = (select grupo_actual())) with check (grupo_id = (select grupo_actual()));
+
+-- Limpieza: a los 4 días de abierto ya no se ve; las imágenes que nadie está viendo
+-- se borran cuando el regalo terminó (o cuando empezó otro)
+create or replace function regalos_limpiar() returns void
+language plpgsql security definer set search_path = public as $$
+declare c config;
+begin
+  select * into c from config where id = 1;
+  update regalos_abiertos set regalo_id = null where regalo_id is not null and abierto < ahora() - interval '4 days';
+  delete from regalos r
+   where not exists (select 1 from regalos_abiertos a where a.regalo_id = r.id)
+     and (r.campana <> c.regalo_n or (c.regalo_listo and c.regalo_hasta is not null and c.regalo_hasta < ahora()));
+end $$;
+revoke execute on function regalos_limpiar() from public, anon, authenticated;
+
+create or replace function regalo_activo() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select c.regalo_n > 0 and c.regalo_listo and c.regalo_hasta > ahora()
+                          and exists (select 1 from regalos r where r.campana = c.regalo_n)
+                     from config c where c.id = 1), false)
+$$;
+revoke execute on function regalo_activo() from public, anon, authenticated;
+
+-- Mi regalo: si hay uno para abrir, si ya lo abrí, y la imagen (solo la mía, por 4 días)
+create or replace function mi_regalo(p_dispositivo text) returns json
+language plpgsql security definer set search_path = public as $$
+declare c config; v_nom text; v_j bigint; a regalos_abiertos; v_img text;
+begin
+  perform regalos_limpiar();
+  select * into c from config where id = 1;
+  if c.regalo_n = 0 then return json_build_object('activo', false); end if;
+  v_nom := quien_soy(p_dispositivo);
+  if v_nom is not null then select id into v_j from jugadores where lower(nombre) = lower(v_nom) limit 1; end if;
+  if v_j is not null then select * into a from regalos_abiertos where campana = c.regalo_n and jugador_id = v_j; end if;
+  if a.id is not null and a.abierto >= ahora() - interval '4 days' then
+    select imagen into v_img from regalos where id = a.regalo_id;
+  end if;
+  return json_build_object('activo', regalo_activo(), 'titulo', c.regalo_titulo, 'hasta', c.regalo_hasta,
+    'identificado', v_j is not null, 'abierto', a.abierto, 'mensaje', case when a.abierto >= ahora() - interval '4 days' then a.mensaje end,
+    'vence', case when a.abierto is not null then a.abierto + interval '4 days' end,
+    'imagen', v_img);
+end $$;
+revoke execute on function mi_regalo(text) from public;
+grant execute on function mi_regalo(text) to anon, authenticated;
+
+-- Abrir el regalo: una sola vez por jugador; toca al azar entre las que menos salieron
+create or replace function abrir_regalo(p_dispositivo text) returns json
+language plpgsql security definer set search_path = public as $$
+declare c config; v_nom text; v_j bigint; v_r bigint; v_m text;
+begin
+  select * into c from config where id = 1;
+  if not regalo_activo() then raise exception 'Este regalo ya no está disponible'; end if;
+  v_nom := quien_soy(p_dispositivo);
+  if v_nom is null then raise exception 'Anotate a un partido desde este celular para abrir tu regalo'; end if;
+  select id into v_j from jugadores where lower(nombre) = lower(v_nom) limit 1;
+  if v_j is null then raise exception 'Anotate a un partido desde este celular para abrir tu regalo'; end if;
+  perform pg_advisory_xact_lock(hashtext('regalo'), v_j::int);
+  if exists (select 1 from regalos_abiertos where campana = c.regalo_n and jugador_id = v_j) then
+    raise exception 'Ya abriste tu regalo';
+  end if;
+  select r.id into v_r from regalos r
+   where r.campana = c.regalo_n
+   order by (select count(*) from regalos_abiertos a where a.regalo_id = r.id), random() limit 1;
+  select m into v_m from unnest(c.regalo_mensajes) m where char_length(trim(m)) > 0
+   order by (select count(*) from regalos_abiertos a where a.campana = c.regalo_n and a.mensaje = m), random() limit 1;
+  insert into regalos_abiertos (campana, jugador_id, regalo_id, mensaje) values (c.regalo_n, v_j, v_r, coalesce(v_m, ''));
+  return mi_regalo(p_dispositivo);
+end $$;
+revoke execute on function abrir_regalo(text) from public;
+grant execute on function abrir_regalo(text) to anon, authenticated;
+
+-- ---------- Organizador ----------
+-- Todo el regalo: estado, imágenes y quién lo abrió
+create or replace function admin_regalo() returns json
+language plpgsql security definer set search_path = public as $$
+declare c config;
+begin
+  perform exigir_admin();
+  perform regalos_limpiar();
+  select * into c from config where id = 1;
+  return json_build_object('n', c.regalo_n, 'titulo', c.regalo_titulo, 'hasta', c.regalo_hasta, 'listo', c.regalo_listo, 'mensajes', c.regalo_mensajes,
+    'activo', regalo_activo(), 'terminado', c.regalo_listo and c.regalo_hasta is not null and c.regalo_hasta <= ahora(),
+    'imagenes', coalesce((select json_agg(json_build_object('id', r.id, 'imagen', r.imagen,
+        'veces', (select count(*) from regalos_abiertos a where a.regalo_id = r.id)) order by r.id)
+      from regalos r where r.campana = c.regalo_n), '[]'),
+    'abrieron', coalesce((select json_agg(json_build_object('jugador_id', a.jugador_id, 'abierto', a.abierto, 'mensaje', a.mensaje) order by a.abierto)
+      from regalos_abiertos a where a.campana = c.regalo_n), '[]'));
+end $$;
+revoke execute on function admin_regalo() from public, anon;
+grant execute on function admin_regalo() to authenticated;
+
+-- Preparar un regalo nuevo (el anterior, si había, se termina y sus imágenes se borran)
+create or replace function admin_regalo_nuevo(p_titulo text, p_hasta timestamp) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_t text := left(regexp_replace(trim(coalesce(p_titulo, '')), '\s+', ' ', 'g'), 40);
+begin
+  perform exigir_admin();
+  if p_hasta is null or p_hasta <= ahora() then raise exception 'Elegí hasta qué día se puede abrir'; end if;
+  update config set regalo_n = regalo_n + 1, regalo_titulo = coalesce(nullif(v_t, ''), 'Regalo de Navidad'),
+                    regalo_hasta = p_hasta, regalo_listo = false where id = 1;
+  return admin_regalo();
+end $$;
+revoke execute on function admin_regalo_nuevo(text, timestamp) from public, anon;
+grant execute on function admin_regalo_nuevo(text, timestamp) to authenticated;
+
+-- Cambiar el nombre, hasta cuándo, entregarlo (listo) o terminarlo
+drop function if exists admin_regalo_guardar(text, timestamp, boolean);
+create or replace function admin_regalo_guardar(p_titulo text, p_hasta timestamp, p_listo boolean, p_mensajes text[]) returns json
+language plpgsql security definer set search_path = public as $$
+declare c config; v_t text := left(regexp_replace(trim(coalesce(p_titulo, '')), '\s+', ' ', 'g'), 40); v_m text[];
+begin
+  perform exigir_admin();
+  select * into c from config where id = 1;
+  if p_mensajes is not null then
+    select coalesce(array_agg(left(trim(m), 120)), '{}') into v_m from unnest(p_mensajes) m where char_length(trim(m)) > 0;
+    if array_length(v_m, 1) > 40 then raise exception 'Podés poner hasta 40 mensajes'; end if;
+  end if;
+  if c.regalo_n = 0 then raise exception 'Primero prepará un regalo'; end if;
+  if p_listo and not exists (select 1 from regalos where campana = c.regalo_n) then raise exception 'Subí al menos una imagen antes de entregarlo'; end if;
+  update config set regalo_titulo = coalesce(nullif(v_t, ''), regalo_titulo), regalo_hasta = coalesce(p_hasta, regalo_hasta),
+                    regalo_listo = coalesce(p_listo, regalo_listo), regalo_mensajes = coalesce(v_m, regalo_mensajes) where id = 1;
+  return admin_regalo();
+end $$;
+revoke execute on function admin_regalo_guardar(text, timestamp, boolean, text[]) from public, anon;
+grant execute on function admin_regalo_guardar(text, timestamp, boolean, text[]) to authenticated;
+
+create or replace function admin_regalo_subir(p_imagen text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare c config; v bigint;
+begin
+  perform exigir_admin();
+  select * into c from config where id = 1;
+  if c.regalo_n = 0 then raise exception 'Primero prepará un regalo'; end if;
+  if (select count(*) from regalos where campana = c.regalo_n) >= 30 then raise exception 'Podés subir hasta 30 imágenes'; end if;
+  insert into regalos (campana, imagen) values (c.regalo_n, p_imagen) returning id into v;
+  return v;
+end $$;
+revoke execute on function admin_regalo_subir(text) from public, anon;
+grant execute on function admin_regalo_subir(text) to authenticated;
+
+create or replace function admin_regalo_borrar(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform exigir_admin();
+  delete from regalos where id = p_id;
+end $$;
+revoke execute on function admin_regalo_borrar(bigint) from public, anon;
+grant execute on function admin_regalo_borrar(bigint) to authenticated;
+
+select arreglar_duenos();
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --

@@ -248,3 +248,11 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 - Capturas nuevas con el diseño minimalista por colores: inicio, lista, convocatoria, convocados, formación, MVP, tercer tiempo, charla y perfil (info/pantalla-*.jpg; nueva: pantalla-convocados.jpg).
 - Orden: primero cómo organizar (sección nueva "Dos formas de organizar": partido con amigos y convocatoria para amistosos o torneos), después todo lo que trae, el precio, la app y el manual. Las tarjetas y los sobres quedaron al final como "Un extra".
 - MVP: para los jugadores, "Votaron X de Y" ahora cuenta bien (antes mostraba 0 porque los jugadores no ven quién votó).
+
+## Regalo para el grupo (actualización 42)
+
+- Correr **actualizacion-42.sql** en Supabase (SQL Editor). Ya está incluida en schema.sql para grupos nuevos.
+- Organizador: Ajustes → 🎁 Regalo para el grupo. Prepara el regalo (nombre y hasta cuándo se abre), sube varias imágenes (se achican a 1280 px en JPG), escribe los mensajes (uno por renglón) y toca "Entregar el regalo". Puede avisar al grupo por WhatsApp y terminarlo antes.
+- Jugador: arriba de la pestaña Partido ve "Abrí tu regalo de Navidad". Toca el paquete y le toca una imagen y un mensaje al azar (sorteos separados, en la base, repartidos parejo). Una sola vez. Después el paquete se va y lo puede ver 4 días en El grupo → Tu regalo, guardarlo o compartirlo.
+- Las imágenes se guardan en la base (no en una carpeta pública): cada jugador recibe solo la suya. Se borran solas: a los 4 días de abierto deja de verse, y cuando el regalo termina, las imágenes que nadie está viendo se eliminan.
+- Para abrirlo, el jugador tiene que haberse anotado alguna vez desde ese celular.

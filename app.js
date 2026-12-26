@@ -1872,7 +1872,7 @@ function vPublica() {
   // El aviso de encuesta va arriba de todo, justo debajo del nombre del grupo
   const nav = navGrupo(), arriba = t === 'partido' ? cabecera(true) : nav;
   const sinNav = arriba.startsWith(nav) ? arriba.slice(nav.length) : arriba;
-  return (arriba.startsWith(nav) ? nav : '') + (avisoRespuesta() + avisoMvp() + avisoEncuesta()).split('</div></div><div class="wrap avisos">').join('</div>') + (t === 'partido' && (avisoResumen() || avisoSobre()) ? `<div class="wrap wr-arriba">${avisoSobre()}${avisoResumen()}</div>` : '') + sinNav + `<div class="wrap">${cuerpo}</div>` + pie(false)
+  return (arriba.startsWith(nav) ? nav : '') + (avisoRespuesta() + avisoMvp() + avisoEncuesta()).split('</div></div><div class="wrap avisos">').join('</div>') + (t === 'partido' && (regaloCard() || avisoResumen() || avisoSobre()) ? `<div class="wrap wr-arriba">${regaloCard()}${avisoSobre()}${avisoResumen()}</div>` : '') + sinNav + `<div class="wrap">${cuerpo}</div>` + pie(false)
     + `<nav class="tabbar t5" aria-label="Secciones">${TABS_J.map(([k, l]) => `<button data-act="tabJ" data-t="${k}" aria-pressed="${t === k}">${ICONOS[k]}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
@@ -3226,7 +3226,7 @@ function sectoresAbajo() {
   const pm = mvpEnJuego(), abre = pm && mvpAbierto(pm);
   return sector('previa', 'La previa', [fila(charlaCard(false), 'charla', 'Charla del partido', cuentaCharla()), fila(encuestasJ(), 'encuesta', 'Encuestas')])
     + sector('despues', 'Después del partido', [fila(mvpCard(false), 'mvp', 'MVP del partido', abre ? 'Votá' : '', !!avisoMvp()), fila(mvpAnteriorCard(), 'mvp', 'MVP del partido anterior')])
-    + sector('grupo', 'El grupo', [fila(cumpleanosLista(), 'cumple', 'Cumpleaños del grupo'), fila(sugerir(), 'idea', 'Sugerencias')]);
+    + sector('grupo', 'El grupo', [regaloFila(), fila(cumpleanosLista(), 'cumple', 'Cumpleaños del grupo'), fila(sugerir(), 'idea', 'Sugerencias')]);
 }
 const cuentaLista = () => { const p = D.partido; if (!p) return ''; const n = (D.inscripciones || []).filter((i) => i.estado === 'anotado').length; return `${n} de ${p.cupo}`; };
 const cuentaCharla = () => { const n = (D.charla || []).length; return n ? `${n} ${n === 1 ? 'mensaje' : 'mensajes'}` : ''; };
@@ -3497,6 +3497,123 @@ function mvpEnJuego() {
   if (pr && !(p && pr.id === p.id) && mvpAbierto(pr)) return pr;
   return actual ? p : null;
 }
+// ---------- Regalo para el grupo (por ejemplo, de Navidad) ----------
+// A cada uno le toca una imagen y un mensaje al azar, una sola vez. Lo puede ver 4 días y después se borra solo.
+const fechaL = (iso) => (iso ? new Date(String(iso).slice(0, 19)) : null);   // la base manda la hora de Córdoba sin zona
+const diaCorto = (iso) => { const d = fechaL(iso); return d ? `${DIAS_C[d.getDay()]} ${d.getDate()}` : ''; };
+const abriTu = (t) => { t = (t || 'Regalo de Navidad').trim(); return 'Abrí tu ' + t.charAt(0).toLowerCase() + t.slice(1); };
+const tuRegalo = (t) => { t = (t || 'Regalo de Navidad').trim(); return 'Tu ' + t.charAt(0).toLowerCase() + t.slice(1); };
+function hayRegaloCerca() {
+  const c = D && D.config; if (!c || !c.regalo_n || !c.regalo_listo || !c.regalo_hasta) return false;
+  return Date.now() < fechaL(c.regalo_hasta).getTime() + 4 * 864e5;   // hasta 4 días después de que termina (para volver a verlo)
+}
+async function cargarRegalo() {
+  if (!API.miRegalo || !hayRegaloCerca()) { if (S.regalo) { S.regalo = null; render(); } return; }
+  try { S.regalo = await API.miRegalo(); render(); } catch (e) { /* si falla, no se muestra */ }
+}
+const REG_CAJA = `<svg class="rg-svg" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="rgC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#991b1b"/></linearGradient><linearGradient id="rgT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f87171"/><stop offset="1" stop-color="#b91c1c"/></linearGradient><linearGradient id="rgL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fde047"/><stop offset=".5" stop-color="#facc15"/><stop offset="1" stop-color="#ca8a04"/></linearGradient></defs>
+  <g class="rg-base"><rect x="18" y="52" width="84" height="58" rx="6" fill="url(#rgC)"/><rect x="53" y="52" width="14" height="58" fill="url(#rgL)"/><rect x="18" y="52" width="84" height="6" fill="#7f1d1d" opacity=".35"/></g>
+  <g class="rg-tapa"><rect x="12" y="38" width="96" height="18" rx="5" fill="url(#rgT)"/><rect x="53" y="38" width="14" height="18" fill="url(#rgL)"/>
+    <path d="M60 38c-6-14-26-20-28-9-2 9 14 10 28 9zM60 38c6-14 26-20 28-9 2 9-14 10-28 9z" fill="url(#rgL)" stroke="#a16207" stroke-width="1.5"/><circle cx="60" cy="37" r="5" fill="#eab308" stroke="#a16207" stroke-width="1.5"/></g></svg>`;
+function regaloCard() {
+  const r = S.regalo; if (!r || !r.activo || r.abierto) return '';
+  return `<button class="regalo-card" data-act="abrirRegalo"><span class="rg-ico">${REG_CAJA}</span><span class="rg-t"><b>${esc(abriTu(r.titulo))}</b><small>${r.identificado ? 'Tocá el paquete: hay una sorpresa para cada uno' : 'Anotate a un partido desde este celular para abrirlo'}</small></span><span class="rg-fl" aria-hidden="true">›</span></button>`;
+}
+// Ya lo abrió: una fila para volver a verlo hasta que vence
+function regaloFila() {
+  const r = S.regalo; if (!r || !r.abierto || !r.imagen) return '';
+  return `<button class="sfila sf-btn" data-act="verRegalo"><span class="sf-ico">🎁</span><span class="sf-t">${esc(tuRegalo(r.titulo))}</span><span class="sf-v">hasta el ${esc(diaCorto(r.vence))}</span><span class="sf-fl" aria-hidden="true">›</span></button>`;
+}
+function regaloAcciones(r) {
+  return `<div class="rgx-bot"><a class="btn" href="${esc(r.imagen)}" download="regalo.jpg">⬇️ Guardar</a><button class="btn ghost" data-act="compartirRegalo">📤 Compartir</button></div>
+    <p class="rgx-vence">Lo podés volver a ver hasta el ${esc(diaCorto(r.vence))} en «El grupo». Después se borra solo.</p>`;
+}
+function verRegalo() {
+  const r = S.regalo; if (!r || !r.imagen) return;
+  capaT(`<div class="rgx"><p class="rgx-tit">${esc(tuRegalo(r.titulo))}&nbsp;🎄</p>${r.mensaje ? `<p class="rgx-msj">${esc(r.mensaje)}</p>` : ''}
+    <div class="rgx-img"><img src="${esc(r.imagen)}" alt="Tu regalo"></div>${regaloAcciones(r)}</div>`, 'rgx-capa');
+}
+function abrirRegaloUI() {
+  const r = S.regalo; if (!r || !r.activo || r.abierto) return;
+  if (!r.identificado) { toast('Anotate a un partido desde este celular para abrir tu regalo'); return; }
+  const f = capaT(`<div class="rgx"><p class="rgx-tit" id="rgTit">${esc(abriTu(r.titulo))}&nbsp;🎄</p>
+    <div class="rgx-esc" id="rgEsc"><div class="rgx-luz"></div><div class="rgx-caja" id="rgCaja" role="button" tabindex="0" aria-label="Abrir el regalo">${REG_CAJA}</div><div class="rgx-conf" id="rgConf"></div>
+      <div class="rgx-sale" id="rgSale" hidden></div></div>
+    <p class="rgx-toca" id="rgToca">Tocá el paquete para abrirlo</p><div id="rgFin"></div></div>`, 'rgx-capa');
+  const $ = (id) => f.querySelector('#' + id), caja = $('rgCaja'); let yendo = false;
+  const abrir = async () => {
+    if (yendo) return; yendo = true; $('rgToca').hidden = true; caja.classList.add('tiembla');
+    let x; try { x = await API.abrirRegalo(); } catch (e) { caja.classList.remove('tiembla'); $('rgToca').hidden = false; $('rgToca').textContent = e.message || 'No se pudo abrir el regalo'; yendo = false; return; }
+    S.regalo = x;
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, t = quieto ? 0 : 1;
+    setTimeout(() => { caja.classList.remove('tiembla'); caja.classList.add('abre'); f.querySelector('.rgx-luz').classList.add('ya');
+      const c = $('rgConf'); const col = ['#facc15', '#ef4444', '#22c55e', '#fff', '#38bdf8'];
+      if (!quieto) for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 170, el = document.createElement('i');
+        el.style.setProperty('--dx', Math.cos(a) * d + 'px'); el.style.setProperty('--dy', Math.sin(a) * d - 40 + 'px'); el.style.background = col[i % col.length]; el.style.animationDelay = Math.random() * 0.12 + 's'; c.appendChild(el); }
+    }, 700 * t);
+    setTimeout(() => {
+      const s = $('rgSale'); s.innerHTML = `${x.mensaje ? `<p class="rgx-msj">${esc(x.mensaje)}</p>` : ''}<div class="rgx-img"><img src="${esc(x.imagen || '')}" alt="Tu regalo"></div>`;
+      s.hidden = false; requestAnimationFrame(() => s.classList.add('ya')); caja.classList.add('chau');
+      $('rgTit').textContent = '¡Feliz Navidad!\u00a0🎄'; $('rgFin').innerHTML = regaloAcciones(x);
+      render();
+    }, 1300 * t + 50);
+  };
+  caja.addEventListener('click', abrir);
+  caja.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+}
+async function compartirRegalo() {
+  const r = S.regalo; if (!r || !r.imagen) return;
+  try {
+    const blob = await (await fetch(r.imagen)).blob(), file = new File([blob], 'regalo.jpg', { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: (r.mensaje || '') + ' 🎁' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = r.imagen; a.download = 'regalo.jpg'; document.body.appendChild(a); a.click(); a.remove();
+}
+// Las imágenes del regalo: hasta 1280 px de lado, en JPG
+async function achicarRegalo(file) {
+  const cv0 = await abrirImagen(file), k = Math.min(1, 1280 / Math.max(cv0.width, cv0.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(cv0.width * k); cv.height = Math.round(cv0.height * k);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(cv0, 0, 0, cv.width, cv.height);
+  let q = 0.82, u = cv.toDataURL('image/jpeg', q);
+  while (u.length > 1100000 && q > 0.4) { q -= 0.12; u = cv.toDataURL('image/jpeg', q); }
+  return u;
+}
+// ---------- Panel del organizador ----------
+const isoInput = (d) => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); };
+async function cargarRegAdm() { S.regAdm = 'cargando'; try { S.regAdm = await API.admin.regalo(); } catch (e) { S.regAdm = { error: e.message || 'No se pudo cargar' }; } render(); }
+function regaloAdmin() {
+  const R = S.regAdm;
+  if (R === undefined) { setTimeout(cargarRegAdm, 0); S.regAdm = 'cargando'; }
+  const tit = `<section class="card" id="regaloAdm"><h2>🎁 Regalo para el grupo</h2>`;
+  if (!R || R === 'cargando') return tit + '<p class="hint">Cargando…</p></section>';
+  if (R.error) return tit + `<p class="hint">${esc(R.error)}</p><button class="btn sm ghost" data-act="regRecargar">Reintentar</button></section>`;
+  const expl = '<p class="hint" style="margin:0 0 12px">Subís varias imágenes y escribís mensajes. Cada jugador abre un paquete y le toca una imagen y un mensaje al azar, una sola vez. Lo puede ver 4 días; después se borra solo, y las imágenes también se borran cuando termina el regalo.</p>';
+  if (!R.n || R.terminado) {
+    const def = new Date(); def.setDate(def.getDate() + 7); def.setHours(23, 59, 0, 0);
+    return tit + expl + (R.terminado ? `<p class="lbl">El último regalo ya terminó.</p>` : '') + `<form id="fRegaloNuevo">
+      <label>Nombre<input name="titulo" maxlength="40" value="Regalo de Navidad" data-keep></label>
+      <label>Se puede abrir hasta<input name="hasta" type="datetime-local" value="${isoInput(def)}" required data-keep></label>
+      <button class="btn full" type="submit">🎁 Preparar un regalo</button></form></section>`;
+  }
+  const jug = activos(), abrieron = R.abrieron || [], imgs = R.imagenes || [];
+  const estado = R.listo ? (R.activo ? `<p class="rg-estado on">✅ Entregado · se puede abrir hasta el ${esc(diaCorto(R.hasta))} a las ${esc(String(R.hasta).slice(11, 16))}</p>` : `<p class="rg-estado">⏸️ Entregado, pero no hay imágenes para abrir</p>`)
+    : '<p class="rg-estado">✏️ Preparando: todavía no lo ve nadie</p>';
+  const aviso = `🎁 ¡${abriTu(R.titulo)}! Hay una sorpresa para cada uno. Entrá y tocá el paquete: ${urlPublica()}`;
+  return tit + expl + estado + `
+    <p class="lbl">Imágenes (${imgs.length})</p>
+    <div class="rg-imgs">${imgs.map((i) => `<div class="rg-im"><img src="${esc(i.imagen)}" alt="" loading="lazy"><button class="rg-x" data-act="regBorrar" data-id="${i.id}" aria-label="Borrar esta imagen">✕</button>${i.veces ? `<span class="rg-v">${i.veces}</span>` : ''}</div>`).join('')}
+      <label class="rg-mas"><span>＋</span><small>Subir</small><input type="file" accept="image/*" multiple data-regalo hidden></label></div>
+    <form id="fRegalo">
+      <label>Mensajes (uno por renglón; a cada uno le toca uno al azar)<textarea name="mensajes" rows="6" maxlength="5000" data-keep>${esc((R.mensajes || []).join('\n'))}</textarea></label>
+      <label>Nombre<input name="titulo" maxlength="40" value="${esc(R.titulo)}" data-keep></label>
+      <label>Se puede abrir hasta<input name="hasta" type="datetime-local" value="${esc(String(R.hasta || '').slice(0, 16))}" data-keep></label>
+      <button class="btn sm ghost full" type="submit">Guardar cambios</button></form>
+    ${R.listo ? `<div class="dos" style="margin-top:12px"><a class="btn sm" href="${esc(wa(aviso))}" target="_blank" rel="noopener">💬 Avisar al grupo</a><button class="btn sm ghost" data-act="regTerminar">Terminar ya</button></div>`
+      : `<button class="btn full" style="margin-top:12px" data-act="regEntregar"${imgs.length ? '' : ' disabled'}>🎁 Entregar el regalo</button>${imgs.length ? '' : '<p class="hint" style="margin:6px 0 0">Subí al menos una imagen para entregarlo.</p>'}`}
+    <p class="lbl" style="margin-top:14px">Lo abrieron ${abrieron.length} de ${jug.length}</p>
+    ${abrieron.length ? `<div class="mvp-chips">${abrieron.map((a) => `<span class="mvp-ch si">🎁 ${esc(nombre(a.jugador_id))}</span>`).join('')}</div>` : '<p class="hint" style="margin:0">Todavía nadie.</p>'}
+  </section>`;
+}
 // Club y edad de un jugador, para mostrar debajo del nombre
 function clubEdad(id) {
   const c = misClubes({ clubes: ((perfilDe(id) || {}).clubes) || [] })[0], e = edadPr(perfilDe(id));
@@ -3744,7 +3861,7 @@ function tAjustes() {
     <p class="lbl">Color de botones y detalles</p>
     <div class="temas">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" class="tema" data-act="tema" data-t="${k}" aria-pressed="${k === ta.color}"><i style="background:${lin(t.g)}"></i><span>${esc(t.n)}${k === 'verde' ? '<small>original</small>' : ''}</span></button>`).join('')}</div></section>`;
   const manual = `<a class="aviso-sug" href="info/manual.html" target="_blank" rel="noopener">📘 Manual del organizador: cómo usar cada parte de la app <span aria-hidden="true">›</span></a>`;
-  return avisosCard() + contactoDueno() + manual + modoCard() + colores + cumpleanos(true) + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
+  return avisosCard() + contactoDueno() + manual + regaloAdmin() + modoCard() + colores + cumpleanos(true) + `<section class="card"><h2>Ajustes</h2><p class="hint" style="margin:0 0 12px">Se usan en cada partido nuevo. El lugar, la dirección y la foto también se aplican al partido abierto.</p>
     <form id="fConfig"><label>Nombre del grupo<input name="nombre" data-keep id="cNombre" value="${esc(c.nombre)}" maxlength="40" required></label>
     <label>Lugar donde juegan<input name="lugar" data-keep id="cLugar" value="${esc(c.lugar)}" maxlength="60" placeholder="Cancha El Potrero"></label>
     <label>Dirección<input name="direccion" data-keep id="cDir" value="${esc(c.direccion)}" maxlength="120" autocomplete="off" placeholder="Empezá a escribir y elegí de la lista"></label>
@@ -3888,6 +4005,7 @@ async function recargar() {
   ajustarYo();
   render();
   revisarPedido();
+  cargarRegalo();
   if (S.yaArranco) arrancarPerfil(true);   // por si el celular se identificó recién (o lo cambió el organizador)
 }
 // Si el nombre guardado en el celular no coincide con el de la lista (espacios de más, mayúsculas,
@@ -4002,6 +4120,17 @@ document.addEventListener('change', (e) => {   // perfil: se guarda al cambiar c
   render();
 });
 // Foto del MVP: primero se acomoda en el recuadro (arrastrar y acercar) y después se sube
+document.addEventListener('change', async (e) => {
+  const inp = e.target; if (!inp.dataset || inp.dataset.regalo === undefined || !inp.files || !inp.files.length) return;
+  const files = [...inp.files]; inp.value = '';
+  let n = 0;
+  for (const file of files) {
+    toast(`Subiendo ${n + 1} de ${files.length}…`);
+    try { await API.admin.regaloSubir(await achicarRegalo(file)); n++; } catch (err) { toast(err.message || 'No se pudo subir una imagen'); break; }
+  }
+  try { S.regAdm = await API.admin.regalo(); } catch (err) {}
+  render(); if (n) toast(n === 1 ? 'Imagen subida 🎁' : `${n} imágenes subidas 🎁`);
+});
 const MVP_R = 4 / 5;   // ancho / alto del recuadro
 document.addEventListener('change', async (e) => {
   const inp = e.target; if (!inp.dataset || !inp.dataset.mvpfoto || !inp.files || !inp.files[0]) return;
@@ -4295,6 +4424,13 @@ document.addEventListener('click', (e) => {
     case 'compartirMvp': { const q = mvpEnJuego(); if (q) compartirImagen(() => imagenMvp(q), mensajeMvp(q), 'mvp-del-partido.png'); break; }
     case 'compartirMvpAnt': { const q = mvpAnterior(); if (q) compartirImagen(() => imagenMvp(q, true), mensajeMvp(q, true), 'mvp-del-partido.png'); break; }
     case 'mvpTodos': S.mvpTodos = !S.mvpTodos; render(); break;
+    case 'abrirRegalo': abrirRegaloUI(); break;
+    case 'verRegalo': verRegalo(); break;
+    case 'compartirRegalo': compartirRegalo(); break;
+    case 'regRecargar': cargarRegAdm(); break;
+    case 'regBorrar': if (confirm('¿Borrar esta imagen del regalo?')) hacer(async () => { await API.admin.regaloBorrar(id); S.regAdm = await API.admin.regalo(); }, 'Imagen borrada'); break;
+    case 'regEntregar': hacer(async () => { S.regAdm = await API.admin.regaloGuardar({ listo: true }); }, '¡Regalo entregado! Avisale al grupo 🎁'); break;
+    case 'regTerminar': if (confirm('¿Terminar el regalo ya? Los que no lo abrieron no lo van a poder abrir.')) hacer(async () => { S.regAdm = await API.admin.regaloGuardar({ hasta: isoInput(new Date()) + ':00' }); }, 'Regalo terminado'); break;
     case 'modoGrupo': cambiarModo(b.dataset.m); break;
     case 'convocar': {
       const id = +b.dataset.id, rol = b.dataset.rol, n = nombre(id);
@@ -4451,6 +4587,11 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target, v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
   if (f.id === 'fCharla') { mandarComentario(f); return; }
+  if (f.id === 'fRegaloNuevo') { const h = v('hasta'); hacer(async () => { S.regAdm = await API.admin.regaloNuevo(v('titulo'), h ? h + ':00' : null); }, 'Listo: ahora subí las imágenes'); return; }
+  if (f.id === 'fRegalo') {
+    const h = v('hasta'), M = f.elements.mensajes.value.split('\n').map((x) => x.trim()).filter(Boolean);
+    hacer(async () => { S.regAdm = await API.admin.regaloGuardar({ titulo: v('titulo'), hasta: h ? h + ':00' : null, mensajes: M }); }, 'Cambios guardados'); return;
+  }
   if (f.id === 'fPerfAdm') {
     const jid = +f.dataset.id, nac = v('nac'), clubes = [];
     for (let i = 0; i < 1; i++) { const c = v('c' + i); if (clubDe(c) || c === 'otro') clubes.push({ c, o: c === 'otro' ? v('o' + i).slice(0, 40) : '' }); }
