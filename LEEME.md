@@ -257,3 +257,11 @@ El que no juega pero va a comer pone su nombre en la tarjeta del tercer tiempo y
 - Las imágenes se guardan en la base (no en una carpeta pública): cada jugador recibe solo la suya. Se borran solas: a los 4 días de abierto deja de verse, y cuando el regalo termina, las imágenes que nadie está viendo se eliminan.
 - Para abrirlo, el jugador tiene que haberse anotado alguna vez desde ese celular.
 - Organizador: en "Lo abrieron" ve a cada jugador con la imagen y el mensaje que le tocó y cuándo lo abrió (tocando la imagen la ve grande). Para esto hay que volver a correr actualizacion-42.sql (se puede correr más de una vez).
+
+## Estadísticas separadas: con amigos y convocatorias (actualización 43)
+
+- Correr **actualizacion-43.sql** en Supabase (SQL Editor). Ya está en schema.sql para grupos nuevos.
+- Cada partido guarda su modo (amigos o convocatoria). Los nuevos toman el modo del grupo; si el organizador cambia el modo, el partido que todavía no se jugó cambia con él. Los viejos se ordenan solos (con rival, torneo o tipo, o sin equipos en un grupo de convocatoria = convocatoria).
+- Estadísticas: si el grupo jugó de los dos tipos, aparece un selector "Con amigos / Convocatorias". Con amigos: la tabla de siempre, solo con esos partidos. Convocatorias: ganados, empates, perdidos, % de puntos, goles, por torneo/amistoso, y por jugador: convocado, titular, suplente, MVP y cuántas veces fue.
+- Resultado de una convocatoria: en el panel, cuando empezó el partido (y en los dos días siguientes): Ganamos / Empatamos / Perdimos y, si querés, los goles (con los goles se calcula solo).
+- Los ajustes a mano de estadísticas se suman al modo actual del grupo.

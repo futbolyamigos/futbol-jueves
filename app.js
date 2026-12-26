@@ -1222,8 +1222,7 @@ function pildora(p, k, total) {
 }
 function resultadoHist(p) {
   if (p.estado === 'cancelado') return { t: '❌ Suspendido', cl: 'sus' };
-  if (p.resultado === 'empate') return { t: '🤝 Empataron', cl: 'emp' };
-  if (p.resultado === 'a' || p.resultado === 'b') return { t: '🏆 Ganó ' + (p.resultado === 'a' ? 'Pecheras' : 'Sin pechera'), cl: 'gan' };
+  if (p.resultado) return { t: resTxt(p), cl: p.resultado === 'empate' ? 'emp' : p.resultado === 'perdimos' ? 'nada' : 'gan' };
   return { t: 'Sin resultado', cl: 'nada' };
 }
 function equiposHist(p) {
@@ -1667,14 +1666,14 @@ function recordatorioPago() {
   return `💸 *Recordatorio de la cancha* · ${fechaLarga(p.fecha)}\n\nFaltan pagar: ${F.join(', ')}.\nSon *${pesos(d.cu)}* cada uno.${c.alias_pago ? `\nAlias: *${c.alias_pago}*` : ''}\n\nCuando transfieras, avisá en la app: ${urlPublica()}`;
 }
 
-function estadisticas() {
-  const yo = miJugador(), T = D.totalJugados || 0;
-  const rows = [...D.stats].map((s) => ({ ...s, jugados: +s.jugados, bajas: +s.bajas, no_fue: +s.no_fue, posibles: +s.posibles, ganados: +(s.ganados || 0), perdidos: +(s.perdidos || 0) }))
+function estadisticas(src) {   // src: las de un solo modo (partidos con amigos), si el grupo jugó de los dos tipos
+  const yo = miJugador(), T = src ? src.total : D.totalJugados || 0;
+  const rows = [...(src ? src.filas : D.stats)].map((s) => ({ ...s, jugados: +s.jugados, bajas: +s.bajas, no_fue: +s.no_fue, posibles: +s.posibles, ganados: +(s.ganados || 0), perdidos: +(s.perdidos || 0) }))
     .filter((s) => s.jugados || s.ganados || s.perdidos)
     .sort((a, b) => b.jugados - a.jugados || b.ganados - a.ganados || a.nombre.localeCompare(b.nombre, 'es'));
   if (!rows.length) return `<section class="card" id="stats"><h2>Estadísticas</h2><p class="empty">Todavía no se jugó ningún partido.</p></section>`;
   const th = (lg, sm, t, c = '') => `<th class="r ${c}" title="${t}"><span class="lg-only">${lg}</span><span class="sm-only" aria-label="${t}">${sm}</span></th>`;
-  const n = (v) => v || '–', mvp = mvpPorJugador();
+  const n = (v) => v || '–', mvp = src ? Object.fromEntries(src.filas.map((f) => [f.id, +f.mvp || 0])) : mvpPorJugador();
   const pc = (s) => (T ? Math.min(100, Math.round((s.jugados * 100) / T)) : 0);
   const conPc = T >= 5;   // con pocos partidos, los porcentajes no dicen mucho
   const asis = (s) => conPc ? `<td class="r st-as"><b>${pc(s)}%</b><span class="st-bar"><i style="width:${pc(s)}%"></i></span></td>` : '';
@@ -1683,8 +1682,63 @@ function estadisticas() {
   return `<section class="card" id="stats"><div class="ttop"><h2>📊 Estadísticas</h2><span class="cuenta"><b>${T}</b> ${T === 1 ? 'partido' : 'partidos'}</span></div>
     <p class="hint" style="margin:0 0 8px">${hint}</p>
     <table class="stats"><thead><tr><th>Jugador</th>${th('Jugó', 'J', 'Jugó')}${th('Ganó', 'G', 'Ganó')}${th('Perdió', 'P', 'Perdió')}${th('MVP', '🏅', 'Veces MVP')}${conPc ? th('Asistencia', 'Asist.', 'Asistencia sobre todos los partidos', 'st-ash') : ''}<th class="r hide-sm">Última</th></tr></thead><tbody>
-    ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td><span class="st-nom">${esc(s.nombre)}${escuditos(s.id)}</span></td><td class="r st-j"><b>${s.jugados}</b><small>/${T}</small></td><td class="r gan">${n(s.ganados)}</td><td class="r">${n(s.perdidos)}</td><td class="r st-mvp">${mvp[s.id] ? `<b>${mvp[s.id]}</b>` : '–'}</td>${asis(s)}<td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td></tr>`).join('')}
+    ${rows.map((s) => `<tr class="${yo && yo.id === s.id ? 'me' : ''}"><td><span class="st-nom">${esc(s.nombre)}${escuditos(s.id)}</span></td><td class="r st-j"><b>${s.jugados}</b><small>/${T}</small></td><td class="r gan">${n(s.ganados)}</td><td class="r">${n(s.perdidos)}</td><td class="r st-mvp">${mvp[s.id] ? `<b>${mvp[s.id]}</b>` : '–'}</td>${asis(s)}${src ? '' : `<td class="r hide-sm">${s.ultimo ? fechaCorta(s.ultimo) : '–'}</td>`}</tr>`).join('')}
     </tbody></table><p class="hint sm-only">${ley}</p></section>`;
+}
+
+// ---------- Estadísticas separadas: partidos con amigos y convocatorias ----------
+async function cargarStatsM() {
+  if (!API.statsModos) return;
+  try { S.statsM = await API.statsModos(); } catch (e) { S.statsM = false; console.warn('stats_modos', e); }   // si la base todavía no tiene la actualización 43, queda la de siempre
+  render();
+}
+function estadisticasModo() {
+  if (S.statsM === undefined) { S.statsM = null; setTimeout(cargarStatsM, 0); }
+  const M = S.statsM;
+  if (!M || !M.convocatoria || !+M.convocatoria.total) return estadisticas();   // nunca hubo convocatorias: como siempre
+  const hayA = +M.amigos.total > 0, ver = !hayA ? 'convocatoria' : (S.statsVer || M.modo);
+  const op = [['amigos', '⚽ Con amigos', M.amigos.total], ['convocatoria', '🎽 Convocatorias', M.convocatoria.total]];
+  const sel = hayA ? `<div class="st-modo" role="group" aria-label="Qué estadísticas ver">${op.map(([k, t, n]) => `<button type="button" class="${ver === k ? 'on' : ''}" data-act="statsVer" data-v="${k}" aria-pressed="${ver === k}">${t}<small>${n}</small></button>`).join('')}</div>` : '';
+  return sel + (ver === 'amigos' ? estadisticas(M.amigos).replace('<h2>📊 Estadísticas</h2>', '<h2>📊 Partidos con amigos</h2>') : statsConv(M.convocatoria));
+}
+// Texto del resultado de un partido (amigos: qué equipo ganó; convocatoria: cómo le fue al equipo)
+function resTxt(p, conGoles = true) {
+  if (!p || !p.resultado) return '';
+  const g = conGoles && p.goles_favor != null && p.goles_contra != null ? ` ${p.goles_favor} a ${p.goles_contra}` : '';
+  if (p.resultado === 'ganamos') return '🏆 Ganamos' + g;
+  if (p.resultado === 'perdimos') return '😔 Perdimos' + g;
+  if (p.resultado === 'empate') return (p.goles_favor != null || p.modo === 'convocatoria' ? '🤝 Empatamos' : '🤝 Empataron') + g;
+  return '🏆 Ganó ' + (p.resultado === 'a' ? 'Pecheras' : 'Sin pechera');
+}
+function statsConv(C) {
+  const yo = miJugador(), E = C.equipo || {}, T = +C.total, con = (+E.g) + (+E.e) + (+E.p);
+  const pts = con ? Math.round(((3 * E.g + +E.e) * 100) / (3 * con)) : null;
+  const nom = esc(String(D.config.equipo || '').trim() || 'Tu equipo');
+  const tipos = (C.tipos || []).map((t) => `<li><b>${esc(t.nombre)}</b><span>${t.pj} ${+t.pj === 1 ? 'partido' : 'partidos'}${(+t.g + +t.e + +t.p) ? ` · ${t.g}G ${t.e}E ${t.p}P` : ''}</span></li>`).join('');
+  const filas = (C.filas || []).map((f) => { const fue = f.convocado ? Math.round(((+f.titular + +f.suplente) * 100) / f.convocado) : 0;
+    return `<tr class="${yo && yo.id === f.id ? 'me' : ''}"><td><span class="st-nom">${esc(f.nombre)}${escuditos(f.id)}</span></td><td class="r st-j"><b>${f.convocado}</b></td><td class="r">${+f.titular || '–'}</td><td class="r">${+f.suplente || '–'}</td><td class="r st-mvp">${+f.mvp ? `<b>${f.mvp}</b>` : '–'}</td><td class="r st-as"><b>${fue}%</b><span class="st-bar"><i style="width:${fue}%"></i></span></td></tr>`; }).join('');
+  const th = (lg, sm, t) => `<th class="r" title="${t}"><span class="lg-only">${lg}</span><span class="sm-only" aria-label="${t}">${sm}</span></th>`;
+  return `<section class="card" id="statsConv"><div class="ttop"><h2>🛡️ ${nom}</h2><span class="cuenta"><b>${T}</b> ${T === 1 ? 'partido' : 'partidos'}</span></div>
+    <div class="sc-k"><div><b>${E.g}</b><small>Ganados</small></div><div><b>${E.e}</b><small>Empates</small></div><div><b>${E.p}</b><small>Perdidos</small></div><div><b>${pts === null ? '–' : pts + '%'}</b><small>De los puntos</small></div></div>
+    ${+E.con_goles ? `<p class="sc-gol">⚽ <b>${E.gf}</b> goles a favor · <b>${E.gc}</b> en contra <small>(en ${E.con_goles} ${+E.con_goles === 1 ? 'partido' : 'partidos'} con goles cargados)</small></p>` : ''}
+    ${+E.sin ? `<p class="hint" style="margin:6px 0 0">${E.sin} ${+E.sin === 1 ? 'partido no tiene' : 'partidos no tienen'} el resultado cargado.</p>` : ''}
+    ${tipos ? `<ul class="sc-tipos">${tipos}</ul>` : ''}</section>
+  <section class="card" id="statsConvJ"><h2>👥 Los convocados</h2>
+    <table class="stats"><thead><tr><th>Jugador</th>${th('Convocado', 'Conv.', 'Veces convocado')}${th('Titular', 'Tit.', 'Veces titular')}${th('Suplente', 'Sup.', 'Veces suplente')}${th('MVP', '🏅', 'Veces MVP')}${th('Fue', 'Fue', 'De las veces que lo convocaron, cuántas fue')}</tr></thead><tbody>${filas}</tbody></table>
+    <p class="hint" style="margin:8px 0 0">Conv. convocado · Tit. titular · Sup. suplente · 🏅 veces MVP · Fue: de las veces que lo convocaron, cuántas fue (titular o suplente).</p></section>`;
+}
+// El organizador carga cómo salió la convocatoria
+function resultadoConvCard() {
+  const p = D.partido; if (!p || p.estado === 'cancelado' || window.inicioPartido(p) > window.ahoraAR()) return '';
+  const r = p.resultado, op = [['ganamos', '🏆 Ganamos'], ['empate', '🤝 Empatamos'], ['perdimos', '😔 Perdimos']];
+  return `<section class="card" id="resultado"><h2>Resultado</h2><p class="hint" style="margin:0 0 10px">Al terminar, cargá cómo salió. Se suma a las estadísticas del equipo.</p>
+    <div class="share rc-op">${op.map(([k, l]) => `<button class="btn ${r === k ? '' : 'ghost'}" data-act="resConv" data-r="${k}" aria-pressed="${r === k}">${r === k ? '✓ ' : ''}${l}</button>`).join('')}</div>
+    <form id="fResConv" class="rc-gol"><p class="lbl" style="margin:12px 0 6px">Goles (si querés)</p><div class="rc-gl">
+      <label>${esc(String(D.config.equipo || '').trim() || 'Nosotros')}<input type="number" name="gf" min="0" max="99" inputmode="numeric" value="${p.goles_favor ?? ''}" data-keep></label>
+      <span aria-hidden="true">a</span>
+      <label>${esc(p.rival || 'Ellos')}<input type="number" name="gc" min="0" max="99" inputmode="numeric" value="${p.goles_contra ?? ''}" data-keep></label></div>
+      <button class="btn sm ghost full" type="submit">Guardar goles</button></form>
+    ${r ? '<button class="link" data-act="resConv" data-r="">Borrar resultado</button>' : ''}</section>`;
 }
 
 /* ---------- Editar y reiniciar estadísticas (solo el organizador) ---------- */
@@ -1863,7 +1917,7 @@ function vPublica() {
   } else if (t === 'tercer') {
     cuerpo = (!limpio() && tercerTiempo(false)) || (D.partido && comidaAbierta() && tercerTiempo(false)) || vacio(sinPartido);
   } else if (t === 'stats') {
-    cuerpo = (botonResumen() + estadisticas() + tarjetasGrupo(false)) || vacio('Todavía no hay estadísticas.');
+    cuerpo = (botonResumen() + estadisticasModo() + tarjetasGrupo(false)) || vacio('Todavía no hay estadísticas.');
   } else {
     const todos = S.histTodos; S.histTodos = true;
     cuerpo = historialSeccion() || vacio('Todavía no hay partidos anteriores.');
@@ -2256,7 +2310,7 @@ function vAdmin() {
   if (S.tab === 'dueno' && !S.sesion.dueno) S.tab = 'partido';
   S._hoja = '';
   const cuerpo = { partido: () => avisoSobre() + avisoResumen() + avisoPagos() + avisoFeriados() + avisoSugerencias() + cumplesSemana() + tPartido() + charlaCard(true) + encuestasJ(true) + cumpleanosLista() + (D.esActual || D.reciente ? mensajeGrupo() : ''), stats: () => ((D.sugerencias || []).some((x) => !x.leida) ? sugerenciasAdmin() + botonResumen() + estadisticas() + tarjetasGrupo(true) + historialSeccion() + statsAdmin()
-      : botonResumen() + estadisticas() + tarjetasGrupo(true) + historialSeccion() + statsAdmin() + sugerenciasAdmin()), ajustes: tAjustes, dueno: tDueno }[S.tab]();
+      : botonResumen() + estadisticasModo() + tarjetasGrupo(true) + historialSeccion() + statsAdmin() + sugerenciasAdmin()), ajustes: tAjustes, dueno: tDueno }[S.tab]();
   const nav = navGrupo(), cab = cabecera();
   return (cab.startsWith(nav) ? nav + avisoPrueba() + cab.slice(nav.length) : avisoPrueba() + cab) + `<div class="wrap">${cuerpo}</div>` + pie(true) + `<nav class="tabbar${tabs.length > 3 ? ' t4' : ''}" aria-label="Secciones">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" aria-pressed="${S.tab === k}">${ic[k]}<span>${l}</span>${k === 'dueno' && sinLeer() ? `<i class="tbadge" aria-label="${sinLeer()} mensajes sin leer">${sinLeer()}</i>` : ''}</button>`).join('')}</nav>` + (S.tab === 'partido' ? S._hoja || '' : '');
 }
@@ -2712,7 +2766,7 @@ function tPartido() {
     <label>Hora<input type="time" name="hora" id="nHora" data-keep value="${esc(D.config.hora)}" required></label></div><button class="btn full" type="submit">Abrir anotación</button></form>
     <p class="hint">Viene con el mismo día de la semana del último partido, pero podés elegir cualquier día y hora. El lugar, la foto, el cupo y el precio salen de Ajustes.</p></section>` + mvpAnteriorCard(true) +
     (D.reciente && p.estado === 'cancelado' ? estadoCard() + (p.comida_sigue === true ? tercerTiempo(true) : '') : '') +
-    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés ${esConv() ? '' : 'cargar el resultado y '}marcar quién pagó el último partido.</p>${estadoCard()}${mvpCard(true)}${esConv() ? '' : resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${esConv() ? formacion(false) : equipos(false) + formacion(false)}` : '');
+    (D.reciente && p.estado !== 'cancelado' ? `<p class="empty">Durante dos días podés cargar el resultado y marcar quién pagó el último partido.</p>${estadoCard()}${mvpCard(true)}${esConv() ? resultadoConvCard() : resultadoCard()}${lista(true)}${tercerTiempo(true)}${pagar(true)}${esConv() ? formacion(false) : equipos(false) + formacion(false)}` : '');
   const cancel = p.estado === 'cancelado';
   return `${estadoCard()}<section class="card" id="diahora"><h2>Día y hora</h2><p class="hint" style="margin:0 0 10px">¿Cambió el día o la hora? Cambialo acá y avisá por WhatsApp.</p>
       <form id="fDiaHora"><div class="grid2"><label>Día<input type="date" name="fecha" data-keep id="dFecha" value="${esc(p.fecha)}" required></label>
@@ -2726,7 +2780,7 @@ function tPartido() {
       <button class="btn ghost" data-act="copiar" data-txt="${esc(urlPublica())}">Copiar link</button></div></section>
     ${mvpAnteriorCard(true)}${mvpCard(true)}
     ${cancel ? '<p class="empty">Este partido está suspendido. Los jugadores lo ven así en el link.</p>' : ''}
-    ${esConv() ? equipoCard() + rivalCard() + convocatoriaCard() + formacion(true) + tercerTiempo(true) + pagar(true) + lugar(true)
+    ${esConv() ? equipoCard() + rivalCard() + convocatoriaCard() + formacion(true) + resultadoConvCard() + tercerTiempo(true) + pagar(true) + lugar(true)
       : lista(true) + tercerTiempo(true) + pagar(true) + equipos(true) + formacion(true) + resultadoCard() + lugar(true)}
     <section class="card"><details id="dEditar"><summary>Editar partido</summary>
       <form id="fEditar" style="margin-top:10px">${selModalidad('eCupo', p.cupo)}<div class="grid2">
@@ -3155,7 +3209,7 @@ function formacion(admin) {
     if (!conv) h += `<div class="eqt" role="tablist">${['a', 'b'].map((kk) => `<button type="button" role="tab" class="${kk === k ? 'on' : ''}" data-act="formEq" data-k="${kk}" aria-selected="${kk === k}">${kk === 'a' ? '🦺' : '⚪'} ${nomEq[kk]}</button>`).join('')}</div>`;
     h += `<div class="esq" role="group" aria-label="Esquema">${esquemasDe(porLado()).map((e) => `<button type="button" class="${e === F[k].e ? 'on' : ''}" data-act="formEsq" data-k="${k}" data-e="${e}" aria-pressed="${e === F[k].e}">${e}</button>`).join('')}</div>`;
   } else {
-    if (p.resultado) h += `<p class="ganador">${p.resultado === 'empate' ? '🤝 Empataron' : '🏆 Ganó ' + (p.resultado === 'a' ? 'Pecheras' : 'Sin pechera')}</p>`;
+    if (p.resultado) h += `<p class="ganador">${resTxt(p)}</p>`;
     const ht = [conv ? 'Esquema ' + F.a.e : '', sug ? 'Armada por la app según la posición de cada uno' : ''].filter(Boolean).join(' · ');
     if (ht) h += `<p class="hint" style="margin:0 0 10px">${ht}</p>`;
   }
@@ -4008,6 +4062,7 @@ async function recargar() {
   render();
   revisarPedido();
   cargarRegalo();
+  if (S.statsM) cargarStatsM();
   if (S.yaArranco) arrancarPerfil(true);   // por si el celular se identificó recién (o lo cambió el organizador)
 }
 // Si el nombre guardado en el celular no coincide con el de la lista (espacios de más, mayúsculas,
@@ -4427,6 +4482,8 @@ document.addEventListener('click', (e) => {
     case 'compartirMvpAnt': { const q = mvpAnterior(); if (q) compartirImagen(() => imagenMvp(q, true), mensajeMvp(q, true), 'mvp-del-partido.png'); break; }
     case 'mvpTodos': S.mvpTodos = !S.mvpTodos; render(); break;
     case 'abrirRegalo': abrirRegaloUI(); break;
+    case 'statsVer': S.statsVer = b.dataset.v; render(); break;
+    case 'resConv': { const r = b.dataset.r || null; hacer(async () => { await API.admin.resultadoConv(D.partido.id, r, null, null); S.statsM = undefined; }, r ? 'Resultado cargado' : 'Resultado borrado'); break; }
     case 'verRegalo': verRegalo(); break;
     case 'verImgRegalo': verFoto(b.getAttribute('src'), 'Imagen del regalo'); break;
     case 'compartirRegalo': compartirRegalo(); break;
@@ -4590,6 +4647,11 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target, v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
   if (f.id === 'fCharla') { mandarComentario(f); return; }
+  if (f.id === 'fResConv') {
+    const gf = v('gf'), gc = v('gc');
+    if (gf === '' || gc === '') { toast('Poné los goles de los dos'); return; }
+    hacer(async () => { await API.admin.resultadoConv(D.partido.id, null, +gf, +gc); S.statsM = undefined; }, 'Goles guardados'); return;
+  }
   if (f.id === 'fRegaloNuevo') { const h = v('hasta'); hacer(async () => { S.regAdm = await API.admin.regaloNuevo(v('titulo'), h ? h + ':00' : null); }, 'Listo: ahora subí las imágenes'); return; }
   if (f.id === 'fRegalo') {
     const h = v('hasta'), M = f.elements.mensajes.value.split('\n').map((x) => x.trim()).filter(Boolean);

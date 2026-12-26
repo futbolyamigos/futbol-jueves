@@ -176,6 +176,8 @@
         desactivar: (e) => q(sb.rpc('jugador_avisos', { p_dispositivo: window.miDispositivo(), p_endpoint: e, p_p256dh: '', p_auth: '', p_si: false })),
         estado: (e) => sb.rpc('jugador_avisos_estado', { p_endpoint: e }).then((r) => !r.error && !!r.data, () => false),
       },
+      // Estadísticas por modo (actualización 43)
+      statsModos: () => q(sb.rpc('stats_modos')),
       // Regalo para el grupo (actualización 42)
       miRegalo: () => q(sb.rpc('mi_regalo', { p_dispositivo: window.miDispositivo() })),
       abrirRegalo: () => q(sb.rpc('abrir_regalo', { p_dispositivo: window.miDispositivo() })),
@@ -274,6 +276,7 @@
         sortear: (p) => q(sb.rpc('sortear', { p_partido: p })),
         borrarEquipos: (p) => q(sb.rpc('borrar_equipos', { p_partido: p })),
         resultado: (p, r) => q(sb.rpc('cargar_resultado', { p_partido: p, p_resultado: r || null })),
+        resultadoConv: (p, r, gf, gc) => q(sb.rpc('cargar_resultado_conv', { p_partido: p, p_resultado: r || null, p_gf: gf ?? null, p_gc: gc ?? null })),
         estado: (p, e) => q(sb.rpc('estado_juego', { p_partido: p, p_estado: e })),
         mvpCerrar: (p, c) => q(sb.rpc('mvp_cerrar', { p_partido: p, p_cerrar: c })),
         mvpFoto: (p, url) => q(sb.rpc('mvp_foto', { p_partido: p, p_url: url || '' })),
@@ -509,6 +512,32 @@
           aj_jugados: aj.jugados, aj_ganados: aj.ganados, aj_perdidos: aj.perdidos
         };
       });
+    }
+    // Estadísticas por modo (igual que stats_modos en la base)
+    const modoDe = (p) => p.modo || (p.rival || p.tipo || p.torneo ? 'convocatoria'
+      : (DB.config.modo === 'convocatoria' && !(p.equipos && (p.equipos.a || []).length) ? 'convocatoria' : 'amigos'));
+    function statsModos() {
+      const desde = DB.config.stats_desde || '0000-00-00', AJ = DB.ajustes || {}, mg = DB.config.modo === 'convocatoria' ? 'convocatoria' : 'amigos';
+      const jug = DB.partidos.filter((p) => p.estado !== 'cancelado' && p.fecha >= desde && window.terminado(p));
+      const de = (m) => jug.filter((p) => modoDe(p) === m), A = de('amigos'), C = de('convocatoria');
+      const mvpDe = (L) => { const c = {}; L.forEach((p) => { if (window.ahoraAR() < window.finMvp(p)) return; const V = (DB.mvp || []).filter((v) => v.partido_id === p.id), n = {};
+        V.forEach((v) => (n[v.elegido] = (n[v.elegido] || 0) + 1)); const mx = Math.max(0, ...Object.values(n)); Object.keys(n).forEach((k) => { if (mx && n[k] === mx) c[k] = (c[k] || 0) + 1; }); }); return c; };
+      const mA = mvpDe(A), mC = mvpDe(C), aIds = new Set(A.map((p) => p.id)), cIds = new Set(C.map((p) => p.id));
+      const filasA = DB.jugadores.map((j) => { const aj = mg === 'amigos' ? AJ[j.id] || { jugados: 0, ganados: 0, perdidos: 0 } : { jugados: 0, ganados: 0, perdidos: 0 };
+        return { id: j.id, nombre: j.nombre, jugados: DB.ins.filter((i) => i.jugador_id === j.id && i.estado === 'anotado' && aIds.has(i.partido_id)).length + aj.jugados,
+          ganados: A.filter((p) => (p.resultado === 'a' || p.resultado === 'b') && p.equipos && p.equipos[p.resultado].includes(j.id)).length + aj.ganados,
+          perdidos: A.filter((p) => (p.resultado === 'a' || p.resultado === 'b') && p.equipos && p.equipos[p.resultado === 'a' ? 'b' : 'a'].includes(j.id)).length + aj.perdidos, mvp: mA[j.id] || 0 }; })
+        .filter((f) => f.jugados || f.ganados || f.perdidos).sort((x, y) => y.jugados - x.jugados || y.ganados - x.ganados || x.nombre.localeCompare(y.nombre, 'es'));
+      const filasC = DB.jugadores.map((j) => { const I = DB.ins.filter((i) => i.jugador_id === j.id && cIds.has(i.partido_id));
+        return { id: j.id, nombre: j.nombre, convocado: I.filter((i) => ['anotado', 'suplente', 'no_va'].includes(i.estado)).length, titular: I.filter((i) => i.estado === 'anotado').length,
+          suplente: I.filter((i) => i.estado === 'suplente').length, no_pudo: I.filter((i) => i.estado === 'no_va').length, mvp: mC[j.id] || 0 }; })
+        .filter((f) => f.convocado).sort((x, y) => y.convocado - x.convocado || y.titular - x.titular || x.nombre.localeCompare(y.nombre, 'es'));
+      const cuenta = (L) => ({ pj: L.length, g: L.filter((p) => p.resultado === 'ganamos').length, e: L.filter((p) => p.resultado === 'empate').length, p: L.filter((p) => p.resultado === 'perdimos').length });
+      const T = {}; C.forEach((p) => { const n = p.tipo === 'torneo' ? (p.torneo || 'Torneo') : p.tipo === 'amistoso' ? 'Amistosos' : 'Otros'; (T[n] = T[n] || []).push(p); });
+      const conG = C.filter((p) => p.goles_favor != null);
+      return { modo: mg, amigos: { total: A.length, filas: filasA },
+        convocatoria: { total: C.length, equipo: { ...cuenta(C), sin: C.filter((p) => !p.resultado).length, gf: conG.reduce((a, p) => a + p.goles_favor, 0), gc: conG.reduce((a, p) => a + (p.goles_contra || 0), 0), con_goles: conG.length },
+          tipos: Object.entries(T).map(([nombre, L]) => ({ nombre, ...cuenta(L) })).sort((x, y) => y.pj - x.pj), filas: filasC } };
     }
     const ok = (v) => new Promise((r) => setTimeout(() => r(v === undefined ? null : JSON.parse(JSON.stringify(v))), 60));
     const run = (fn) => { try { const v = fn(); save(); return ok(v); } catch (e) { return Promise.reject(e); } };
@@ -829,6 +858,7 @@
         desactivar: (e) => run(() => { DB.avisosJ = (DB.avisosJ || []).filter((x) => x !== e); }),
         estado: (e) => run(() => (DB.avisosJ || []).includes(e)),
       },
+      statsModos: () => run(() => statsModos()),
       // Regalo para el grupo
       miRegalo: () => run(() => miRegaloDe(window.miDispositivo())),
       abrirRegalo: () => run(() => {
@@ -911,7 +941,7 @@
       subirEscudo: (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('No se pudo leer la imagen')); r.readAsDataURL(blob); }),
       subirFoto: (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('No se pudo leer la foto')); r.readAsDataURL(blob); }),
       admin: {
-        nuevo: (fecha, hora) => adm(() => { const c = DB.config; const p = { id: ++DB.seq, fecha, hora: hora || c.hora, lugar: c.lugar, direccion: c.direccion, maps_url: c.maps_url, foto_url: c.foto_url, comida_nota: '', cupo: c.cupo, precio: c.precio, estado: 'abierto', equipos: null }; DB.partidos.push(p); return p.id; }),
+        nuevo: (fecha, hora) => adm(() => { const c = DB.config; const p = { id: ++DB.seq, modo: c.modo === 'convocatoria' ? 'convocatoria' : 'amigos', fecha, hora: hora || c.hora, lugar: c.lugar, direccion: c.direccion, maps_url: c.maps_url, foto_url: c.foto_url, comida_nota: '', cupo: c.cupo, precio: c.precio, estado: 'abierto', equipos: null }; DB.partidos.push(p); return p.id; }),
         editar: (pid, d) => adm(() => { const p = part(pid); Object.keys(d).forEach((k) => { if (d[k] !== undefined && d[k] !== null) p[k] = d[k]; }); reacomodar(pid); }),
         cancelar: (pid, c) => adm(() => { part(pid).estado = c ? 'cancelado' : 'abierto'; }),
         agregar: (pid, n) => adm(() => inscribir(pid, jugadorPorNombre(n), null)),
@@ -977,6 +1007,11 @@
         sugBorrar: (id) => adm(() => { DB.sugerencias = DB.sugerencias.filter((x) => x.id !== id); }),
         tercerSigue: (pid, s) => adm(() => { const p = part(pid); if (p.estado !== 'cancelado') throw new Error('Primero suspendé el partido'); p.comida_sigue = s; }),
         resultado: (pid, r) => adm(() => { const p = part(pid); if (r && !p.equipos) throw new Error('Primero tienen que estar armados los equipos'); p.resultado = r || null; }),
+        resultadoConv: (pid, r, gf, gc) => adm(() => {
+          const p = part(pid), g = gf != null && gc != null ? (gf > gc ? 'ganamos' : gf < gc ? 'perdimos' : 'empate') : null, v = r || g;
+          if (g && v !== g) throw new Error('Los goles no coinciden con el resultado');
+          p.resultado = v || null; p.goles_favor = v ? gf ?? null : null; p.goles_contra = v ? gc ?? null : null;
+        }),
         posiciones: (j, pos) => adm(() => { DB.pos = DB.pos || {}; DB.pos[j] = [...new Set(pos)]; }),
         titular: (pid, sale, entra) => adm(() => {
           const I = DB.ins.filter((i) => i.partido_id === pid), s = I.find((i) => i.jugador_id === sale && i.estado === 'anotado'), e = I.find((i) => i.jugador_id === entra && i.estado === 'suplente');

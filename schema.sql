@@ -4930,6 +4930,153 @@ grant execute on function admin_regalo_borrar(bigint) to authenticated;
 
 select arreglar_duenos();
 
+-- ============================================================
+-- Actualización 43: estadísticas separadas para partidos con amigos y convocatorias
+-- - Cada partido guarda si fue entre amigos o de convocatoria (columna "modo").
+--   Los nuevos toman el modo del grupo; los viejos se ordenan solos: los que tienen
+--   rival, torneo o tipo cargado, o no tienen equipos armados en un grupo de convocatoria,
+--   cuentan como convocatoria; el resto, como amigos.
+-- - En las convocatorias se carga el resultado del equipo: ganamos, empate o perdimos,
+--   y si querés los goles.
+-- - stats_modos(): las estadísticas de cada modo por separado (para la pestaña Estadísticas).
+-- Requiere la actualización 42. Se puede correr más de una vez.
+-- ============================================================
+
+alter table partidos add column if not exists modo text not null default '';
+alter table partidos add column if not exists goles_favor smallint;
+alter table partidos add column if not exists goles_contra smallint;
+alter table partidos drop constraint if exists partidos_goles_chk;
+alter table partidos add constraint partidos_goles_chk check ((goles_favor is null or goles_favor between 0 and 99) and (goles_contra is null or goles_contra between 0 and 99));
+alter table partidos drop constraint if exists partidos_resultado_check;
+alter table partidos add constraint partidos_resultado_check check (resultado in ('a', 'b', 'empate', 'ganamos', 'perdimos'));
+
+-- Los partidos que ya estaban
+update partidos p set modo = case
+    when p.rival <> '' or p.tipo <> '' or p.torneo <> '' then 'convocatoria'
+    when coalesce((select c.modo from config c where c.grupo_id = p.grupo_id limit 1), 'amigos') = 'convocatoria'
+         and coalesce(jsonb_array_length(p.equipos -> 'a'), 0) = 0 then 'convocatoria'
+    else 'amigos' end
+ where p.modo = '';
+alter table partidos drop constraint if exists partidos_modo_chk;
+alter table partidos add constraint partidos_modo_chk check (modo in ('', 'amigos', 'convocatoria'));
+
+-- Un partido nuevo toma el modo del grupo
+create or replace function partidos_modo() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if coalesce(new.modo, '') = '' then
+    new.modo := coalesce((select case when c.modo = 'convocatoria' then 'convocatoria' else 'amigos' end
+                            from config c where c.grupo_id = new.grupo_id limit 1), 'amigos');
+  end if;
+  return new;
+end $$;
+drop trigger if exists partidos_modo on partidos;
+create trigger partidos_modo before insert on partidos for each row execute function partidos_modo();
+
+-- Si el organizador cambia el modo del grupo, el partido que todavía no se jugó cambia con él
+create or replace function config_modo_partidos() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.modo is distinct from old.modo then
+    update partidos set modo = case when new.modo = 'convocatoria' then 'convocatoria' else 'amigos' end
+     where grupo_id = new.grupo_id and fin_partido(fecha, hora) > ahora();
+  end if;
+  return new;
+end $$;
+drop trigger if exists config_modo_partidos on config;
+create trigger config_modo_partidos after update of modo on config for each row execute function config_modo_partidos();
+
+-- Resultado de una convocatoria (el organizador)
+create or replace function cargar_resultado_conv(p_partido bigint, p_resultado text, p_gf int, p_gc int) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_r text := nullif(p_resultado, ''); v_g text;
+begin
+  perform exigir_admin();
+  if p_gf is not null and p_gc is not null then
+    v_g := (select case when p_gf > p_gc then 'ganamos' when p_gf < p_gc then 'perdimos' else 'empate' end);
+  end if;
+  v_r := coalesce(v_r, v_g);
+  if v_r is not null and v_r not in ('ganamos', 'empate', 'perdimos') then raise exception 'Resultado inválido'; end if;
+  if (p_gf is not null and (p_gf < 0 or p_gf > 99)) or (p_gc is not null and (p_gc < 0 or p_gc > 99)) then raise exception 'Goles inválidos'; end if;
+  if v_g is not null and v_r <> v_g then
+    raise exception 'Los goles no coinciden con el resultado';
+  end if;
+  update partidos set resultado = v_r, goles_favor = case when v_r is null then null else p_gf end,
+                      goles_contra = case when v_r is null then null else p_gc end
+   where id = p_partido;
+end $$;
+revoke execute on function cargar_resultado_conv(bigint, text, int, int) from public, anon;
+grant execute on function cargar_resultado_conv(bigint, text, int, int) to authenticated;
+
+-- Las estadísticas de cada modo por separado (solo cuentas; nunca quién votó a quién)
+create or replace function stats_modos() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare v_desde date; v_modo text; r json;
+begin
+  select coalesce(stats_desde, '-infinity'::date), case when modo = 'convocatoria' then 'convocatoria' else 'amigos' end
+    into v_desde, v_modo from config where id = 1;
+  with jug as (
+    select p.* from partidos p
+     where p.estado <> 'cancelado' and fin_partido(p.fecha, p.hora) <= ahora() and p.fecha >= v_desde
+  ), mv as (
+    select v.partido_id, v.elegido, count(*) n from mvp_votos v join jug q on q.id = v.partido_id
+     where not mvp_abierto(v.partido_id) group by v.partido_id, v.elegido
+  ), mvg as (
+    select m.partido_id, m.elegido, q.modo from mv m join jug q on q.id = m.partido_id
+     where m.n = (select max(n) from mv m2 where m2.partido_id = m.partido_id)
+  ), am as (
+    select j.id, j.nombre,
+           (select count(*) from inscripciones i join jug q on q.id = i.partido_id
+             where i.jugador_id = j.id and i.estado = 'anotado' and q.modo = 'amigos')
+             + case when v_modo = 'amigos' then coalesce(a.jugados, 0) else 0 end as jugados,
+           (select count(*) from jug q where q.modo = 'amigos' and q.resultado in ('a', 'b')
+             and coalesce(q.equipos -> q.resultado, '[]') @> jsonb_build_array(j.id))
+             + case when v_modo = 'amigos' then coalesce(a.ganados, 0) else 0 end as ganados,
+           (select count(*) from jug q where q.modo = 'amigos' and q.resultado in ('a', 'b')
+             and coalesce(q.equipos -> (case q.resultado when 'a' then 'b' else 'a' end), '[]') @> jsonb_build_array(j.id))
+             + case when v_modo = 'amigos' then coalesce(a.perdidos, 0) else 0 end as perdidos,
+           (select count(*) from mvg where mvg.elegido = j.id and mvg.modo = 'amigos') as mvp
+      from jugadores j left join ajustes_stats a on a.jugador_id = j.id
+  ), cv as (
+    select j.id, j.nombre,
+           count(*) filter (where i.estado in ('anotado', 'suplente', 'no_va')) as convocado,
+           count(*) filter (where i.estado = 'anotado')  as titular,
+           count(*) filter (where i.estado = 'suplente') as suplente,
+           count(*) filter (where i.estado = 'no_va')    as no_pudo,
+           (select count(*) from mvg where mvg.elegido = j.id and mvg.modo = 'convocatoria') as mvp
+      from jugadores j
+      join inscripciones i on i.jugador_id = j.id
+      join jug q on q.id = i.partido_id and q.modo = 'convocatoria'
+     group by j.id, j.nombre
+  )
+  select json_build_object(
+    'modo', v_modo,
+    'amigos', json_build_object(
+       'total', (select count(*) from jug where modo = 'amigos'),
+       'filas', coalesce((select json_agg(am order by am.jugados desc, am.ganados desc, am.nombre) from am
+                           where am.jugados > 0 or am.ganados > 0 or am.perdidos > 0), '[]')),
+    'convocatoria', json_build_object(
+       'total', (select count(*) from jug where modo = 'convocatoria'),
+       'equipo', (select json_build_object('pj', count(*), 'g', count(*) filter (where resultado = 'ganamos'),
+                     'e', count(*) filter (where resultado = 'empate'), 'p', count(*) filter (where resultado = 'perdimos'),
+                     'sin', count(*) filter (where resultado is null),
+                     'gf', coalesce(sum(goles_favor), 0), 'gc', coalesce(sum(goles_contra), 0), 'con_goles', count(goles_favor))
+                    from jug where modo = 'convocatoria'),
+       'tipos', coalesce((select json_agg(t order by t.pj desc) from (
+                   select case when tipo = 'torneo' then coalesce(nullif(torneo, ''), 'Torneo') when tipo = 'amistoso' then 'Amistosos' else 'Otros' end as nombre,
+                          count(*) pj, count(*) filter (where resultado = 'ganamos') g,
+                          count(*) filter (where resultado = 'empate') e, count(*) filter (where resultado = 'perdimos') p
+                     from jug where modo = 'convocatoria'
+                    group by 1) t), '[]'),
+       'filas', coalesce((select json_agg(cv order by cv.convocado desc, cv.titular desc, cv.nombre) from cv), '[]'))
+  ) into r;
+  return r;
+end $$;
+revoke execute on function stats_modos() from public;
+grant execute on function stats_modos() to anon, authenticated;
+
+select arreglar_duenos();
+
 -- ÚLTIMO PASO: después de crear tu usuario en Authentication > Users,
 -- cambiá el mail y ejecutá esta línea sola para que seas el organizador:
 --
